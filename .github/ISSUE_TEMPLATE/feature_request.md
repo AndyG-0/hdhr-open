@@ -16,5 +16,5 @@ What you'd like to see happen.
 Any other approaches you thought about, and why they're worse fits.
 
 **Additional context**
-Check [`ROADMAP.md`](../../ROADMAP.md) first — this might already be planned
+Check the [roadmap](https://github.com/AndyG-0/hdhr-open/blob/main/ROADMAP.md) first — this might already be planned
 with constraints noted there.
