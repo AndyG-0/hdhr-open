@@ -24,6 +24,7 @@
 		buildEpisodeRulePayload,
 		buildSeriesRulePayload,
 		buildUpdateRulePayload,
+		fallbackNotificationKey,
 		findNewFallbackRule,
 	} from '$lib/recording-rule-actions';
 	import { addFeed } from '$lib/stores/multiview';
@@ -284,7 +285,7 @@
 
 		const fallbackRule = findNewFallbackRule(previousIds, knownRules);
 		if (fallbackRule) {
-			fallbackNotice = get(_)('hdhomerun.detail.fallback_notification', {
+			fallbackNotice = get(_)(fallbackNotificationKey(fallbackRule), {
 				values: { title: fallbackRule.Title || '' },
 			});
 		}

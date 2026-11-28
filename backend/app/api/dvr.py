@@ -59,7 +59,7 @@ async def get_dvr_info():
             pass
 
     builtin_info = {
-        "friendly_name": "HDHomeRun Open Built-in DVR",
+        "friendly_name": "HDHR Open Built-in DVR",
         "version": "1.0",
         "free_space_bytes": free_space,
         "is_builtin": True,

@@ -29,7 +29,7 @@ def test_get_dvr_info_builtin_fallback(client, tmp_db):
     response = client.get("/api/dvr/info")
     assert response.status_code == 200
     body = response.json()
-    assert body["friendly_name"] == "HDHomeRun Open Built-in DVR"
+    assert body["friendly_name"] == "HDHR Open Built-in DVR"
     assert body["version"] == "1.0"
     assert body["is_builtin"] is True
 

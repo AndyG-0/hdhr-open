@@ -3,6 +3,8 @@ import {
 	buildEpisodeRulePayload,
 	buildSeriesRulePayload,
 	buildUpdateRulePayload,
+	fallbackNotificationKey,
+	fallbackTooltipKey,
 	findNewFallbackRule,
 } from './recording-rule-actions';
 import type { HDHomeRunRecordingRule } from './api';
@@ -124,5 +126,25 @@ describe('recording-rule-actions', () => {
 
 		const fallback = findNewFallbackRule(oldRules, updatedRules);
 		expect(fallback).toBeNull();
+	});
+
+	it('maps the free-tier series fallback reason to its own messages', () => {
+		const freeTier: HDHomeRunRecordingRule = {
+			RecordingRuleID: 'r1',
+			SeriesID: 's1',
+			Title: 'Jeopardy!',
+			fallback_reason: 'hdhomerun_free_tier_series',
+		};
+		const missingId: HDHomeRunRecordingRule = {
+			RecordingRuleID: 'r2',
+			SeriesID: 's2',
+			Title: 'News',
+			FallbackReason: 'guide_series_id_missing',
+		};
+
+		expect(fallbackNotificationKey(freeTier)).toBe('hdhomerun.detail.fallback_notification_free_tier_series');
+		expect(fallbackTooltipKey(freeTier)).toBe('hdhomerun.detail.fallback_tooltip_free_tier_series');
+		expect(fallbackNotificationKey(missingId)).toBe('hdhomerun.detail.fallback_notification');
+		expect(fallbackTooltipKey(missingId)).toBe('hdhomerun.detail.fallback_tooltip');
 	});
 });

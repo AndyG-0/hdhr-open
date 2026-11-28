@@ -10,6 +10,7 @@
 	import HDHomeRunFallbackConfirmModal from './HDHomeRunFallbackConfirmModal.svelte';
 	import { isFallbackConfirmSuppressed, setFallbackConfirmSuppressed } from '$lib/fallback-confirm';
 	import { splitCategoryTags } from '$lib/recording-category';
+	import { fallbackNotificationKey } from '$lib/recording-rule-actions';
 
 	interface Props {
 		airing: HDHomeRunGuideEntry;
@@ -357,7 +358,7 @@
 			{/if}
 			{#if existingRule?.fallback_reason || existingRule?.FallbackReason}
 				<p class="hint server-fallback-hint">
-					{$_('hdhomerun.detail.fallback_notification', { values: { title: airing.title } })}
+					{$_(fallbackNotificationKey(existingRule), { values: { title: airing.title } })}
 				</p>
 			{/if}
 

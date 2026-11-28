@@ -85,7 +85,7 @@ object PlaybackErrorMapper {
             is APIError.ServerError -> mapHttpStatus(e.statusCode, e.message)
             is APIError.NetworkError -> ParsedPlaybackError(
                 message = "Network connection error",
-                detail = "Unable to connect to the HDHomeRun Open server. Please check your network connection.",
+                detail = "Unable to connect to the HDHR Open server. Please check your network connection.",
                 statusCode = null,
                 isNetworkError = true
             )

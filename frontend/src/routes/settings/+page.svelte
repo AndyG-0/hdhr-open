@@ -17,6 +17,7 @@
 	import TimezoneSection from '$lib/components/settings/TimezoneSection.svelte';
 	import SportsExtensionSection from '$lib/components/settings/SportsExtensionSection.svelte';
 	import ComskipSection from '$lib/components/settings/ComskipSection.svelte';
+	import FreeSeriesWorkaroundSection from '$lib/components/settings/FreeSeriesWorkaroundSection.svelte';
 	import DiscoverySection from '$lib/components/settings/DiscoverySection.svelte';
 	import PosterBackfillSection from '$lib/components/settings/PosterBackfillSection.svelte';
 	import FavoriteTeamsSection from '$lib/components/settings/FavoriteTeamsSection.svelte';
@@ -314,6 +315,10 @@
 				saveLabel={$_('network_settings.dvr_priority_save')}
 				savingLabel={$_('network_settings.dvr_priority_saving')}
 				onSave={saveDvrPriority}
+			/>
+
+			<FreeSeriesWorkaroundSection
+				initialEnabled={settings?.hdhomerun_free_series_workaround_enabled ?? null}
 			/>
 		</div>
 

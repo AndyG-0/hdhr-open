@@ -9,6 +9,7 @@
 		RecordingRuleOptions,
 	} from '$lib/api';
 	import { buildRecordingRuleIndex, findMatchingRecordingRuleIndexed } from '$lib/recording-rules';
+	import { fallbackTooltipKey } from '$lib/recording-rule-actions';
 	import HDHomeRunGuideCellMenu from './HDHomeRunGuideCellMenu.svelte';
 	import HDHomeRunRecordingOptionsDialog from './HDHomeRunRecordingOptionsDialog.svelte';
 	import HDHomeRunCancelRuleModal from './HDHomeRunCancelRuleModal.svelte';
@@ -922,9 +923,7 @@
 								{#if existingRule.fallback_reason || existingRule.FallbackReason}
 									<span
 										class="cell-live-badge cell-fallback-badge"
-										title={existingRule.fallback_reason ||
-											existingRule.FallbackReason ||
-											$_('hdhomerun.detail.fallback_tooltip')}
+										title={$_(fallbackTooltipKey(existingRule))}
 									>
 										{$_('hdhomerun.detail.fallback_badge')}
 									</span>

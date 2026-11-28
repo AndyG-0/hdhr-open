@@ -17,6 +17,7 @@ export interface AppSettings {
 	sports_autorecord_enabled: string;
 	sports_autorecord_top25_enabled: string;
 	sports_autorecord_postseason_enabled: string;
+	hdhomerun_free_series_workaround_enabled: string;
 }
 
 // GET /api/discovery — see backend/app/api/discovery.py and
@@ -172,6 +173,10 @@ export interface HDHomeRunRecordingRule {
 	provider?: 'builtin' | 'hdhomerun' | 'hdhomerun_series_watch';
 	FallbackReason?: string | null;
 	fallback_reason?: string | null;
+	// Set on hdhomerun_series_watch rules while the admin's free-account series
+	// workaround opt-in is off: the watch is kept but no airings get scheduled.
+	Paused?: boolean;
+	paused?: boolean;
 }
 
 export interface RecordingRuleOptions {
