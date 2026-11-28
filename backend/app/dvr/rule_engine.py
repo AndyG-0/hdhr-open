@@ -283,6 +283,18 @@ async def create_rule_with_fallback(
                 # cloud guide data yet) falls through to the normal attempt
                 # below rather than guessing.
                 if payload.date_time is None and hdhomerun_client.resolve_account_tier() == "free":
+                    # The workaround is admin opt-in (see
+                    # hdhomerun_series_watch.is_enabled). With it off, an
+                    # explicit HDHomeRun pick is an error; a priority-order
+                    # pick just moves on to the next engine.
+                    if not hdhomerun_series_watch.is_enabled():
+                        if preferred_server == "hdhomerun":
+                            raise HTTPException(
+                                status_code=400,
+                                detail=hdhomerun_series_watch.FREE_TIER_SERIES_DISABLED_DETAIL,
+                            )
+                        fallback_reason = hdhomerun_series_watch.FREE_TIER_SERIES_FALLBACK_REASON
+                        continue
                     if series_id and series_id != "auto":
                         await create_hdhomerun_series_watch_rule(
                             series_id=series_id,
@@ -385,6 +397,10 @@ async def attempt_migrate_builtin_fallback_rule(rule: dict[str, Any], settings: 
     # app.integrations.hdhomerun_series_watch. Single/one-time rules
     # (date_time set) aren't gated, so only the series case needs the detour.
     if date_time is None and hdhomerun_client.resolve_account_tier() == "free":
+        if not hdhomerun_series_watch.is_enabled():
+            # Workaround is admin opt-in; without it a recurring rule on a
+            # free account stays on the builtin engine.
+            return False
         await create_hdhomerun_series_watch_rule(
             series_id=resolved_series_id,
             channel=channel,
@@ -444,7 +460,10 @@ async def reconcile_hdhomerun_fallback_rules() -> None:
         return
 
     rules = await asyncio.to_thread(db.list_recording_rules, "builtin")
-    fallback_rules = [r for r in rules if r.get("fallback_reason") == "guide_series_id_missing"]
+    # A free-tier-series fallback is retried too: it migrates once the admin
+    # opts in to the series workaround or the account becomes a paid one.
+    retry_reasons = ("guide_series_id_missing", hdhomerun_series_watch.FREE_TIER_SERIES_FALLBACK_REASON)
+    fallback_rules = [r for r in rules if r.get("fallback_reason") in retry_reasons]
     if not fallback_rules:
         return
 

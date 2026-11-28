@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import tomllib
 from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -127,6 +128,15 @@ class Settings(BaseSettings):
     sports_autorecord_top25_enabled: str = "false"
     sports_autorecord_postseason_enabled: str = "false"
 
+    # Admin opt-in for the free-HDHomeRun-account series workaround (see
+    # app.integrations.hdhomerun_series_watch): SiliconDust's recurring
+    # (auto-record) rules need a paid DVR subscription, so with this on a
+    # free account's "series" rule is tracked locally and turned into
+    # one-time rules per upcoming episode. Off by default - it's unofficial
+    # behavior SiliconDust doesn't endorse and may stop working at any time.
+    # Single recordings and paid accounts are unaffected either way.
+    hdhomerun_free_series_workaround_enabled: str = "false"
+
     @property
     def cors_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origin.split(",") if origin.strip()]
@@ -148,6 +158,7 @@ APP_SETTINGS_KEYS = (
     "sports_autorecord_enabled",
     "sports_autorecord_top25_enabled",
     "sports_autorecord_postseason_enabled",
+    "hdhomerun_free_series_workaround_enabled",
 )
 
 # The subset of APP_SETTINGS_KEYS that hold credentials/tokens rather than
@@ -248,3 +259,26 @@ def resolve_sports_autorecord_postseason_enabled(raw_value: str | None = None) -
     if raw_value is None:
         raw_value = effective_settings().get("sports_autorecord_postseason_enabled", "false")
     return str(raw_value).strip().lower() in ("true", "1", "yes", "on")
+
+
+def resolve_hdhomerun_free_series_workaround_enabled(raw_value: str | None = None) -> bool:
+    if raw_value is None:
+        raw_value = effective_settings().get("hdhomerun_free_series_workaround_enabled", "false")
+    return str(raw_value).strip().lower() in ("true", "1", "yes", "on")
+
+
+def _read_app_version() -> str:
+    # pyproject.toml ships next to app/ in both the Docker image and the
+    # barebones install; the backend isn't pip-installed, so there's no
+    # package metadata to read instead.
+    try:
+        with (Path(__file__).resolve().parent.parent / "pyproject.toml").open("rb") as fh:
+            return str(tomllib.load(fh)["project"]["version"])
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return "dev"
+
+
+APP_VERSION = _read_app_version()
+# Identifying User-Agent for outbound API calls - SiliconDust in particular
+# asks third-party clients to name themselves and their version.
+USER_AGENT = f"HDHR-Open/{APP_VERSION} (+https://github.com/AndyG-0/hdhr-open)"

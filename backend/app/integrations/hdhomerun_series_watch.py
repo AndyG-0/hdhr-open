@@ -18,6 +18,14 @@ series_match_key), and this module periodically creates a single one-time
 (DateTimeOnly) official recording rule for just its next upcoming occurrence
 — which free accounts actually can record. Once that occurrence airs (or is
 superseded), the next run schedules the one after it.
+
+This is unofficial behavior SiliconDust doesn't endorse, so it is an admin
+opt-in (`hdhomerun_free_series_workaround_enabled`, off by default). With it
+off, recurring rules on a free account aren't created here (an explicit
+HDHomeRun pick is rejected; a priority-order pick falls through to the next
+engine), and existing watches are paused - kept, but not scheduled - until
+it's turned back on. Single recordings and paid accounts never go through
+this module.
 """
 
 from __future__ import annotations
@@ -29,6 +37,7 @@ from typing import Any
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app.api._dvr_shared import _get_hdhomerun_settings_safe
+from app.config import resolve_hdhomerun_free_series_workaround_enabled
 from app.integrations import hdhomerun_client
 from app.storage import db
 
@@ -50,6 +59,19 @@ _MAX_ADVANCE_DAYS = 2.5
 # recurring daily show instead of catching it earlier in its window.
 _MIN_ADVANCE_SECONDS = 1800
 _EXISTING_RULE_MATCH_TOLERANCE_SECONDS = 300
+
+# fallback_reason recorded on a builtin rule that would have been a series
+# watch if the admin opt-in were on (retried by rule_engine reconciliation).
+FREE_TIER_SERIES_FALLBACK_REASON = "hdhomerun_free_tier_series"
+FREE_TIER_SERIES_DISABLED_DETAIL = (
+    "Recurring recordings on the HDHomeRun DVR require a SiliconDust DVR subscription. "
+    "Use the Built-in DVR, or ask an admin to enable the free-account series workaround in Settings."
+)
+
+
+def is_enabled() -> bool:
+    """Whether the admin has opted in to the free-account series workaround."""
+    return resolve_hdhomerun_free_series_workaround_enabled()
 
 
 def register(scheduler: AsyncIOScheduler) -> None:
@@ -107,6 +129,10 @@ def _already_scheduled(existing_official_rules: list[dict[str, Any]], series_id:
 
 
 async def sync_series_watches() -> None:
+    if not is_enabled():
+        logger.debug("hdhomerun_series_watch: workaround disabled by admin; existing watches are paused")
+        return
+
     watches = db.list_recording_rules("hdhomerun_series_watch")
     if not watches:
         return

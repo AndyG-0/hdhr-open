@@ -847,6 +847,9 @@ async def test_reconcile_hdhomerun_fallback_rules_redirects_to_series_watch_on_f
     mock_add = AsyncMock()
     monkeypatch.setattr(hdhomerun_client, "add_recording_rule", mock_add)
     monkeypatch.setattr(hdhomerun_client, "resolve_account_tier", lambda: "free")
+    from app import config
+
+    monkeypatch.setattr(config.settings, "hdhomerun_free_series_workaround_enabled", "true")
 
     await dvr_rules.reconcile_hdhomerun_fallback_rules()
 

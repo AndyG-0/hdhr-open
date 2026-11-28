@@ -31,6 +31,7 @@ def test_get_settings_returns_env_default(client, tmp_db):
         "sports_autorecord_enabled": "false",
         "sports_autorecord_top25_enabled": "false",
         "sports_autorecord_postseason_enabled": "false",
+        "hdhomerun_free_series_workaround_enabled": "false",
     }
 
 

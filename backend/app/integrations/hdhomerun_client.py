@@ -34,6 +34,7 @@ from urllib.parse import parse_qs, urlsplit
 import asyncssh
 import httpx
 
+from app.config import USER_AGENT
 from app.storage.cache import cache
 
 logger = logging.getLogger(__name__)
@@ -231,7 +232,7 @@ def resolve_recording_url(settings: dict[str, Any], url: str) -> str:
 
 async def _get_json(url: str) -> Any:
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with httpx.AsyncClient(timeout=10, headers={"User-Agent": USER_AGENT}) as client:
             response = await client.get(url)
     except httpx.HTTPError as exc:
         raise HDHomeRunError(f"Could not reach {url}: {exc}") from exc
@@ -537,7 +538,7 @@ async def fetch_full_guide(settings: dict[str, Any], widget_id: str) -> list[dic
     page_start = int(time.time()) - 4 * 3600
     num_pages = _FULL_GUIDE_MAX_DAYS * 24 // _FULL_GUIDE_PAGE_HOURS
 
-    async with httpx.AsyncClient(timeout=10) as client:
+    async with httpx.AsyncClient(timeout=10, headers={"User-Agent": USER_AGENT}) as client:
         for _ in range(min(num_pages, _FULL_GUIDE_MAX_REQUESTS)):
             params: dict[str, Any] = {
                 "DeviceAuth": device_auth,
@@ -837,7 +838,7 @@ async def fetch_dvr_recordings(settings: dict[str, Any]) -> list[dict[str, Any]]
 
     episodes = []
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with httpx.AsyncClient(timeout=10, headers={"User-Agent": USER_AGENT}) as client:
             for entry in data:
                 episodes_url = entry.get("EpisodesURL")
                 if episodes_url:
@@ -860,7 +861,7 @@ async def fetch_dvr_recording_rules(settings: dict[str, Any]) -> list[dict[str, 
             discover = await fetch_discover(settings)
             device_auth = discover.get("DeviceAuth")
             if device_auth:
-                async with httpx.AsyncClient(timeout=10) as client:
+                async with httpx.AsyncClient(timeout=10, headers={"User-Agent": USER_AGENT}) as client:
                     resp = await client.get(_RULES_URL, params={"DeviceAuth": device_auth})
                 if resp.status_code < 400 and resp.json() is not None:
                     res = resp.json()
@@ -888,7 +889,7 @@ async def trigger_dvr_sync(settings: dict[str, Any]) -> None:
         discover = await _get_json(f"{_dvr_base_url(settings)}/discover.json")
         storage_url = discover.get("StorageURL")
         if storage_url:
-            async with httpx.AsyncClient(timeout=5) as client:
+            async with httpx.AsyncClient(timeout=5, headers={"User-Agent": USER_AGENT}) as client:
                 await client.get(storage_url)
     except (HDHomeRunError, httpx.HTTPError) as exc:
         logger.warning("Could not send sync trigger to DVR StorageURL: %s", exc)
@@ -964,7 +965,7 @@ async def add_recording_rule(settings: dict[str, Any], rule_data: dict[str, Any]
         post_data["EndPadding"] = rule_data["end_padding"]
 
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with httpx.AsyncClient(timeout=10, headers={"User-Agent": USER_AGENT}) as client:
             response = await client.post(_RULES_URL, data=post_data)
         if response.status_code >= 400:
             err_msg = _extract_http_error(response, "Add recording rule")
@@ -1006,7 +1007,7 @@ async def delete_dvr_recording(cmd_url: str) -> None:
     """
     url = httpx.URL(cmd_url).copy_merge_params({"cmd": "delete", "rerecord": "0"})
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with httpx.AsyncClient(timeout=10, headers={"User-Agent": USER_AGENT}) as client:
             response = await client.post(url)
         if response.status_code >= 400:
             err_msg = _extract_http_error(response, "Delete DVR recording")
@@ -1032,7 +1033,7 @@ async def delete_recording_rule(settings: dict[str, Any], rule_id: str) -> list[
     }
 
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with httpx.AsyncClient(timeout=10, headers={"User-Agent": USER_AGENT}) as client:
             response = await client.post(_RULES_URL, data=post_data)
         if response.status_code >= 400:
             err_msg = _extract_http_error(response, "Delete recording rule")
@@ -1074,7 +1075,7 @@ async def update_recording_rule(
         post_data["EndPadding"] = rule_data["end_padding"]
 
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with httpx.AsyncClient(timeout=10, headers={"User-Agent": USER_AGENT}) as client:
             response = await client.post(_RULES_URL, data=post_data)
         if response.status_code >= 400:
             err_msg = _extract_http_error(response, "Update recording rule")

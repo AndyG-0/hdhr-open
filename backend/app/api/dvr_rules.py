@@ -39,7 +39,7 @@ from app.dvr.rule_engine import (
 from app.dvr.rule_engine import (
     resolve_hdhomerun_series_id as _resolve_hdhomerun_series_id,
 )
-from app.integrations import hdhomerun_client
+from app.integrations import hdhomerun_client, hdhomerun_series_watch
 from app.storage import db
 
 # _lookup_guide_title/_lookup_hdhomerun_series_id/reconcile_hdhomerun_fallback_rules
@@ -103,6 +103,10 @@ def _format_local_rule(rule: dict[str, Any]) -> dict[str, Any]:
     """
     rule_type = rule.get("type", "series")
     series_key = rule.get("series_match_key")
+    # A free-account series watch stops scheduling while the admin opt-in is
+    # off (see app.integrations.hdhomerun_series_watch) - surface that so the
+    # UI can mark the rule paused rather than silently not recording.
+    paused = rule.get("provider") == "hdhomerun_series_watch" and not hdhomerun_series_watch.is_enabled()
     dt_only = None
     if rule_type == "single" and series_key:
         try:
@@ -127,6 +131,8 @@ def _format_local_rule(rule: dict[str, Any]) -> dict[str, Any]:
         "fallback_reason": rule.get("fallback_reason"),
         "Provider": rule.get("provider") or "builtin",
         "provider": rule.get("provider") or "builtin",
+        "Paused": paused,
+        "paused": paused,
     }
 
 
@@ -237,6 +243,10 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
         # Same free-tier detour as create_recording_rule: a series rule
         # would be silently accepted and never executed on a free account.
         if merged_date_time is None and hdhomerun_client.resolve_account_tier() == "free":
+            # Editing an existing (possibly paused) watch is fine; turning a
+            # rule *into* one needs the admin opt-in.
+            if rule.get("provider") != "hdhomerun_series_watch" and not hdhomerun_series_watch.is_enabled():
+                raise HTTPException(status_code=400, detail=hdhomerun_series_watch.FREE_TIER_SERIES_DISABLED_DETAIL)
             if not series_id or series_id == "auto":
                 raise HTTPException(
                     status_code=400, detail="Could not resolve a SiliconDust SeriesID for this show"

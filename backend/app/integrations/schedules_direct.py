@@ -12,10 +12,11 @@ from typing import Any
 
 import httpx
 
+from app.config import USER_AGENT
+
 logger = logging.getLogger(__name__)
 
 API_BASE_URL = "https://json.schedulesdirect.org/20141201"
-USER_AGENT = "hdhr-open/0.1"
 DEFAULT_TIMEOUT = 30.0
 _SHA1_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 

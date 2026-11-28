@@ -16,13 +16,13 @@ from typing import Any, Literal
 
 import httpx
 
+from app.config import USER_AGENT
 from app.storage.db import get_network_integration
 
 logger = logging.getLogger(__name__)
 
 API_BASE_URL = "https://api.themoviedb.org/3"
 IMAGE_BASE_URL = "https://image.tmdb.org/t/p/w500"
-USER_AGENT = "hdhr-open/0.1"
 DEFAULT_TIMEOUT = 10.0
 
 Kind = Literal["tv", "movie"]
