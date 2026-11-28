@@ -42,7 +42,7 @@ final class TunerStatusTests: XCTestCase {
             "type": "browser",
             "name": "Chrome",
             "ip": "192.168.1.20",
-            "hostname": "andys-mac",
+            "hostname": "test-mac",
             "details": "Chrome 120 on macOS",
             "recording_id": "rec_1",
             "scheduled_id": "sched_1",
@@ -57,7 +57,7 @@ final class TunerStatusTests: XCTestCase {
         XCTAssertEqual(client.type, "browser")
         XCTAssertEqual(client.name, "Chrome")
         XCTAssertEqual(client.ip, "192.168.1.20")
-        XCTAssertEqual(client.hostname, "andys-mac")
+        XCTAssertEqual(client.hostname, "test-mac")
         XCTAssertEqual(client.details, "Chrome 120 on macOS")
         XCTAssertEqual(client.recordingId, "rec_1")
         XCTAssertEqual(client.scheduledId, "sched_1")

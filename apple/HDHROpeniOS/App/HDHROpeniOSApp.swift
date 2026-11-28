@@ -16,9 +16,9 @@ struct HDHROpeniOSApp: App {
             // tuner reserved, so release it the same way the in-player
             // close button does. Exceptions: an active AirPlay session is
             // *meant* to keep playing on the external device once this app
-            // backgrounds (CAST-2), and an active Picture in Picture
+            // backgrounds, and an active Picture in Picture
             // session is *meant* to keep playing in the system PiP window
-            // once this app backgrounds (PIP-4) - tearing the player down
+            // once this app backgrounds - tearing the player down
             // in either case here would kill it the instant the user
             // leaves the app.
             if newPhase == .background,

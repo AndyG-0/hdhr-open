@@ -250,7 +250,7 @@ def test_stream_channel_attaches_to_existing_capture_instead_of_new_tuner(client
     assert "pipe:0" in list(exec_mock.call_args[0])
 
 
-# --- POST /hls/{channel_number} (CC-2 full-backend-fix fallback path) -----
+# --- POST /hls/{channel_number} (full-backend-fix fallback path) -----
 
 
 @pytest.fixture(autouse=True)

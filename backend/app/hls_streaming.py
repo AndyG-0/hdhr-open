@@ -197,7 +197,7 @@ def cast_playlist_url_for_request(request_base_url: str, session_id: str, cast_t
     on the network - if the browser reached this server via localhost (the
     common single-machine dev setup), "localhost" in the URL handed to the
     receiver means the receiver itself, not this server, and its manifest
-    fetch would always fail (see the CAST-1 bug report this fixes).
+    fetch would always fail.
 
     Every other deployment shape (a real hostname/IP, or a container behind
     an operator-configured `PUBLIC_API_BASE_URL`) is left as the plain

@@ -114,7 +114,7 @@ final class TVMultiPlayerViewTests: XCTestCase {
         }))
     }
 
-    // MARK: - APL-11 / APL-13: always-visible per-tile options button
+    // MARK: - Always-visible per-tile options button
 
     func testTileOptionsButtonOpensDialogWithMakePrimaryAndCloseSlot() throws {
         let slots = [
@@ -214,13 +214,13 @@ final class TVMultiPlayerViewTests: XCTestCase {
         XCTAssertNoThrow(try button.tap())
     }
 
-    // MARK: - APL-5: focus/audio-routing stays in sync after slot mutation
+    // MARK: - Focus/audio-routing stays in sync after slot mutation
 
     /// `TVMultiPlayerView`'s `repushFocusToActiveSlot()` and the closures that call it
     /// (`onCloseSlot`/`onSwapWithHero`) are private, and the actual bug it fixes lives in how
     /// tvOS's real focus engine reacts to `@FocusState` - neither is something XCTest/
     /// ViewInspector can observe without a live window (same limitation noted for the
-    /// `.onMoveCommand` fallback-focus workaround under APL-18). What *is* externally
+    /// `.onMoveCommand` fallback-focus workaround). What *is* externally
     /// verifiable is the outward-facing contract: after a slot removal, `activeSlotIndex`
     /// (the value the round-trip-through-nil idiom re-pushes into `focusedSlotIndex`) lands on
     /// the correct remaining slot rather than a stale or out-of-bounds index - which is what
@@ -259,7 +259,7 @@ final class TVMultiPlayerViewTests: XCTestCase {
         XCTAssertEqual(focusedIndex, multiPlayerViewModel.activeSlotIndex)
     }
 
-    // MARK: - REV-APL-19: ViewHosting-driven interaction coverage
+    // MARK: - ViewHosting-driven interaction coverage
 
     /// Locates the page-level "..." options button (opens the edit bar) rather than one of the
     /// per-tile options buttons, which are distinguishable by their `tileOptions_<index>`

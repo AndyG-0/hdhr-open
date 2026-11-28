@@ -43,7 +43,7 @@ public final class SharePlayCoordinator: ObservableObject {
     }
 
     /// tvOS entry point - no `GroupActivitySharingController` exists there
-    /// (confirmed unavailable in the SDK; see SHARE-1 plan), so the activity
+    /// (confirmed unavailable in the SDK), so the activity
     /// is activated directly and the system surfaces any needed UI on a
     /// paired device that's in an active FaceTime call. Returns whether the
     /// system actually began activation (the caller shouldn't assume a

@@ -1,5 +1,5 @@
-"""AI assistant: connection testing (AI-1), the streaming chat endpoint, and
-the action confirm/cancel endpoints (AI-3).
+"""AI assistant: connection testing, the streaming chat endpoint, and
+the action confirm/cancel endpoints.
 
 Reuses the generic `ai` network-integration row (see
 `app.api.network_settings.KNOWN_INTEGRATION_TYPES`) for provider/api_key/

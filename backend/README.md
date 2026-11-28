@@ -1,7 +1,7 @@
 # HDHR Open — backend
 
 FastAPI backend for HDHR Open. No ORM — raw `sqlite3` (see
-`app/storage/db.py`). Single household, single tuner per deployment.
+`app/storage/db/`). Single household, single tuner per deployment.
 
 See the [root README](../README.md) for what this project is and how to run
 it via Docker. This file covers backend-specific local development.
@@ -38,19 +38,25 @@ uv run pytest
 ## Layout
 
 - `app/api/` — route handlers, one module per resource (`tuner`, `guide`,
-  `dvr`, `streaming`, `network_settings`, `settings`, `devices`, `users`,
-  `setup`, `admin`).
-- `app/integrations/hdhomerun_client.py` — client for the local tuner's HTTP
-  API and SiliconDust's cloud guide/DVR API.
-- `app/storage/` — `db.py` (schema + queries), `cache.py` (in-process
-  caching for guide/tuner responses).
-- `app/dvr/media_cache.py` — generates and caches WebVTT captions and
-  scrub-bar thumbnail sprites for completed recordings.
+  `dvr`, `dvr_rules`, `streaming`, `hls`, `network_settings`, `settings`,
+  `users`, `setup`, `admin`, `ai`, `sports`, `syncplay`, and others).
+- `app/integrations/` — clients for external services:
+  `hdhomerun_client.py` (the local tuner's HTTP API and SiliconDust's cloud
+  guide/DVR API), `hdhomerun_series_watch.py` (the opt-in free-account
+  series workaround), TMDB, Schedules Direct, TheSportsDB, ESPN, and AI
+  providers.
+- `app/guide/` — guide sources (HDHomeRun cloud, XMLTV, Schedules Direct)
+  and guide cleanup.
+- `app/dvr/` — recording rules (`rule_engine.py`), the Built-in DVR
+  (`builtin/`: capture, scheduling, Comskip, retention), and recording media
+  (`media/`: WebVTT captions and scrub-bar thumbnails).
+- `app/storage/` — `db/` (schema, migrations, and queries split by area) and
+  `cache.py` (in-process caching for guide/tuner responses).
 - `app/auth.py` — PIN-based profile login, device/session cookies.
-- `app/crypto.py` — encrypts secret values (e.g. HDHomeRun DVR key) stored in
-  `network_integrations` at rest.
+- `app/crypto.py` — encrypts secret values (e.g. API keys) stored in the
+  database at rest.
 - `app/transcoding.py` / `app/hwaccel.py` — ffmpeg command construction and
-  hardware-acceleration (VAAPI/Quick Sync) detection + diagnostics.
-- `app/scheduler.py` — shared APScheduler instance. Currently starts with no
-  registered jobs; guide-refresh and self-hosted-recording jobs will
-  register against it as those land (see the root `ROADMAP.md`).
+  hardware-acceleration (VAAPI/Quick Sync/NVENC) detection + diagnostics.
+- `app/scheduler.py` — shared APScheduler instance. Guide refresh, guide
+  cleanup, the Built-in DVR engine, and sports auto-recording register their
+  jobs against it at startup (see `app/main.py`).

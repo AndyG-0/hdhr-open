@@ -21,7 +21,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
-/** CAST-3: verifies PlayerEngine's activePlayer routing. Once a Cast
+/** Verifies PlayerEngine's activePlayer routing. Once a Cast
  * session is connected (isCasting), playback control and loadMedia calls
  * must go to castPlayer instead of exoPlayer, and loadMedia must attach
  * MediaMetadata (title/artwork) for the Cast receiver's UI. Uses reflection

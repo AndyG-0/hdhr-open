@@ -300,7 +300,7 @@ def test_cast_playlist_url_for_request_leaves_real_host_relative():
 def test_cast_playlist_url_for_request_resolves_localhost_to_lan_ip(monkeypatch):
     # localhost in the URL handed to a Cast *receiver* (a separate physical
     # device) means the receiver itself, not this server - the exact bug
-    # reported against CAST-1's initial web implementation.
+    # reported against the initial web Cast implementation.
     monkeypatch.setattr(hls_streaming, "_lan_ip", lambda: "10.0.0.5")
     url = hls_streaming.cast_playlist_url_for_request("http://localhost:8000/", "sess123", "tok456")
     assert url == "http://10.0.0.5:8000/api/hls/sess123/tok456/playlist.m3u8"

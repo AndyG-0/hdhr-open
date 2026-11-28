@@ -1,5 +1,5 @@
 """At-rest encryption for secret values in the `app_settings` table (API
-keys, OAuth client secrets, CalDAV/iCloud passwords — see
+keys and other credentials — see
 `app.config.SECRET_APP_SETTINGS_KEYS`).
 
 The key is a locally-generated Fernet key persisted at `SECRET_KEY_PATH`

@@ -121,7 +121,7 @@ public final class PlayerEngine: NSObject, ObservableObject {
             }
 
         #if canImport(UIKit)
-            // Both default to true already, but set explicitly per CAST-2 - this
+            // Both default to true already, but set explicitly - this
             // is the entry point that lets AVPlayer route to an AirPlay device at
             // all, and the second flag keeps that route alive while showing a
             // mirrored/black local screen instead of dropping back to this
@@ -324,7 +324,7 @@ public final class PlayerEngine: NSObject, ObservableObject {
     }
 
     /// Hands the current `avPlayer` off to `AVPlayerPlaybackCoordinator` for
-    /// a SharePlay `GroupSession` (SHARE-1) - from here on, `AVPlayer`
+    /// a SharePlay `GroupSession` - from here on, `AVPlayer`
     /// itself synchronizes play/pause/seek/rate/buffering with every other
     /// participant. Safe to call once and forget: `avPlayer` is a single
     /// long-lived instance reused via `replaceCurrentItem` across every

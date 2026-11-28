@@ -312,7 +312,7 @@ export function createCaptionController(options: CaptionControllerOptions) {
 		openLiveCues = [];
 	}
 
-	// CC-14: switching between caption tracks (e.g. CEA-608 channel 1/2)
+	// Switching between caption tracks (e.g. CEA-608 channel 1/2)
 	// points getCaptionsUrl() at a different sidecar entirely, so the old
 	// track's cue history and stretch cursor are meaningless on the new one -
 	// clear both, plus whatever's already rendered on the native TextTrack,

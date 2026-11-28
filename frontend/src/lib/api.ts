@@ -478,7 +478,7 @@ export interface HDHomeRunRecordingDetail {
 	audio: HDHomeRunRecordingAudioInfo[];
 	has_captions: boolean;
 	transcode: HDHomeRunTranscodeInfo;
-	/** CC-14 secondary (CEA-608 channel 2) caption track status - "unknown"
+	/** Secondary (CEA-608 channel 2) caption track status - "unknown"
 	 * while still checking, "available"/"unavailable" once resolved, or null
 	 * for a finished recording (only live recordings run the channel-2
 	 * pipeline) or one where track 2 has never been requested. */

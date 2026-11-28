@@ -19,7 +19,7 @@ lag: ffmpeg's `movie`/`subcc` lavfi chain can't flush a WebVTT cue until
 the roll-up buffer advances, i.e. until the *next* line of dialogue starts
 pushing the current one up.
 
-CC-8 (2026-08-31) measured this precisely against a real local recording,
+A 2026-08-31 measurement checked this precisely against a real local recording,
 paced to real time so the numbers reflect actual live latency: ffmpeg's
 avoidable flush lag averaged 1.96s (up to 7.7s on longer pauses between
 lines) on top of roll-up-format-inherent lag. `ccextractor`'s
@@ -76,8 +76,8 @@ _LIVE_CAPTION_STDOUT_STALL_SECONDS = 60.0
 _LIVE_CAPTION_CUE_SILENCE_SECONDS = 180.0
 _LIVE_CAPTION_TERMINATE_TIMEOUT_SECONDS = 5.0
 # ccextractor's --stdin `-s` (live/growing-file) mode reliably segfaults if
-# it hits EOF (stdin closed) before it's been fed enough bytes - re-verified
-# this session (2026-09-09) with an automated crash-boundary bisection
+# it hits EOF (stdin closed) before it's been fed enough bytes - verified
+# on 2026-09-09 with an automated crash-boundary bisection
 # against 5 real recordings spanning different channels/bitrates/content: the
 # cutoff was the *exact same byte count in every one*, 1,048,576 (1MiB) to
 # the byte - one byte under crashes 100% of the time, one byte at or over
@@ -115,7 +115,7 @@ _LIVE_CAPTION_MAX_BACKOFF_SECONDS = 120.0
 # 2,4,8,16,32,64,120,120 - roughly 6 minutes of total backoff before giving up.
 _LIVE_CAPTION_MAX_CONSECUTIVE_QUICK_FAILURES = 8
 
-# How long a channel-2 (secondary/CC-14) extraction loop waits, once actually
+# How long a channel-2 (secondary) extraction loop waits, once actually
 # running, before an all-zero-cues result is treated as "this broadcast has
 # no second CC track" rather than "still checking" or "crashed". An absent
 # channel isn't a crash - the process stays alive and simply never completes
@@ -129,7 +129,7 @@ _LIVE_CAPTION_TRACK2_GRACE_SECONDS = 20.0
 
 # Background live-caption extraction loops (see ensure_live_captions below),
 # keyed by (recording_id, channel) - channel 1 (the primary broadcast
-# language) runs eagerly for every capture; channel 2 (CC-14's secondary
+# language) runs eagerly for every capture; channel 2 (the secondary
 # track) is started lazily, only once a client actually asks for it, so the
 # two channels' supervision loops for the same recording need independent
 # keys rather than colliding on a bare recording_id.
@@ -176,7 +176,7 @@ def _live_caption_path(recording_id: str, channel: int = 1) -> Path:
 
 def live_captions_path(recording_id: str, channel: int = 1) -> Path:
     """Where ensure_live_captions writes recording_id's growing captions
-    file for the given channel (1 = primary, 2 = CC-14 secondary track).
+    file for the given channel (1 = primary, 2 = secondary track).
     Created (with just a WEBVTT header) as soon as the extraction loop
     starts - callers should still check .exists() since that only happens
     once the loop has actually been started via ensure_live_captions."""
@@ -401,7 +401,7 @@ async def _run_live_caption_process_once(
     file it thinks is complete. `--quiet` keeps stderr empty in the normal
     case (see `_drain_stderr_logging`). `-{channel}` restricts decoding to a
     single CEA-608 field/channel (1 = the primary broadcast language, 2 =
-    CC-14's secondary track) instead of decoding every CEA-708 (DTVCC)
+    the secondary track) instead of decoding every CEA-708 (DTVCC)
     service present - which on a dual-language broadcast is often a second
     language (e.g. Spanish SAP) - and interleaving it into this same stdout
     stream alongside the requested 608 track, distinguishable (per

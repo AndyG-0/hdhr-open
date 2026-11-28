@@ -21,7 +21,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
-/** CAST-3: playChannel's HLS-session-creation calls must thread
+/** `playChannel`'s HLS-session-creation calls must thread
  * `forCast = true` through to APIClient once a Cast session is connected,
  * so the backend mints a cast-token-scoped playlist_url instead of the
  * cookie/bearer-gated one it hands native players. Flips PlayerEngine's

@@ -26,8 +26,8 @@ def test_escape_movie_filter_url_escapes_colons_in_addition_to_quotes_and_backsl
     # an http:// URL's scheme/port colons must be escaped or everything past
     # them (including query params) gets silently mis-parsed as filter
     # options and ffmpeg opens no video at all.
-    escaped = captions_static._escape_movie_filter_url("http://192.168.50.197:50000/recorded/play?id=abc")
-    assert escaped == "http\\://192.168.50.197\\:50000/recorded/play?id=abc"
+    escaped = captions_static._escape_movie_filter_url("http://192.168.1.197:50000/recorded/play?id=abc")
+    assert escaped == "http\\://192.168.1.197\\:50000/recorded/play?id=abc"
 
 
 def test_escape_movie_filter_url_escapes_backslash_and_quote():
@@ -51,13 +51,13 @@ async def test_generate_captions_vtt_builds_argv_with_escaped_colons(monkeypatch
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
 
     result = await captions_static.generate_captions_vtt(
-        "http://192.168.50.197:50000/recorded/play?id=abc", "rec1"
+        "http://192.168.1.197:50000/recorded/play?id=abc", "rec1"
     )
 
     assert result is not None
     assert result.read_text() == "WEBVTT\n"
     movie_arg = next(a for a in captured_argv if a.startswith("movie="))
-    assert "192.168.50.197\\:50000" in movie_arg
+    assert "192.168.1.197\\:50000" in movie_arg
     assert "http\\://" in movie_arg
 
 
@@ -115,7 +115,7 @@ async def test_generate_captions_vtt_uses_cached_file_on_second_call(monkeypatch
 
 
 async def test_generate_captions_vtt_coalesces_concurrent_calls(monkeypatch, tmp_path):
-    # CC-4 added a second (eager, on-recording-finish) trigger for the same
+    # There's a second (eager, on-recording-finish) trigger for the same
     # generate_captions_vtt() a client's lazy on-request fetch already calls -
     # without coalescing, both could see the cache missing and race ffmpeg
     # against the same tmp_path.

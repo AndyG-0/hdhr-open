@@ -113,9 +113,9 @@ whatever Apple ID you have configured in Xcode — including a free-tier
 A paid membership ($99/year) removes the 7-day expiry (profiles last a
 year) and the 3-app cap, and unlocks ad-hoc/TestFlight distribution so
 installs don't require Xcode connected to the device at all. None of this
-is wired up yet — the notes below are what a future session would need to
-add it, mirroring `android/`'s planned signed-release-build shape
-([BUILD-1](../TODO.md)):
+is wired up yet. Adding it would look like this, mirroring the Android
+signed-release workflow (`.github/workflows/android-release.yml`; see
+[`ROADMAP.md`](../ROADMAP.md#native-app-distribution)):
 
 - Switch `CODE_SIGN_STYLE` to `Manual` (or keep `Automatic` but pin a
   `DEVELOPMENT_TEAM`) once a paid team ID exists, and add an ad-hoc (or
@@ -126,7 +126,7 @@ add it, mirroring `android/`'s planned signed-release-build shape
 - Add a CI job (parallel to the existing `apple` test job in
   `.github/workflows/ci.yml`) that runs `xcodebuild archive` +
   `xcodebuild -exportArchive` to produce a signed `.ipa`, then publishes it
-  to a GitHub Release the same way a future Android release workflow would
-  publish a signed `.apk`.
+  to a GitHub Release the same way `android-release.yml` publishes a
+  signed `.apk`.
 - Decide on TestFlight vs. plain ad-hoc `.ipa` distribution for testers who
   aren't running Xcode themselves.

@@ -38,7 +38,7 @@ final class iOSAIAssistantSheetTests: XCTestCase {
         XCTAssertFalse(try view.inspect().find(button: "Done").isDisabled())
     }
 
-    // MARK: - REV-APL-19: ViewHosting-driven interaction coverage
+    // MARK: - ViewHosting-driven interaction coverage
 
     /// Responds after an artificial delay, so a test can reliably observe `sendPrompt`'s
     /// synchronous `isSending = true` state (set before its network `Task` runs) without

@@ -133,8 +133,8 @@ final class PlayerViewModelSeekResyncTests: XCTestCase {
     }
 
     func testStretchCursorReAnchorsToNowEachCallInsteadOfDriftingAcrossSeparatePolls() {
-        // CC-12 regression test, mirroring web's CC-13 fix/test and
-        // Android's CC-11 fix: without resetting nextStretchSlotAbsolute to
+        // Regression test, mirroring web's equivalent fix/test and
+        // Android's equivalent fix: without resetting nextStretchSlotAbsolute to
         // "now" at the top of every alignLiveCues call, the cursor advances
         // by liveCueStretchSeconds per newly-stretched cue and never resets
         // between separate polls, so a second stale cue arriving on a later
@@ -169,10 +169,10 @@ final class PlayerViewModelSeekResyncTests: XCTestCase {
     }
 
     func testStaleCuesBeyondTheMaxCatchupCapAreLeftUnstretchedInsteadOfQueuedForever() {
-        // CC-12: a huge backlog (e.g. first poll after enabling captions
+        // A huge backlog (e.g. first poll after enabling captions
         // mid-show) must not hand out ever-later slots without bound -
-        // mirrors web's LIVE_CUE_MAX_CATCHUP_SECONDS cap from CC-13 and
-        // Android's liveCueMaxCatchupSeconds from CC-11.
+        // mirrors web's LIVE_CUE_MAX_CATCHUP_SECONDS cap and
+        // Android's liveCueMaxCatchupSeconds.
         let vm = makeSeekableViewModel()
         let recording = inProgressRecording(startedSecondsAgo: 100)
         vm.activeRecording = recording
