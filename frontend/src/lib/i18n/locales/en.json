@@ -32,7 +32,8 @@
 			"save": "Save appearance"
 		},
 		"page": {
-			"title": "Settings"
+			"title": "Settings",
+			"disclaimer": "HDHR Open is an independent project and is not affiliated with or endorsed by SiliconDust USA, Inc. HDHomeRun is a registered trademark of SiliconDust USA, Inc."
 		},
 		"your_settings": {
 			"title": "Your settings",

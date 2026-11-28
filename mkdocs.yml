@@ -4,6 +4,9 @@ site_url: https://andyg-0.github.io/hdhr-open/
 repo_url: https://github.com/AndyG-0/hdhr-open
 repo_name: AndyG-0/hdhr-open
 edit_uri: edit/main/docs/
+copyright: >-
+  HDHR Open is MIT-licensed. It is not affiliated with or endorsed by
+  SiliconDust USA, Inc. HDHomeRun is a registered trademark of SiliconDust USA, Inc.
 
 theme:
   name: material

@@ -32,7 +32,8 @@
 			"save": "Enregistrer l'apparence"
 		},
 		"page": {
-			"title": "Paramètres"
+			"title": "Paramètres",
+			"disclaimer": "HDHR Open est un projet indépendant, non affilié à SiliconDust USA, Inc. ni approuvé par celle-ci. HDHomeRun est une marque déposée de SiliconDust USA, Inc."
 		},
 		"your_settings": {
 			"title": "Vos paramètres",

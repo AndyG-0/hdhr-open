@@ -332,6 +332,8 @@
 			<JobsSection />
 		</div>
 	{/if}
+
+	<p class="disclaimer">{$_('settings.page.disclaimer')}</p>
 </div>
 
 <style>
@@ -342,6 +344,12 @@
 		min-height: 100vh;
 		max-width: 90rem;
 		margin: 0 auto;
+	}
+
+	.disclaimer {
+		margin-top: 2rem;
+		color: var(--color-text-muted);
+		font-size: 0.8rem;
 	}
 
 	h1 {

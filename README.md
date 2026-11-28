@@ -9,11 +9,16 @@
 A self-hosted server and web client for watching and recording live TV
 through an [HDHomeRun](https://www.silicondust.com/) network tuner. Point it
 at your tuner, get a channel guide and live player in your browser, and
-(optionally) record shows through SiliconDust's official DVR service.
+record shows with HDHR Open's own Built-in DVR or SiliconDust's official DVR
+service. Native iOS, tvOS, and Android client apps live in this repo too
+(build them from source for now).
 
 This is not a general-purpose dashboard — it does one thing: HDHomeRun guide,
-playback, and recording. See [`ROADMAP.md`](ROADMAP.md) for where it's headed
-(multi-source guides, self-hosted recording, native apps).
+playback, and recording. See [`ROADMAP.md`](ROADMAP.md) for where it's headed.
+
+> **Not affiliated with SiliconDust.** HDHR Open is an independent project and
+> is not affiliated with or endorsed by SiliconDust USA, Inc. HDHomeRun is a
+> registered trademark of SiliconDust USA, Inc.
 
 ## Features
 
@@ -129,3 +134,20 @@ Pushing the tag triggers `.github/workflows/publish-images.yml` (GHCR images for
 ## License
 
 MIT — see [`LICENSE`](LICENSE).
+
+The backend Docker image also bundles separately licensed tools: FFmpeg,
+Comskip and CCExtractor (GPL) and GPAC (LGPL). See
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for versions, sources, and
+license texts.
+
+## Trademarks and credits
+
+HDHR Open is an independent project and is not affiliated with or endorsed by
+SiliconDust USA, Inc. HDHomeRun is a registered trademark of SiliconDust USA,
+Inc. It talks to SiliconDust's [publicly documented
+APIs](https://github.com/Silicondust/documentation) using your own devices and
+account.
+
+This product uses the TMDB API but is not endorsed or certified by
+[TMDB](https://www.themoviedb.org/). Sports artwork comes from
+[TheSportsDB](https://www.thesportsdb.com/).

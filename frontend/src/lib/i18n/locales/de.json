@@ -32,7 +32,8 @@
 			"save": "Erscheinungsbild speichern"
 		},
 		"page": {
-			"title": "Einstellungen"
+			"title": "Einstellungen",
+			"disclaimer": "HDHR Open ist ein unabhängiges Projekt und steht in keiner Verbindung zu SiliconDust USA, Inc. und wird nicht von SiliconDust unterstützt. HDHomeRun ist eine eingetragene Marke von SiliconDust USA, Inc."
 		},
 		"your_settings": {
 			"title": "Deine Einstellungen",

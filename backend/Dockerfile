@@ -3,10 +3,9 @@
 
 # --- ccextractor builder stage ---------------------------------------------
 #
-# CC-8/CC-9: live caption extraction (media_cache.py's
-# _run_live_caption_ccextractor_process) shells out to `ccextractor` for its
-# near-zero-latency real-time stream decode (see TODO.md CC-8) — ffmpeg's own
-# movie/subcc decode path, used only for finished-recording caption
+# Live caption extraction (app/dvr/media/captions_live.py) shells out to
+# `ccextractor` for its near-zero-latency real-time stream decode — ffmpeg's
+# own movie/subcc decode path, used only for finished-recording caption
 # generation, stays on the `ffmpeg` installed below and needs none of this.
 #
 # ccextractor isn't in Debian bookworm's apt repos (only bullseye/oldstable
@@ -43,6 +42,9 @@ RUN git clone --depth 1 --branch v0.96.6 https://github.com/CCExtractor/ccextrac
 RUN git clone --depth 1 --branch v2.4.0 https://github.com/gpac/gpac
 WORKDIR /root/gpac
 RUN ./configure && make -j"$(nproc)" lib && make install-lib && ldconfig
+# Keep GPAC's license before the source tree is deleted (LGPL-2.1 notice
+# for the shipped libgpac.so - see THIRD_PARTY_NOTICES.md).
+RUN mkdir -p /root/third-party/gpac && cp COPYING /root/third-party/gpac/COPYING
 WORKDIR /root
 RUN rm -rf /root/gpac
 
@@ -231,6 +233,15 @@ COPY --from=ccextractor-builder /usr/local/lib/libgpac.so* /usr/local/lib/
 RUN ldconfig
 COPY --from=ccextractor-builder /root/ccextractor/linux/ccextractor /usr/local/bin/ccextractor
 COPY --from=comskip-builder /root/Comskip/comskip /usr/local/bin/comskip
+
+# License texts for the bundled GPL/LGPL binaries above, plus the summary
+# in THIRD_PARTY_NOTICES.md. Debian-packaged ffmpeg/jellyfin-ffmpeg carry
+# their own notices under /usr/share/doc/<package>/.
+COPY --from=ccextractor-builder /root/third-party/gpac/COPYING /usr/share/doc/hdhr-open/third-party/gpac/COPYING
+COPY --from=ccextractor-builder /root/ccextractor/LICENSE.txt /usr/share/doc/hdhr-open/third-party/ccextractor/LICENSE.txt
+COPY --from=comskip-builder /root/Comskip/LICENSE /usr/share/doc/hdhr-open/third-party/comskip/LICENSE
+COPY --from=comskip-builder /root/Comskip/comskip-ffmpeg-ticks-compat.h /usr/share/doc/hdhr-open/third-party/comskip/comskip-ffmpeg-ticks-compat.h
+COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/doc/hdhr-open/
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
