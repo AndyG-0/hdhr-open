@@ -132,8 +132,7 @@ extension PlayerViewModel {
     }
 
     func startAutoQualityPolling() {
-        guard playbackMode == .serverTranscodedHls else { return }
-        guard autoQualityPollTask == nil else { return }
+        guard playbackMode == .serverTranscodedHls, autoQualityPollTask == nil else { return }
         resetAutoQualitySamples()
         autoQualityPollTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -208,11 +207,9 @@ extension PlayerViewModel {
                         return
                     }
                 }
-            } else if recentAvg < baselineAvg * Self.baselineDropRatio {
-                if let target = stepDown(tier, ladder: ladder) {
-                    await applyAutoAdjustment(target)
-                    return
-                }
+            } else if recentAvg < baselineAvg * Self.baselineDropRatio, let target = stepDown(tier, ladder: ladder) {
+                await applyAutoAdjustment(target)
+                return
             }
         }
 

@@ -76,8 +76,7 @@ public struct iOSServerConnectionFields: View {
         guard let url = await settingsViewModel.attemptAutoConnect(
             for: input,
             currentServerURLString: serverDiscovery.serverURLString
-        ) else { return }
-        guard input == serverURLInput else { return }
+        ), input == serverURLInput else { return }
         await environment.setServerURL(url)
     }
 }

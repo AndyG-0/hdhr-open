@@ -202,9 +202,8 @@ public final class PlayerViewModel: ObservableObject {
         // own, so it's re-derived here from its two inputs.
         Publishers.CombineLatest(playerEngine.$currentTime, playerEngine.$commercialSegments)
             .sink { [weak self] time, segments in
-                guard let self else { return }
-                guard let segment = segments.first(where: { time >= $0.startSeconds && time < $0.endSeconds }) else { return }
-                guard self.playbackPreferences.autoSkipCommercialsEnabled,
+                guard let self, let segment = segments.first(where: { time >= $0.startSeconds && time < $0.endSeconds }),
+                      self.playbackPreferences.autoSkipCommercialsEnabled,
                       lastAutoSkippedSegmentStart != segment.startSeconds
                 else { return }
                 lastAutoSkippedSegmentStart = segment.startSeconds

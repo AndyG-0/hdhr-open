@@ -43,18 +43,16 @@ public enum RecordingRuleMatcher {
         guard let airing else { return nil }
 
         // 1. Episode rule exact match (DateTimeOnly == airing.start)
-        if let start = airing.start {
-            if let match = rules.first(where: { rule in
-                guard let dt = rule.dateTimeOnly else { return false }
-                let timeMatches = abs(dt - start) < 60
-                if let ruleCh = rule.channelOnly, let ch = channelNumber {
-                    let channels = ruleCh.split(separator: "|").map { String($0) }
-                    return timeMatches && channels.contains(ch)
-                }
-                return timeMatches && (rule.seriesId == airing.seriesId || rule.title.caseInsensitiveCompare(airing.title) == .orderedSame)
-            }) {
-                return match
+        if let start = airing.start, let match = rules.first(where: { rule in
+            guard let dt = rule.dateTimeOnly else { return false }
+            let timeMatches = abs(dt - start) < 60
+            if let ruleCh = rule.channelOnly, let ch = channelNumber {
+                let channels = ruleCh.split(separator: "|").map { String($0) }
+                return timeMatches && channels.contains(ch)
             }
+            return timeMatches && (rule.seriesId == airing.seriesId || rule.title.caseInsensitiveCompare(airing.title) == .orderedSame)
+        }) {
+            return match
         }
 
         // 2. Series / Title / Keyword rules

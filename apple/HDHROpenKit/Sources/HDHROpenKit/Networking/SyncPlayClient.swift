@@ -110,10 +110,8 @@ public final class SyncPlayClient: ObservableObject {
                 }
             }
         case "participant_joined":
-            if let p = msg.participant {
-                if !participants.contains(where: { $0.sessionId == p.sessionId }) {
-                    participants.append(p)
-                }
+            if let p = msg.participant, !participants.contains(where: { $0.sessionId == p.sessionId }) {
+                participants.append(p)
             }
         case "participant_left":
             if let leftId = msg.sessionId {

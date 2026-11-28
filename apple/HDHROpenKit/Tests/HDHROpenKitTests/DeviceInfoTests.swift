@@ -5,9 +5,9 @@ final class DeviceInfoTests: XCTestCase {
     // MARK: - DeviceInfo
 
     func testDecodeDeviceInfo() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"id": "dev_1", "name": "Living Room Apple TV"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let device = try JSONDecoder().decode(DeviceInfo.self, from: json)
         XCTAssertEqual(device.id, "dev_1")
@@ -26,10 +26,10 @@ final class DeviceInfoTests: XCTestCase {
         XCTAssertEqual(dict["name"] as? String, "iPhone")
     }
 
-    func testDeviceInfoMissingFieldThrows() {
-        let json = """
+    func testDeviceInfoMissingFieldThrows() throws {
+        let json = try XCTUnwrap("""
         {"id": "dev_3"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         XCTAssertThrowsError(try JSONDecoder().decode(DeviceInfo.self, from: json))
     }
@@ -37,9 +37,9 @@ final class DeviceInfoTests: XCTestCase {
     // MARK: - DeviceListEntry
 
     func testDecodeDeviceListEntry() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"id": "dev_4", "name": "MacBook Pro", "last_seen_at": "2026-09-06T12:00:00Z"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let entry = try JSONDecoder().decode(DeviceListEntry.self, from: json)
         XCTAssertEqual(entry.id, "dev_4")
@@ -47,10 +47,10 @@ final class DeviceInfoTests: XCTestCase {
         XCTAssertEqual(entry.lastSeenAt, "2026-09-06T12:00:00Z")
     }
 
-    func testDeviceListEntryMissingLastSeenAtThrows() {
-        let json = """
+    func testDeviceListEntryMissingLastSeenAtThrows() throws {
+        let json = try XCTUnwrap("""
         {"id": "dev_5", "name": "iPad"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         XCTAssertThrowsError(try JSONDecoder().decode(DeviceListEntry.self, from: json))
     }
@@ -69,9 +69,9 @@ final class DeviceInfoTests: XCTestCase {
     // MARK: - DeviceRegisterResult
 
     func testDecodeDeviceRegisterResultNewDevice() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"id": "dev_7", "name": "New Device", "is_new": true}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let result = try JSONDecoder().decode(DeviceRegisterResult.self, from: json)
         XCTAssertEqual(result.id, "dev_7")
@@ -80,9 +80,9 @@ final class DeviceInfoTests: XCTestCase {
     }
 
     func testDecodeDeviceRegisterResultExistingDevice() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"id": "dev_8", "name": "Existing Device", "is_new": false}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let result = try JSONDecoder().decode(DeviceRegisterResult.self, from: json)
         XCTAssertFalse(result.isNew)

@@ -33,9 +33,9 @@ final class UserProfileTests: XCTestCase {
     // MARK: - UserProfile
 
     func testDecodeUserProfileAllFieldsPresent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"id": "user_1", "name": "Andy", "avatar": "avatar_3.png", "has_pin": true}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let profile = try JSONDecoder().decode(UserProfile.self, from: json)
         XCTAssertEqual(profile.id, "user_1")
@@ -45,9 +45,9 @@ final class UserProfileTests: XCTestCase {
     }
 
     func testDecodeUserProfileOptionalAvatarAbsent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"id": "user_2", "name": "Guest", "has_pin": false}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let profile = try JSONDecoder().decode(UserProfile.self, from: json)
         XCTAssertNil(profile.avatar)
@@ -85,9 +85,9 @@ final class UserProfileTests: XCTestCase {
     // MARK: - CurrentUser
 
     func testDecodeCurrentUserAdmin() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"id": "user_7", "name": "Andy", "avatar": null, "role": "admin", "token": "tok_abc"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let user = try JSONDecoder().decode(CurrentUser.self, from: json)
         XCTAssertEqual(user.id, "user_7")
@@ -98,9 +98,9 @@ final class UserProfileTests: XCTestCase {
     }
 
     func testDecodeCurrentUserMemberIsNotAdmin() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"id": "user_8", "name": "Guest", "role": "member", "token": null}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let user = try JSONDecoder().decode(CurrentUser.self, from: json)
         XCTAssertEqual(user.role, .member)
@@ -136,9 +136,9 @@ final class UserProfileTests: XCTestCase {
     // MARK: - UserPreferences
 
     func testDecodeUserPreferencesAllFieldsPresent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"theme": "dark", "locale": "en_US"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let prefs = try JSONDecoder().decode(UserPreferences.self, from: json)
         XCTAssertEqual(prefs.theme, "dark")
@@ -146,7 +146,7 @@ final class UserProfileTests: XCTestCase {
     }
 
     func testDecodeUserPreferencesFieldsAbsent() throws {
-        let json = "{}".data(using: .utf8)!
+        let json = try XCTUnwrap("{}".data(using: .utf8))
 
         let prefs = try JSONDecoder().decode(UserPreferences.self, from: json)
         XCTAssertNil(prefs.theme)
@@ -171,27 +171,27 @@ final class UserProfileTests: XCTestCase {
     // MARK: - SetupStatus
 
     func testDecodeSetupStatusNeedsSetupTrue() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"needs_setup": true}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let status = try JSONDecoder().decode(SetupStatus.self, from: json)
         XCTAssertTrue(status.needsSetup)
     }
 
     func testDecodeSetupStatusNeedsSetupFalse() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"needs_setup": false}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let status = try JSONDecoder().decode(SetupStatus.self, from: json)
         XCTAssertFalse(status.needsSetup)
     }
 
     func testEncodeDecodeSetupStatusRoundTrip() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"needs_setup": true}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let status = try JSONDecoder().decode(SetupStatus.self, from: json)
         let data = try JSONEncoder().encode(status)
         let dict = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -203,7 +203,7 @@ final class UserProfileTests: XCTestCase {
     // MARK: - HouseholdUser
 
     func testDecodeHouseholdUserAllFieldsPresent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "id": "user_13",
             "name": "Family Member",
@@ -212,7 +212,7 @@ final class UserProfileTests: XCTestCase {
             "role": "member",
             "created_at": "2026-01-15T08:00:00Z"
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let user = try JSONDecoder().decode(HouseholdUser.self, from: json)
         XCTAssertEqual(user.id, "user_13")
@@ -224,7 +224,7 @@ final class UserProfileTests: XCTestCase {
     }
 
     func testDecodeHouseholdUserOptionalAvatarAbsent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "id": "user_14",
             "name": "Admin User",
@@ -232,15 +232,15 @@ final class UserProfileTests: XCTestCase {
             "role": "admin",
             "created_at": "2026-01-01T00:00:00Z"
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let user = try JSONDecoder().decode(HouseholdUser.self, from: json)
         XCTAssertNil(user.avatar)
         XCTAssertEqual(user.role, .admin)
     }
 
-    func testDecodeHouseholdUserUnknownRoleThrows() {
-        let json = """
+    func testDecodeHouseholdUserUnknownRoleThrows() throws {
+        let json = try XCTUnwrap("""
         {
             "id": "user_15",
             "name": "Weird Role",
@@ -248,13 +248,13 @@ final class UserProfileTests: XCTestCase {
             "role": "superuser",
             "created_at": "2026-01-01T00:00:00Z"
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         XCTAssertThrowsError(try JSONDecoder().decode(HouseholdUser.self, from: json))
     }
 
     func testEncodeDecodeHouseholdUserRoundTrip() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "id": "user_16",
             "name": "Round Trip",
@@ -263,7 +263,7 @@ final class UserProfileTests: XCTestCase {
             "role": "admin",
             "created_at": "2026-02-02T00:00:00Z"
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let user = try JSONDecoder().decode(HouseholdUser.self, from: json)
         let data = try JSONEncoder().encode(user)
