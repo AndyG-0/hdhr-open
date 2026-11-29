@@ -163,6 +163,18 @@ APP_SETTINGS_KEYS = (
     "hdhomerun_free_series_workaround_enabled",
 )
 
+# The subset of APP_SETTINGS_KEYS that are on/off switches. Stored, and returned
+# by the settings API, as "true"/"false".
+BOOLEAN_APP_SETTINGS_KEYS = (
+    "allow_self_signup",
+    "sports_extension_enabled",
+    "discovery_enabled",
+    "poster_backfill_enabled",
+    "sports_autorecord_enabled",
+    "sports_autorecord_top25_enabled",
+    "hdhomerun_free_series_workaround_enabled",
+)
+
 # The subset of APP_SETTINGS_KEYS that hold credentials/tokens rather than
 # plain preferences — encrypted at rest by app.storage.db (see app.crypto)
 # and never echoed back verbatim by the settings API. Empty for now: the
@@ -177,6 +189,11 @@ def effective_settings() -> dict[str, Any]:
 
     base = {key: getattr(settings, key) for key in APP_SETTINGS_KEYS}
     return {**base, **get_app_settings()}
+
+
+def is_on(value: Any) -> bool:
+    """Whether a switch's value, as stored or as set in the environment, means on."""
+    return str(value).strip().lower() in ("true", "1", "yes", "on")
 
 
 def resolve_timezone(timezone_name: str) -> ZoneInfo:
@@ -212,13 +229,13 @@ def resolve_dvr_server_priority(raw_priority: str | None = None) -> tuple[str, .
 
 
 def resolve_allow_self_signup() -> bool:
-    return str(effective_settings().get("allow_self_signup", "false")).strip().lower() in ("true", "1", "yes", "on")
+    return is_on(effective_settings().get("allow_self_signup", "false"))
 
 
 def resolve_sports_extension_enabled(raw_value: str | None = None) -> bool:
     if raw_value is None:
         raw_value = effective_settings().get("sports_extension_enabled", "false")
-    return str(raw_value).strip().lower() in ("true", "1", "yes", "on")
+    return is_on(raw_value)
 
 
 def resolve_sports_extension_max_minutes(raw_value: str | None = None) -> int:
@@ -240,31 +257,31 @@ def resolve_comskip_mode(raw_value: str | None = None) -> str:
 def resolve_discovery_enabled(raw_value: str | None = None) -> bool:
     if raw_value is None:
         raw_value = effective_settings().get("discovery_enabled", "false")
-    return str(raw_value).strip().lower() in ("true", "1", "yes", "on")
+    return is_on(raw_value)
 
 
 def resolve_poster_backfill_enabled(raw_value: str | None = None) -> bool:
     if raw_value is None:
         raw_value = effective_settings().get("poster_backfill_enabled", "true")
-    return str(raw_value).strip().lower() in ("true", "1", "yes", "on")
+    return is_on(raw_value)
 
 
 def resolve_sports_autorecord_enabled(raw_value: str | None = None) -> bool:
     if raw_value is None:
         raw_value = effective_settings().get("sports_autorecord_enabled", "false")
-    return str(raw_value).strip().lower() in ("true", "1", "yes", "on")
+    return is_on(raw_value)
 
 
 def resolve_sports_autorecord_top25_enabled(raw_value: str | None = None) -> bool:
     if raw_value is None:
         raw_value = effective_settings().get("sports_autorecord_top25_enabled", "false")
-    return str(raw_value).strip().lower() in ("true", "1", "yes", "on")
+    return is_on(raw_value)
 
 
 def resolve_hdhomerun_free_series_workaround_enabled(raw_value: str | None = None) -> bool:
     if raw_value is None:
         raw_value = effective_settings().get("hdhomerun_free_series_workaround_enabled", "false")
-    return str(raw_value).strip().lower() in ("true", "1", "yes", "on")
+    return is_on(raw_value)
 
 
 def _read_app_version() -> str:
