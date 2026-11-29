@@ -222,11 +222,18 @@ final class RecordingsViewModelTests: XCTestCase {
 
     // MARK: - Debounced search
 
-    /// 300ms is the production debounce window; tests wait comfortably past
-    /// it (real `Task.sleep`, no virtual clock exists for this ViewModel) and
-    /// use a margin generous enough to be stable under CI load.
-    private static let debounceSettleNanos: UInt64 = 450_000_000
+    /// Well inside the 300ms production debounce window (real `Task.sleep`,
+    /// no virtual clock exists for this ViewModel).
     private static let belowDebounceWindowNanos: UInt64 = 100_000_000
+
+    /// Polls rather than sleeping a fixed time past the debounce window: how
+    /// long the reload takes after that depends on how busy the machine is.
+    private func waitForRecordings(_ vm: RecordingsViewModel, _ ids: Set<String?>) async throws {
+        let deadline = Date().addingTimeInterval(10)
+        while Set(vm.recordings.map(\.recordingId)) != ids, Date() < deadline {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
 
     func testSettingSearchQueryDoesNotReloadBeforeDebounceWindowElapses() async throws {
         let vm = RecordingsViewModel(apiClient: makeMockedAPIClient())
@@ -253,7 +260,7 @@ final class RecordingsViewModelTests: XCTestCase {
         """.utf8), 200)
 
         vm.searchQuery = "match"
-        try await Task.sleep(nanoseconds: Self.debounceSettleNanos)
+        try await waitForRecordings(vm, ["2"])
 
         XCTAssertEqual(vm.recordings.map(\.recordingId), ["2"])
     }
@@ -274,30 +281,38 @@ final class RecordingsViewModelTests: XCTestCase {
         """.utf8), 200)
         vm.searchQuery = "match"
 
-        try await Task.sleep(nanoseconds: Self.debounceSettleNanos)
+        try await waitForRecordings(vm, ["final"])
 
         XCTAssertEqual(vm.recordings.map(\.recordingId), ["final"], "only the last-settled query should have reached the server")
     }
 
     func testClearingSearchQueryReloadsWithoutSearchParam() async throws {
         let vm = RecordingsViewModel(apiClient: makeMockedAPIClient())
+        MockURLProtocol.handlers["/api/dvr/recordings"] = (Data("""
+        [{"recording_id": "matched", "title": "Matched"}]
+        """.utf8), 200)
         vm.searchQuery = "match"
-        try await Task.sleep(nanoseconds: Self.debounceSettleNanos)
+        try await waitForRecordings(vm, ["matched"])
+        XCTAssertEqual(vm.recordings.map(\.recordingId), ["matched"])
 
         MockURLProtocol.handlers["/api/dvr/recordings"] = (Data("""
         [{"recording_id": "1", "title": "Everything"}, {"recording_id": "2", "title": "Again"}]
         """.utf8), 200)
         vm.searchQuery = ""
 
-        try await Task.sleep(nanoseconds: Self.debounceSettleNanos)
+        try await waitForRecordings(vm, ["1", "2"])
 
         XCTAssertEqual(Set(vm.recordings.map(\.recordingId)), ["1", "2"])
     }
 
     func testManualReloadCarriesTheActiveSearchTerm() async throws {
         let vm = RecordingsViewModel(apiClient: makeMockedAPIClient())
+        MockURLProtocol.handlers["/api/dvr/recordings"] = (Data("""
+        [{"recording_id": "matched", "title": "Matched"}]
+        """.utf8), 200)
         vm.searchQuery = "match"
-        try await Task.sleep(nanoseconds: Self.debounceSettleNanos)
+        try await waitForRecordings(vm, ["matched"])
+        XCTAssertEqual(vm.recordings.map(\.recordingId), ["matched"])
 
         // A manual refresh (e.g. the toolbar's refresh button, which calls
         // loadData() -> loadRecordings() with no explicit search argument)
