@@ -15,7 +15,7 @@ from app.config import LOG_DIR, settings
 # Set by the request-id middleware (see main.py) before a request is
 # dispatched. contextvars propagate correctly into the async task each
 # request runs in, so every log line emitted while handling a request —
-# including from plugin/integration code with no direct access to the
+# including from integration code with no direct access to the
 # request object — can be tagged with the same id, letting a whole request's
 # log lines be grepped/correlated even under concurrent traffic.
 request_id_ctx: ContextVar[str] = ContextVar("request_id_ctx", default="-")
@@ -61,6 +61,12 @@ def configure_logging() -> None:
                     "maxBytes": 10 * 1024 * 1024,
                     "backupCount": 5,
                 },
+            },
+            # httpx logs full request URLs at INFO, and some of the APIs called
+            # here (Gemini, TMDB) take their key in the query string.
+            "loggers": {
+                "httpx": {"level": "WARNING"},
+                "httpcore": {"level": "WARNING"},
             },
             "root": {
                 "handlers": ["console", "file"],
