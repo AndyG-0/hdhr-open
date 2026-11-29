@@ -11,18 +11,84 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.hdhropen.app.ui.theme.*
 import org.hdhropen.kit.models.HDHomeRunRecordingRule
+import org.hdhropen.kit.models.ScheduledAiring
+import org.hdhropen.kit.networking.APIError
+import org.hdhropen.kit.utilities.TimeFormatting
 import org.hdhropen.kit.viewmodels.RecordingsViewModel
+
+// The server works out a changed rule's airings in the background.
+private const val RULE_EXPANSION_DELAY_MS = 2000L
+
+@Composable
+private fun UpcomingAiringRow(airing: ScheduledAiring, recordingsViewModel: RecordingsViewModel) {
+    val coroutineScope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val secondary = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = airing.title,
+            style = MaterialTheme.typography.titleMedium.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 14.sp,
+                textDecoration = if (airing.isSkipped) TextDecoration.LineThrough else null
+            )
+        )
+        val episode = listOfNotNull(airing.episodeDesignation, airing.episodeTitle).joinToString(" • ")
+        if (episode.isNotEmpty()) Text(text = episode, style = secondary)
+        Text(
+            text = "${TimeFormatting.formatFullDate(airing.start)}, ${TimeFormatting.formatTime(airing.start)}" +
+                " • Ch ${airing.channelNumber}",
+            style = secondary
+        )
+        if (airing.isSkipped) {
+            Text("This airing won't be recorded. The rule still records the others.", style = secondary)
+        }
+        error?.let { Text(it, style = secondary.copy(color = RedLive)) }
+        if (airing.isInProgress) {
+            Text("Recording", style = secondary.copy(color = RedLive, fontWeight = FontWeight.Bold))
+        } else {
+            TextButton(
+                enabled = !busy,
+                onClick = {
+                    busy = true
+                    error = null
+                    coroutineScope.launch {
+                        try {
+                            recordingsViewModel.setAiringCancelled(airing.id, !airing.isSkipped)
+                        } catch (e: APIError) {
+                            error = e.message
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            ) {
+                Text(if (airing.isSkipped) "Record after all" else "Skip this airing")
+            }
+        }
+    }
+}
 
 @Composable
 private fun RuleBadgesRow(rule: HDHomeRunRecordingRule) {
@@ -62,6 +128,13 @@ fun RecordingRulesDialog(
     onDismiss: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val airings by recordingsViewModel.scheduledAirings.collectAsStateWithLifecycle()
+    val rulesWhenOpened = remember { rules }
+
+    LaunchedEffect(rules) {
+        if (rules !== rulesWhenOpened) delay(RULE_EXPANSION_DELAY_MS)
+        recordingsViewModel.loadScheduledAirings()
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -86,7 +159,7 @@ fun RecordingRulesDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (rules.isEmpty()) {
+                if (rules.isEmpty() && airings.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text("No scheduled rules.", color = MaterialTheme.extendedColors.textMuted)
                     }
@@ -135,6 +208,17 @@ fun RecordingRulesDialog(
                                         Icon(Icons.Default.Delete, contentDescription = "Delete Rule", tint = RedLive)
                                     }
                                 }
+                            }
+                        }
+                        if (airings.isNotEmpty()) {
+                            item {
+                                Text(
+                                    text = "Upcoming airings (${airings.size})",
+                                    style = MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.onSurface)
+                                )
+                            }
+                            items(airings, key = { it.id }) { airing ->
+                                UpcomingAiringRow(airing, recordingsViewModel)
                             }
                         }
                     }

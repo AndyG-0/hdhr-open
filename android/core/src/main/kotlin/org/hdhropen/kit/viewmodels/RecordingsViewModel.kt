@@ -19,7 +19,9 @@ import org.hdhropen.kit.models.HDHomeRunDvrInfo
 import org.hdhropen.kit.models.HDHomeRunRecording
 import org.hdhropen.kit.models.HDHomeRunRecordingRule
 import org.hdhropen.kit.models.RecordingRuleOptions
+import org.hdhropen.kit.models.ScheduledAiring
 import org.hdhropen.kit.networking.APIClient
+import org.hdhropen.kit.networking.APIError
 import org.hdhropen.kit.utilities.Log
 
 enum class RecordingCategoryFilter(val label: String) {
@@ -65,6 +67,9 @@ class RecordingsViewModel(
 
     private val _recordingRules = MutableStateFlow<List<HDHomeRunRecordingRule>>(emptyList())
     val recordingRules: StateFlow<List<HDHomeRunRecordingRule>> = _recordingRules.asStateFlow()
+
+    private val _scheduledAirings = MutableStateFlow<List<ScheduledAiring>>(emptyList())
+    val scheduledAirings: StateFlow<List<ScheduledAiring>> = _scheduledAirings.asStateFlow()
 
     private val _dvrInfo = MutableStateFlow<HDHomeRunDvrInfo?>(null)
     val dvrInfo: StateFlow<HDHomeRunDvrInfo?> = _dvrInfo.asStateFlow()
@@ -136,6 +141,14 @@ class RecordingsViewModel(
         }
     }
 
+    suspend fun loadScheduledAirings() {
+        try {
+            _scheduledAirings.value = apiClient.listScheduledAirings()
+        } catch (e: APIError) {
+            Log.dvr.warning("Failed to load upcoming airings: ${e.message}")
+        }
+    }
+
     suspend fun loadDvrInfo() {
         try {
             _dvrInfo.value = apiClient.getDvrInfo()
@@ -148,6 +161,23 @@ class RecordingsViewModel(
         val id = recording.recordingId ?: return
         apiClient.deleteRecording(id)
         _recordings.value = _recordings.value.filter { it.recordingId != id }
+    }
+
+    suspend fun setRecordingProtected(recording: HDHomeRunRecording, protected: Boolean) {
+        val id = recording.recordingId ?: return
+        val result = apiClient.setRecordingProtected(id, protected)
+        // The parts of an interrupted recording are protected together.
+        _recordings.value = _recordings.value.map {
+            if (it.recordingId in result.recordingIds) it.copy(isProtected = result.isProtected) else it
+        }
+    }
+
+    suspend fun setAiringCancelled(airingId: String, cancelled: Boolean) {
+        val airings = apiClient.setAiringCancelled(airingId, cancelled)
+        _scheduledAirings.value = airings
+        // Skipping the only airing of a single-episode rule removes the rule. Loaded in
+        // this view model's scope: the caller's ends as the airing leaves the screen.
+        if (airings.none { it.id == airingId }) workScope.launch { loadRules() }
     }
 
     suspend fun deleteRule(ruleId: String) {
