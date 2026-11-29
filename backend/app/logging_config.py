@@ -85,8 +85,8 @@ def configure_logging() -> None:
                     "backupCount": 5,
                 },
             },
-            # httpx logs full request URLs at INFO, and some of the APIs called
-            # here (Gemini, TMDB) take their key in the query string.
+            # httpx logs full request URLs at INFO, and TMDB takes its key in
+            # the query string.
             "loggers": {
                 "httpx": {"level": "WARNING"},
                 "httpcore": {"level": "WARNING"},

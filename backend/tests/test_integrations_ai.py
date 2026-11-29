@@ -428,16 +428,23 @@ async def test_anthropic_chat_stream_yields_text_and_tool_use():
 # --- GeminiClient ---------------------------------------------------------------
 
 
+def assert_gemini_key_only_in_header(request):
+    """A URL ends up in logs and error messages, so it must not carry the key."""
+    assert request.headers["x-goog-api-key"] == "k"
+    assert "key" not in request.url.params
+
+
 @pytest.mark.asyncio
 @respx.mock
 async def test_gemini_test_connection_ok():
-    respx.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent").mock(
+    route = respx.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent").mock(
         return_value=Response(200, json={"candidates": []})
     )
     client = GeminiClient(api_key="k", base_url=None, model="gemini-2.0-flash")
 
     ok, detail = await client.test_connection()
 
+    assert_gemini_key_only_in_header(route.calls.last.request)
     assert ok is True
     assert "gemini-2.0-flash" in detail
 
@@ -459,7 +466,7 @@ async def test_gemini_test_connection_reports_failure():
 @pytest.mark.asyncio
 @respx.mock
 async def test_gemini_list_models_filters_by_generate_content_capability():
-    respx.get("https://generativelanguage.googleapis.com/v1beta/models").mock(
+    route = respx.get("https://generativelanguage.googleapis.com/v1beta/models").mock(
         return_value=Response(
             200,
             json={
@@ -474,6 +481,8 @@ async def test_gemini_list_models_filters_by_generate_content_capability():
     client = GeminiClient(api_key="k", base_url=None, model="")
 
     ok, models, error = await client.list_models()
+
+    assert_gemini_key_only_in_header(route.calls.last.request)
 
     assert ok is True
     assert models == ["gemini-1.5-pro", "gemini-2.0-flash"]
@@ -503,7 +512,9 @@ async def test_gemini_chat_stream_yields_text_and_function_call():
         b'data: {"candidates":[{"content":{"parts":[{"functionCall":'
         b'{"name":"search_guide","args":{"query":"office"}}}],"role":"model"}}]}\n\n'
     )
-    respx.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent").mock(
+    route = respx.post(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent"
+    ).mock(
         return_value=Response(200, content=body, headers={"content-type": "text/event-stream"})
     )
     client = GeminiClient(api_key="k", base_url=None, model="gemini-2.0-flash")
@@ -515,6 +526,7 @@ async def test_gemini_chat_stream_yields_text_and_function_call():
         )
     ]
 
+    assert_gemini_key_only_in_header(route.calls.last.request)
     assert events[0].type == "token"
     assert events[0].text == "Hello"
     tool_events = [e for e in events if e.type == "tool_call"]
