@@ -294,4 +294,4 @@ ENTRYPOINT ["docker-entrypoint.sh"]
 # this to the host via BACKEND_PORT. Shell form (not exec form) so
 # ${UVICORN_PORT} is expanded at container start, not build time.
 ENV UVICORN_PORT=8000
-CMD ["sh", "-c", "exec uv run uvicorn app.main:app --host 0.0.0.0 --port ${UVICORN_PORT}"]
+CMD ["sh", "-c", "exec uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port ${UVICORN_PORT}"]
