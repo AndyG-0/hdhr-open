@@ -21,7 +21,8 @@ from fastapi import HTTPException
 
 from app.api._dvr_shared import _get_hdhomerun_settings_safe
 from app.async_utils import run_in_background
-from app.dvr.builtin.rule_expander import expand_rules
+from app.dvr.builtin.rule_expander import expand_rules, remove_rule
+from app.dvr.channel_list import split_channels
 from app.integrations import hdhomerun_client, hdhomerun_series_watch
 from app.storage import db
 
@@ -29,6 +30,10 @@ if TYPE_CHECKING:
     from app.api.dvr_rules import RecordingRuleCreateRequest
 
 logger = logging.getLogger(__name__)
+
+# Mirrored by the frontend's recording-rule-actions.ts. A code rather than the
+# upstream error text, which is also sent as a response header.
+HDHOMERUN_REJECTED_FALLBACK_REASON = "hdhomerun_rejected"
 
 
 def lookup_guide_title(series_id: str | None, channel: str | None, date_time: int | None) -> str:
@@ -61,11 +66,15 @@ def lookup_guide_title(series_id: str | None, channel: str | None, date_time: in
     return series_id or "Untitled Recording"
 
 
+def _normalize_title(title: str) -> str:
+    return " ".join(title.split()).casefold()
+
+
 def lookup_hdhomerun_series_id(channel: str | None, date_time: int | None, title: str | None) -> str | None:
     """Find a SiliconDust SeriesID from hdhomerun_cloud guide programs.
 
-    A caller-supplied `channel` locks the search to that one channel. If it
-    doesn't resolve to a known channel_number, this must NOT widen to every
+    A caller-supplied `channel` locks the search to the channel(s) it names. If
+    none resolves to a known channel_number, this must NOT widen to every
     channel: a same-titled show airing on a different channel/affiliate can
     carry a different SeriesID (SiliconDust IDs are often market-specific),
     and submitting that mismatched SeriesID alongside the original
@@ -75,9 +84,9 @@ def lookup_hdhomerun_series_id(channel: str | None, date_time: int | None, title
     channels = db.list_channels(True)
     all_ch_ids = [c["id"] for c in channels]
     id_by_number = {c["channel_number"]: c["id"] for c in channels if c.get("channel_number")}
-    target_ch_id = id_by_number.get(channel) if channel else None
+    target_ch_ids = [id_by_number[c] for c in split_channels(channel) if c in id_by_number]
 
-    if channel and target_ch_id is None:
+    if channel and not target_ch_ids:
         logger.warning(
             "lookup_hdhomerun_series_id: channel %r did not match any known channel_number; "
             "refusing to search other channels for a SeriesID",
@@ -85,7 +94,7 @@ def lookup_hdhomerun_series_id(channel: str | None, date_time: int | None, title
         )
         return None
 
-    ch_list = [target_ch_id] if target_ch_id else all_ch_ids
+    ch_list = target_ch_ids or all_ch_ids
 
     # 1. Match by channel and airing timestamp
     if date_time:
@@ -103,12 +112,12 @@ def lookup_hdhomerun_series_id(channel: str | None, date_time: int | None, title
 
     # 2. Match by channel and title
     if title:
-        norm_target = title.strip().lower()
+        # A partial match would record a different show ("News" / "Evening News").
+        norm_target = _normalize_title(title)
         programs = db.list_guide_programs(ch_list, time.time() - 86400, time.time() + 7 * 86400)
         for p in programs:
             if p.get("source_provider") == "hdhomerun_cloud" and p.get("external_program_id") and p.get("title"):
-                norm_p = p["title"].strip().lower()
-                if norm_target == norm_p or norm_target in norm_p or norm_p in norm_target:
+                if _normalize_title(p["title"]) == norm_target:
                     logger.info(
                         "lookup_hdhomerun_series_id: resolved SeriesID %s from %r on channel %r via title match",
                         p["external_program_id"],
@@ -165,10 +174,15 @@ async def create_hdhomerun_series_watch_rule(
     start_padding: int | None,
     end_padding: int | None,
     title: str | None,
+    max_episodes_to_keep: int | None = None,
+    comskip_override: str | None = None,
 ) -> dict[str, Any]:
     """Track a free-account series intent locally instead of submitting a
     real auto-record rule the official DVR engine would silently never
-    execute - see app.integrations.hdhomerun_series_watch."""
+    execute - see app.integrations.hdhomerun_series_watch.
+
+    `max_episodes_to_keep`/`comskip_override` have no effect here; they're kept
+    for the rule being moved back to the builtin engine."""
     rule_id = f"rule_{uuid.uuid4().hex[:12]}"
     resolved_title = title or await asyncio.to_thread(lookup_guide_title, series_id, channel, None)
 
@@ -183,6 +197,8 @@ async def create_hdhomerun_series_watch_rule(
         "end_padding_seconds": end_padding or 0,
         "new_only": 1 if recent_only else 0,
         "priority": 0,
+        "max_episodes_to_keep": max_episodes_to_keep,
+        "comskip_override": comskip_override or "default",
     }
     await asyncio.to_thread(db.create_recording_rule, rule_entry)
     # Don't make the user wait up to an hour for the next scheduled sync to
@@ -303,6 +319,8 @@ async def create_rule_with_fallback(
                             start_padding=payload.start_padding,
                             end_padding=payload.end_padding,
                             title=payload.title,
+                            max_episodes_to_keep=payload.max_episodes_to_keep,
+                            comskip_override=payload.comskip_override,
                         )
                         return None
                     # No SeriesID to track a watch against either - fall back
@@ -326,7 +344,7 @@ async def create_rule_with_fallback(
                     fallback_reason = (
                         "guide_series_id_missing"
                         if ("SeriesID" in str(exc) or not series_id or series_id == "auto")
-                        else str(exc)
+                        else HDHOMERUN_REJECTED_FALLBACK_REASON
                     )
                     continue
             elif preferred_server == "hdhomerun":
@@ -408,9 +426,10 @@ async def attempt_migrate_builtin_fallback_rule(rule: dict[str, Any], settings: 
             start_padding=rule.get("start_padding_seconds"),
             end_padding=rule.get("end_padding_seconds"),
             title=title,
+            max_episodes_to_keep=rule.get("max_episodes_to_keep"),
+            comskip_override=rule.get("comskip_override"),
         )
-        await asyncio.to_thread(db.delete_recording_rule, rule["id"])
-        await asyncio.to_thread(db.delete_scheduled_recordings_for_rule, rule["id"])
+        await asyncio.to_thread(remove_rule, rule["id"])
         logger.info(
             "Reconciliation: migrated fallback rule %r from builtin to a hdhomerun_series_watch "
             "(free-tier account, SeriesID now available)",
@@ -436,8 +455,7 @@ async def attempt_migrate_builtin_fallback_rule(rule: dict[str, Any], settings: 
         )
         return False
 
-    await asyncio.to_thread(db.delete_recording_rule, rule["id"])
-    await asyncio.to_thread(db.delete_scheduled_recordings_for_rule, rule["id"])
+    await asyncio.to_thread(remove_rule, rule["id"])
     logger.info(
         "Reconciliation: migrated fallback rule %r from builtin to the official HDHomeRun DVR "
         "now that a SeriesID is available",

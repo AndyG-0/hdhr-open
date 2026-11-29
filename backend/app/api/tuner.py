@@ -13,6 +13,7 @@ from app.api._hdhomerun_settings import get_hdhomerun_settings
 from app.auth import get_current_user
 from app.dvr.builtin import watch
 from app.dvr.builtin.capture import MIN_RECORDING_BYTES, capture_pipeline
+from app.dvr.builtin.engine import capture_file_is_still_growing
 from app.dvr.builtin.tuner_allocator import tuner_allocator
 from app.integrations import hdhomerun_client
 from app.storage import db
@@ -255,16 +256,18 @@ async def terminate_tuner(index: int, user: dict[str, Any] = Depends(get_current
             # and holding the tuner). Its pid was persisted at capture-start
             # time specifically so it can still be found and killed here.
             all_recs = await asyncio.to_thread(db.list_recordings)
-            orphan = next(
-                (
-                    r
-                    for r in all_recs
-                    if r.get("status") == "recording"
-                    and _normalize_channel_number(r.get("channel_id")) == norm_ch_num
-                ),
-                None,
-            )
-            if orphan is not None and async_utils.pid_is_alive(orphan.get("pid")):
+            orphan = None
+            for r in all_recs:
+                if r.get("status") != "recording" or _normalize_channel_number(r.get("channel_id")) != norm_ch_num:
+                    continue
+                # A bare live pid could be an unrelated process reusing the number.
+                growing = await asyncio.to_thread(capture_file_is_still_growing, r.get("file_path"))
+                if await asyncio.to_thread(
+                    async_utils.pid_is_writing, r.get("pid"), r.get("file_path"), growing=growing
+                ):
+                    orphan = r
+                    break
+            if orphan is not None:
                 pid = orphan["pid"]
                 await async_utils.terminate_pid(pid, timeout=5)
                 file_path = orphan.get("file_path")
@@ -280,6 +283,7 @@ async def terminate_tuner(index: int, user: dict[str, Any] = Depends(get_current
                     status=rec_status,
                     end_ts=time.time(),
                     file_size_bytes=file_size,
+                    pid=None,
                 )
                 if orphan.get("scheduled_recording_id"):
                     await asyncio.to_thread(

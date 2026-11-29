@@ -766,7 +766,7 @@ def test_create_recording_rule_hdhomerun_fallback_on_client_error(client, tmp_db
     rules = response.json()
     assert len(rules) == 1
     assert rules[0]["provider"] == "builtin"
-    assert "Airing not found" in rules[0]["fallback_reason"]
+    assert rules[0]["fallback_reason"] == "hdhomerun_rejected"
 
 
 @pytest.mark.asyncio

@@ -6,8 +6,10 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 
+from app.async_utils import run_in_background
 from app.auth import get_current_admin
 from app.config import APP_SETTINGS_KEYS, SECRET_APP_SETTINGS_KEYS, effective_settings
+from app.integrations import hdhomerun_series_watch
 from app.storage.db import save_app_settings
 
 router = APIRouter(prefix="/api/settings", tags=["settings"], dependencies=[Depends(get_current_admin)])
@@ -70,4 +72,7 @@ async def update_settings(payload: UpdateSettingsRequest):
     # partial update — a key the client never sent stays untouched.
     overrides = {key: (value if value != "" else None) for key, value in payload.model_dump(exclude_unset=True).items()}
     await asyncio.to_thread(save_app_settings, overrides)
+    if "hdhomerun_free_series_workaround_enabled" in overrides:
+        # Turning it off withdraws what it has pending; on resumes right away.
+        run_in_background(hdhomerun_series_watch.sync_series_watches())
     return _public_shape(effective_settings())

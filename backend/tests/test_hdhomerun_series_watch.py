@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from app import config
+from app.api import dvr as dvr_api
+from app.auth import get_current_user
 from app.integrations import hdhomerun_client, hdhomerun_series_watch
 from app.storage import db
 
@@ -50,6 +55,7 @@ def _make_airing(
     start_ts: float,
     is_new: bool | None = None,
     source_provider: str = "hdhomerun_cloud",
+    episode_title: str | None = None,
 ) -> dict:
     airing = {
         "id": prog_id,
@@ -59,6 +65,7 @@ def _make_airing(
         "title": "Jeopardy!",
         "start_ts": start_ts,
         "end_ts": start_ts + 1800,
+        "episode_title": episode_title,
     }
     if is_new is not None:
         airing["is_new"] = is_new
@@ -116,14 +123,29 @@ def test_find_next_occurrence_respects_new_only():
 
 
 def test_find_next_occurrence_restricts_to_watch_channel():
-    watch = _make_watch(channel="7.1")  # not a known channel_number
-    now = time.time()
-    _make_airing(start_ts=now + 6 * 3600)
+    db.upsert_channel("ch_71", "7.1", "WABC", True)
+    watch = _make_watch(channel="7.1")
+    _make_airing(start_ts=time.time() + 6 * 3600)
 
-    # channel_id "7.1" doesn't match any known channel_number, so the watch
-    # falls back to searching all channels rather than matching nothing.
-    occurrence = hdhomerun_series_watch._find_next_occurrence(watch)
-    assert occurrence is not None
+    assert hdhomerun_series_watch._find_next_occurrence(watch) is None
+
+
+def test_a_watch_can_name_several_channels():
+    db.upsert_channel("ch_71", "7.1", "WABC", True)
+    start = time.time() + 6 * 3600
+    _make_airing(start_ts=start)
+
+    own_channel = db.list_channels(True)[0]["channel_number"]
+    watch = _make_watch(channel=f"99.9|{own_channel}")
+    assert hdhomerun_series_watch._find_next_occurrence(watch) is not None
+    assert hdhomerun_series_watch._find_next_occurrence({**watch, "channel_id": "7.1"}) is None
+
+
+def test_unknown_channel_matches_nothing():
+    watch = _make_watch(channel="7.1")  # not a known channel_number
+    _make_airing(start_ts=time.time() + 6 * 3600)
+
+    assert hdhomerun_series_watch._find_next_occurrence(watch) is None
 
 
 def test_already_scheduled_within_tolerance():
@@ -245,3 +267,212 @@ async def test_sync_series_watches_paused_when_workaround_disabled(monkeypatch):
     assert not mock_add.called
     # Paused, not deleted: the watch survives so re-enabling resumes it.
     assert len(db.list_recording_rules("hdhomerun_series_watch")) == 1
+
+
+class FakeOfficialDvr:
+    """SiliconDust's rules API: holds one-time rules and hands out ids."""
+
+    def __init__(self) -> None:
+        self.rules: list[dict] = []
+        self.deleted: list[str] = []
+        self.fail_delete = False
+
+    async def fetch(self, _settings, **_kwargs) -> list[dict]:
+        return list(self.rules)
+
+    async def add(self, _settings, data) -> list[dict]:
+        self.rules.append(
+            {
+                "RecordingRuleID": f"off_{uuid.uuid4().hex[:8]}",
+                "SeriesID": data["series_id"],
+                "DateTimeOnly": data["date_time"],
+                "ChannelOnly": data["channel"],
+            }
+        )
+        return list(self.rules)
+
+    async def delete(self, _settings, rule_id) -> list[dict]:
+        if self.fail_delete:
+            raise hdhomerun_client.HDHomeRunError("offline")
+        self.deleted.append(rule_id)
+        self.rules = [r for r in self.rules if r["RecordingRuleID"] != rule_id]
+        return list(self.rules)
+
+    def starts(self) -> list[int]:
+        return sorted(r["DateTimeOnly"] for r in self.rules)
+
+
+@pytest.fixture
+def dvr(monkeypatch):
+    db.save_network_integration("hdhomerun", "hdhomerun", "HDHomeRun", {"dvr_host": "dvr.local", "dvr_port": 50000})
+    fake = FakeOfficialDvr()
+    monkeypatch.setattr(hdhomerun_client, "fetch_dvr_recording_rules", fake.fetch)
+    monkeypatch.setattr(hdhomerun_client, "add_recording_rule", fake.add)
+    monkeypatch.setattr(hdhomerun_client, "delete_recording_rule", fake.delete)
+    return fake
+
+
+@pytest.fixture
+def client(dvr):
+    app = FastAPI()
+    app.include_router(dvr_api.router)
+    app.dependency_overrides[get_current_user] = lambda: {"id": "u1", "role": "member"}
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+async def test_sync_schedules_back_to_back_airings(dvr):
+    _make_watch()
+    now = time.time()
+    _make_airing(prog_id="p1", start_ts=now + 6 * 3600)
+    _make_airing(prog_id="p2", start_ts=now + 6 * 3600 + 1800)
+
+    await hdhomerun_series_watch.sync_series_watches()
+
+    assert dvr.starts() == [int(now + 6 * 3600), int(now + 6 * 3600 + 1800)]
+
+
+async def test_sync_skips_a_repeat_of_the_same_episode(dvr):
+    _make_watch()
+    now = time.time()
+    _make_airing(prog_id="p1", start_ts=now + 6 * 3600, episode_title="Finals")
+    _make_airing(prog_id="p2", start_ts=now + 12 * 3600, episode_title="Finals")
+
+    await hdhomerun_series_watch.sync_series_watches()
+
+    assert dvr.starts() == [int(now + 6 * 3600)]
+
+
+async def test_sync_does_not_recreate_an_airing_the_user_cancelled(dvr):
+    _make_watch()
+    _make_airing(start_ts=time.time() + 6 * 3600)
+    await hdhomerun_series_watch.sync_series_watches()
+    dvr.rules.clear()  # cancelled in the official app
+
+    await hdhomerun_series_watch.sync_series_watches()
+
+    assert dvr.rules == []
+
+
+async def test_sync_does_not_duplicate_when_official_rules_cannot_be_fetched(dvr, monkeypatch):
+    _make_watch()
+    _make_airing(start_ts=time.time() + 6 * 3600)
+
+    async def fail(_settings, *, strict=False):
+        if strict:
+            raise hdhomerun_client.HDHomeRunError("offline")
+        return []
+
+    monkeypatch.setattr(hdhomerun_client, "fetch_dvr_recording_rules", fail)
+    await hdhomerun_series_watch.sync_series_watches()
+
+    assert dvr.rules == []
+
+
+async def test_overlapping_watches_schedule_an_airing_once(dvr):
+    _make_watch(channel="4.1")
+    _make_watch(channel=None)
+    _make_airing(start_ts=time.time() + 6 * 3600)
+
+    await hdhomerun_series_watch.sync_series_watches()
+
+    assert len(dvr.rules) == 1
+
+
+async def test_concurrent_syncs_schedule_an_airing_once(dvr, monkeypatch):
+    _make_watch()
+    _make_airing(start_ts=time.time() + 6 * 3600)
+    add = dvr.add
+
+    async def slow_add(settings, data):
+        await asyncio.sleep(0.01)
+        return await add(settings, data)
+
+    monkeypatch.setattr(hdhomerun_client, "add_recording_rule", slow_add)
+    await asyncio.gather(
+        hdhomerun_series_watch.sync_series_watches(), hdhomerun_series_watch.sync_series_watches()
+    )
+
+    assert len(dvr.rules) == 1
+
+
+async def test_disabling_the_workaround_withdraws_pending_airings_but_keeps_the_watch(dvr, monkeypatch):
+    _make_watch()
+    _make_airing(start_ts=time.time() + 6 * 3600)
+    await hdhomerun_series_watch.sync_series_watches()
+    assert len(dvr.rules) == 1
+
+    monkeypatch.setattr(config.settings, "hdhomerun_free_series_workaround_enabled", "false")
+    await hdhomerun_series_watch.sync_series_watches()
+    assert dvr.rules == []
+    assert len(db.list_recording_rules("hdhomerun_series_watch")) == 1
+
+    monkeypatch.setattr(config.settings, "hdhomerun_free_series_workaround_enabled", "true")
+    await hdhomerun_series_watch.sync_series_watches()
+    assert len(dvr.rules) == 1
+
+
+async def test_withdrawing_leaves_a_rule_the_user_made_themselves(dvr, monkeypatch):
+    _make_watch()
+    start_ts = time.time() + 6 * 3600
+    _make_airing(start_ts=start_ts)
+    dvr.rules.append({"RecordingRuleID": "mine", "SeriesID": "EP_JEOP_999", "DateTimeOnly": int(start_ts)})
+    await hdhomerun_series_watch.sync_series_watches()
+
+    monkeypatch.setattr(config.settings, "hdhomerun_free_series_workaround_enabled", "false")
+    await hdhomerun_series_watch.sync_series_watches()
+
+    assert [r["RecordingRuleID"] for r in dvr.rules] == ["mine"]
+
+
+def _synced_watch(client) -> dict:
+    watch = _make_watch()
+    _make_airing(start_ts=time.time() + 6 * 3600)
+    client.portal.call(hdhomerun_series_watch.sync_series_watches)
+    return watch
+
+
+def test_deleting_a_watch_withdraws_its_pending_airing(client, dvr):
+    watch = _synced_watch(client)
+    assert len(dvr.rules) == 1
+
+    assert client.delete(f"/api/dvr/recording-rules/{watch['id']}").status_code == 200
+
+    assert dvr.rules == []
+
+
+def test_a_failed_withdrawal_is_retried_by_the_next_sync(client, dvr):
+    watch = _synced_watch(client)
+    dvr.fail_delete = True
+    assert client.delete(f"/api/dvr/recording-rules/{watch['id']}").status_code == 200
+    assert len(dvr.rules) == 1
+
+    dvr.fail_delete = False
+    client.portal.call(hdhomerun_series_watch.sync_series_watches)
+
+    assert dvr.rules == []
+
+
+def test_editing_a_watch_replaces_its_pending_airing(client, dvr):
+    db.upsert_channel("ch_71", "7.1", "WABC", True)
+    watch = _synced_watch(client)
+    _make_airing(prog_id="p71", channel_id="ch_71", start_ts=time.time() + 8 * 3600)
+
+    response = client.put(f"/api/dvr/recording-rules/{watch['id']}", json={"channel": "7.1"})
+
+    assert response.status_code == 200
+    assert [r["ChannelOnly"] for r in dvr.rules] == ["7.1"]
+
+
+def test_moving_a_watch_to_the_builtin_dvr(client, dvr):
+    watch = _synced_watch(client)
+
+    response = client.put(f"/api/dvr/recording-rules/{watch['id']}", json={"server": "builtin"})
+
+    assert response.status_code == 200
+    assert db.list_recording_rules("hdhomerun_series_watch") == []
+    (rule,) = db.list_recording_rules("builtin")
+    assert rule["title"] == "Jeopardy!"
+    assert rule["series_match_key"] == "EP_JEOP_999"
+    assert rule["channel_id"] == "4.1"
+    assert dvr.rules == []

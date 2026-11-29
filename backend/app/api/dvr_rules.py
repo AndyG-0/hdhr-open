@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
@@ -17,7 +17,7 @@ from app.api._dvr_shared import _get_hdhomerun_settings_safe
 from app.async_utils import run_in_background
 from app.config import resolve_dvr_server_priority
 from app.dvr import rule_engine
-from app.dvr.builtin.rule_expander import expand_rules
+from app.dvr.builtin.rule_expander import expand_rules, remove_rule, update_rule
 from app.dvr.rule_engine import (
     create_builtin_recording_rule as _create_builtin_recording_rule,
 )
@@ -59,41 +59,75 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+MAX_PADDING_SECONDS = 6 * 60 * 60
+
+Padding = Annotated[int, Field(ge=0, le=MAX_PADDING_SECONDS)]
+ShortText = Annotated[str, Field(max_length=300)]
+
+
 class RecordingRuleCreateRequest(BaseModel):
-    series_id: str | None = None
+    series_id: ShortText | None = None
     date_time: int | None = None
-    channel: str | None = None
+    channel: ShortText | None = None
     recent_only: bool | None = None
-    start_padding: int | None = None
-    end_padding: int | None = None
+    start_padding: Padding | None = None
+    end_padding: Padding | None = None
     max_episodes_to_keep: int | None = Field(default=None, ge=1)
-    server: str | None = None
+    # "default" (or unset) follows the configured server priority.
+    server: Literal["builtin", "hdhomerun", "default"] | None = None
     # Builtin-DVR-only: a caller-supplied title (bypasses guide lookup, so a
     # rule can be created with no backing airing yet), an alternate title
     # match mode, and an inclusion keyword filter checked against episode
     # description/subtitle/category. Not supported by the official
     # HDHomeRun DVR API.
-    title: str | None = None
-    title_match_mode: str | None = None
-    keyword_query: str | None = None
+    title: ShortText | None = None
+    title_match_mode: Literal["exact", "contains"] | None = None
+    keyword_query: str | None = Field(default=None, max_length=1000)
     # 'default' (follow the global comskip_mode setting), 'always', or
     # 'never' — see app.dvr.builtin.comskip.resolve_comskip_enabled.
-    comskip_override: str | None = None
+    comskip_override: Literal["default", "always", "never"] | None = None
 
 
-class RecordingRuleUpdateRequest(BaseModel):
-    series_id: str | None = None
-    date_time: int | None = None
-    channel: str | None = None
-    recent_only: bool | None = None
-    start_padding: int | None = None
-    end_padding: int | None = None
-    max_episodes_to_keep: int | None = Field(default=None, ge=1)
-    server: str | None = None
-    title: str | None = None
-    title_match_mode: str | None = None
-    keyword_query: str | None = None
-    comskip_override: str | None = None
+class RecordingRuleUpdateRequest(RecordingRuleCreateRequest):
+    pass
+
+
+async def _sync_series_watches(changed_watch_id: str | None = None) -> None:
+    """Bring the official DVR's pending one-time rules in line with a changed
+    watch. The local change already took; the scheduled sync retries this."""
+    try:
+        if changed_watch_id:
+            await hdhomerun_series_watch.resync_changed_watch(changed_watch_id)
+        else:
+            await hdhomerun_series_watch.sync_series_watches()
+    except Exception:
+        logger.warning("Series watch sync failed after a rule change", exc_info=True)
+
+
+async def _remove_local_rule(rule: dict[str, Any]) -> None:
+    await asyncio.to_thread(remove_rule, rule["id"])
+    if rule.get("provider") == "hdhomerun_series_watch":
+        await _sync_series_watches()
+
+
+async def _move_watch_to_builtin(rule: dict[str, Any], payload: RecordingRuleUpdateRequest) -> None:
+    def merged(field: str, current: Any) -> Any:
+        return getattr(payload, field) if field in payload.model_fields_set else current
+
+    await _create_builtin_recording_rule(
+        series_id=merged("series_id", rule.get("series_match_key")),
+        date_time=None,
+        channel=merged("channel", rule.get("channel_id")),
+        recent_only=merged("recent_only", bool(rule.get("new_only"))),
+        start_padding=merged("start_padding", rule.get("start_padding_seconds")),
+        end_padding=merged("end_padding", rule.get("end_padding_seconds")),
+        max_episodes_to_keep=merged("max_episodes_to_keep", rule.get("max_episodes_to_keep")),
+        title=merged("title", rule.get("title")),
+        title_match_mode=merged("title_match_mode", None),
+        keyword_query=merged("keyword_query", None),
+        comskip_override=merged("comskip_override", rule.get("comskip_override")),
+    )
+    await _remove_local_rule(rule)
 
 
 def _format_local_rule(rule: dict[str, Any]) -> dict[str, Any]:
@@ -173,7 +207,6 @@ async def list_recording_rules():
     return results
 
 
-
 @router.post("/recording-rules")
 async def create_recording_rule(
     payload: RecordingRuleCreateRequest,
@@ -237,6 +270,12 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
         )
         merged_end_padding = payload.end_padding if "end_padding" in set_fields else rule.get("end_padding_seconds")
         merged_title = payload.title if "title" in set_fields else rule.get("title")
+        merged_max_episodes = (
+            payload.max_episodes_to_keep if "max_episodes_to_keep" in set_fields else rule.get("max_episodes_to_keep")
+        )
+        merged_comskip = (
+            payload.comskip_override if "comskip_override" in set_fields else rule.get("comskip_override")
+        ) or "default"
 
         series_id = await _resolve_hdhomerun_series_id(merged_series_id, merged_channel, merged_date_time, merged_title)
 
@@ -253,14 +292,17 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
                 )
             if rule.get("provider") == "hdhomerun_series_watch":
                 await asyncio.to_thread(
-                    db.update_recording_rule,
+                    update_rule,
                     rule_id,
                     series_match_key=series_id,
                     channel_id=merged_channel,
                     start_padding_seconds=merged_start_padding or 0,
                     end_padding_seconds=merged_end_padding or 0,
                     new_only=1 if merged_recent_only else 0,
+                    max_episodes_to_keep=merged_max_episodes,
+                    comskip_override=merged_comskip,
                 )
+                await _sync_series_watches(changed_watch_id=rule_id)
             else:
                 await _create_hdhomerun_series_watch_rule(
                     series_id=series_id,
@@ -269,9 +311,10 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
                     start_padding=merged_start_padding,
                     end_padding=merged_end_padding,
                     title=merged_title,
+                    max_episodes_to_keep=merged_max_episodes,
+                    comskip_override=merged_comskip,
                 )
-                await asyncio.to_thread(db.delete_recording_rule, rule_id)
-                await asyncio.to_thread(db.delete_scheduled_recordings_for_rule, rule_id)
+                await asyncio.to_thread(remove_rule, rule_id)
                 run_in_background(expand_rules())
             return await list_recording_rules()
 
@@ -288,15 +331,22 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
         except hdhomerun_client.HDHomeRunError as exc:
             raise HTTPException(status_code=400, detail=f"Could not switch rule to HDHomeRun RECORD: {exc}") from exc
 
-        await asyncio.to_thread(db.delete_recording_rule, rule_id)
-        await asyncio.to_thread(db.delete_scheduled_recordings_for_rule, rule_id)
+        await _remove_local_rule(rule)
         run_in_background(expand_rules())
+        return await list_recording_rules()
+
+    if rule and target_provider == "builtin" and rule.get("provider") == "hdhomerun_series_watch":
+        await _move_watch_to_builtin(rule, payload)
         return await list_recording_rules()
 
     if not rule and target_provider == "builtin":
         # Migrate an official-DVR rule to the builtin engine: create the
-        # local row first, then best-effort clean up the tuner-side rule.
-        official_rules = await hdhomerun_client.fetch_dvr_recording_rules(settings)
+        # local row first, and undo that if the tuner-side rule can't be
+        # removed, or both engines would record every episode.
+        try:
+            official_rules = await hdhomerun_client.fetch_dvr_recording_rules(settings, strict=True)
+        except hdhomerun_client.HDHomeRunError as exc:
+            raise HTTPException(status_code=502, detail=f"Could not reach official DVR: {exc}") from exc
         current = next((r for r in official_rules if r.get("RecordingRuleID") == rule_id), None)
         if current is None:
             raise HTTPException(status_code=404, detail="Recording rule not found")
@@ -318,7 +368,7 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
         )
         merged_title = payload.title if "title" in set_fields else current.get("Title")
 
-        await _create_builtin_recording_rule(
+        created = await _create_builtin_recording_rule(
             series_id=merged_series_id,
             date_time=merged_date_time,
             channel=merged_channel,
@@ -335,10 +385,10 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
         try:
             await hdhomerun_client.delete_recording_rule(settings, rule_id)
         except hdhomerun_client.HDHomeRunError as exc:
-            # The new builtin rule already exists and works - a stray
-            # duplicate left on the official DVR is a lesser problem than
-            # reporting failure after the migration actually succeeded.
-            logger.warning("Could not delete official DVR rule %s after migrating it to builtin: %s", rule_id, exc)
+            await _remove_local_rule(created)
+            raise HTTPException(
+                status_code=502, detail=f"Could not remove the rule from the HDHomeRun DVR: {exc}"
+            ) from exc
 
         return await list_recording_rules()
 
@@ -355,22 +405,20 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
         if "max_episodes_to_keep" in set_fields:
             update_fields["max_episodes_to_keep"] = payload.max_episodes_to_keep
         if payload.title_match_mode is not None:
-            update_fields["title_match_mode"] = (
-                payload.title_match_mode if payload.title_match_mode == "contains" else "exact"
-            )
+            update_fields["title_match_mode"] = payload.title_match_mode
         if "keyword_query" in set_fields:
             update_fields["keyword_query"] = payload.keyword_query
         if "comskip_override" in set_fields:
-            update_fields["comskip_override"] = (
-                payload.comskip_override if payload.comskip_override in ("always", "never") else "default"
-            )
+            update_fields["comskip_override"] = payload.comskip_override or "default"
         if payload.title is not None:
             update_fields["title"] = payload.title
 
         if update_fields:
-            await asyncio.to_thread(db.update_recording_rule, rule_id, **update_fields)
-            await asyncio.to_thread(db.delete_scheduled_recordings_for_rule, rule_id)
-            run_in_background(expand_rules())
+            await asyncio.to_thread(update_rule, rule_id, **update_fields)
+            if rule.get("provider") == "hdhomerun_series_watch":
+                await _sync_series_watches(changed_watch_id=rule_id)
+            else:
+                run_in_background(expand_rules())
 
         return await list_recording_rules()
 
@@ -390,8 +438,7 @@ async def delete_recording_rule(rule_id: str):
     # Check if it's a builtin rule
     rule = await asyncio.to_thread(db.get_recording_rule, rule_id)
     if rule:
-        await asyncio.to_thread(db.delete_recording_rule, rule_id)
-        await asyncio.to_thread(db.delete_scheduled_recordings_for_rule, rule_id)
+        await _remove_local_rule(rule)
         return await list_recording_rules()
 
     # Otherwise forward to official DVR

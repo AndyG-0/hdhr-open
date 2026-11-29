@@ -162,12 +162,12 @@
 
 		<label>
 			{$_('hdhomerun.detail.start_padding_label')}
-			<input type="number" min="0" step="1" bind:value={startPaddingMinutes} />
+			<input type="number" min="0" max="360" step="1" bind:value={startPaddingMinutes} />
 		</label>
 
 		<label>
 			{$_('hdhomerun.detail.end_padding_label')}
-			<input type="number" min="0" step="1" bind:value={endPaddingMinutes} />
+			<input type="number" min="0" max="360" step="1" bind:value={endPaddingMinutes} />
 		</label>
 
 		<label class="checkbox">

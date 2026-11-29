@@ -582,6 +582,46 @@ def _migration_18(conn: sqlite3.Connection) -> None:
             conn.execute("ALTER TABLE recordings ADD COLUMN pid INTEGER")
 
 
+# The airing's own (unpadded) start. start_ts includes the rule's start padding,
+# so it can't identify an airing: comparing it with guide times breaks as soon
+# as padding reaches the dedup tolerance, or the rule's padding is edited.
+# Rows created before this column existed carry the unpadded start as their id's
+# last segment.
+def _migration_19(conn: sqlite3.Connection) -> None:
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    if "scheduled_recordings" not in tables:
+        return
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(scheduled_recordings)").fetchall()}
+    if "program_start_ts" not in cols:
+        conn.execute("ALTER TABLE scheduled_recordings ADD COLUMN program_start_ts REAL")
+    rows = conn.execute("SELECT id FROM scheduled_recordings WHERE program_start_ts IS NULL").fetchall()
+    for (scheduled_id,) in rows:
+        suffix = scheduled_id.rsplit("_", 1)[-1]
+        if scheduled_id.startswith("sched_") and suffix.isdecimal():
+            conn.execute(
+                "UPDATE scheduled_recordings SET program_start_ts = ? WHERE id = ?", (float(suffix), scheduled_id)
+            )
+
+
+# One-time official rules materialized by hdhomerun_series_watch, so a later run
+# can tell "never scheduled" from "the user cancelled it", and can withdraw the
+# ones it created. official_rule_id is NULL for a rule the user made themselves.
+def _migration_20(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS hdhomerun_series_watch_airings (
+            watch_id TEXT NOT NULL,
+            start_ts REAL NOT NULL,
+            series_id TEXT NOT NULL,
+            episode_key TEXT,
+            official_rule_id TEXT,
+            stale INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (watch_id, start_ts)
+        )
+        """
+    )
+
+
 _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _MIGRATION_1,
     _MIGRATION_2,
@@ -601,6 +641,8 @@ _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _migration_16,
     _migration_17,
     _migration_18,
+    _migration_19,
+    _migration_20,
 )
 
 

@@ -124,20 +124,26 @@ export function findNewFallbackRule(
 // the admin hasn't opted in to the series workaround.
 export const FREE_TIER_SERIES_FALLBACK_REASON = 'hdhomerun_free_tier_series';
 
-function isFreeTierSeriesFallback(rule: HDHomeRunRecordingRule): boolean {
-	return (rule.fallback_reason || rule.FallbackReason) === FREE_TIER_SERIES_FALLBACK_REASON;
+// Mirrors backend app.dvr.rule_engine.HDHOMERUN_REJECTED_FALLBACK_REASON.
+export const REJECTED_FALLBACK_REASON = 'hdhomerun_rejected';
+
+function fallbackKeySuffix(rule: HDHomeRunRecordingRule): string {
+	switch (rule.fallback_reason || rule.FallbackReason) {
+		case FREE_TIER_SERIES_FALLBACK_REASON:
+			return '_free_tier_series';
+		case REJECTED_FALLBACK_REASON:
+			return '_rejected';
+		default:
+			return '';
+	}
 }
 
 /** i18n key for the "scheduled on Built-in instead" notice, by fallback reason. */
 export function fallbackNotificationKey(rule: HDHomeRunRecordingRule): string {
-	return isFreeTierSeriesFallback(rule)
-		? 'hdhomerun.detail.fallback_notification_free_tier_series'
-		: 'hdhomerun.detail.fallback_notification';
+	return `hdhomerun.detail.fallback_notification${fallbackKeySuffix(rule)}`;
 }
 
 /** i18n key for the fallback badge tooltip, by fallback reason. */
 export function fallbackTooltipKey(rule: HDHomeRunRecordingRule): string {
-	return isFreeTierSeriesFallback(rule)
-		? 'hdhomerun.detail.fallback_tooltip_free_tier_series'
-		: 'hdhomerun.detail.fallback_tooltip';
+	return `hdhomerun.detail.fallback_tooltip${fallbackKeySuffix(rule)}`;
 }

@@ -264,7 +264,7 @@ OfficialRecordingsLoader = Callable[[], Awaitable[list[dict[str, Any]]]]
 async def _delete_one(recording_id: str, load_official_recs: OfficialRecordingsLoader) -> None:
     """Delete a builtin or official HDHomeRun DVR recording.
 
-    Raises HTTPException (409 in progress, 404 not found, 502 DVR error).
+    Raises HTTPException (409 in progress, 404 not found, 500 file error, 502 DVR error).
     """
     if capture_pipeline.is_capture_active(recording_id):
         raise HTTPException(status_code=409, detail="Recording is still in progress")
@@ -273,6 +273,12 @@ async def _delete_one(recording_id: str, load_official_recs: OfficialRecordingsL
     if deleted:
         dvr_streaming.invalidate_recording_cache(recording_id)
         return
+
+    row = await asyncio.to_thread(db.get_recording, recording_id)
+    if row is not None:
+        if await asyncio.to_thread(retention.is_being_written, row):
+            raise HTTPException(status_code=409, detail="Recording is still in progress")
+        raise HTTPException(status_code=500, detail="Could not delete the recording's file")
 
     # Not a builtin recording - check the official HDHomeRun DVR.
     official_recs = await load_official_recs()

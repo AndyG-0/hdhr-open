@@ -176,18 +176,21 @@ async def _execute_schedule_recording(
     title_match_mode: str | None = None,
     keyword_query: str | None = None,
 ) -> dict[str, Any]:
-    payload = dvr_rules.RecordingRuleCreateRequest(
-        series_id=series_id,
-        channel=channel,
-        date_time=date_time,
-        recent_only=recent_only,
-        start_padding=start_padding,
-        end_padding=end_padding,
-        max_episodes_to_keep=max_episodes_to_keep,
-        server=server,
-        title=title,
-        title_match_mode=title_match_mode,
-        keyword_query=keyword_query,
+    # The arguments come from a model: let the request validate them.
+    payload = dvr_rules.RecordingRuleCreateRequest.model_validate(
+        {
+            "series_id": series_id,
+            "channel": channel,
+            "date_time": date_time,
+            "recent_only": recent_only,
+            "start_padding": start_padding,
+            "end_padding": end_padding,
+            "max_episodes_to_keep": max_episodes_to_keep,
+            "server": server,
+            "title": title,
+            "title_match_mode": title_match_mode,
+            "keyword_query": keyword_query,
+        }
     )
     rules = await dvr_rules.create_recording_rule(payload)
     return {"status": "scheduled", "rules": rules}

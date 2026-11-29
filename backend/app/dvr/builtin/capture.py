@@ -122,7 +122,11 @@ class CapturePipeline:
         # channel with nothing running yet can only ever be claimed by one of
         # them - otherwise both can observe "no active capture" across their
         # own await points and each spawn an independent ffmpeg/tuner grab.
-        self._channel_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._channel_locks: dict[str, asyncio.Lock] = {}
+        self._channel_lock_users: defaultdict[str, int] = defaultdict(int)
+        # Captures stop_capture() has taken out of _active_captures but whose
+        # database row it hasn't finalized yet.
+        self._finalizing: set[str] = set()
 
     def _ensure_recordings_dir(self) -> Path:
         RECORDINGS_DIR.mkdir(parents=True, exist_ok=True)
@@ -228,6 +232,33 @@ class CapturePipeline:
             file_path,
         )
 
+        # The row exists before the writer does, so a crash in between leaves a
+        # row to recover rather than an untracked ffmpeg holding a tuner.
+        rec_row = {
+            "id": recording_id,
+            "scheduled_recording_id": scheduled_id,
+            "title": title,
+            "episode_title": episode_title,
+            "season_number": season_number,
+            "episode_number": episode_number,
+            "synopsis": synopsis,
+            "channel_id": channel_number,
+            "channel_name_snapshot": channel_name,
+            "start_ts": start_ts,
+            "end_ts": end_ts,
+            "original_air_date": original_air_date,
+            "category": category,
+            "file_path": str(file_path),
+            "file_size_bytes": 0,
+            "duration_seconds": None,
+            "status": "recording",
+            "image_url": image_url,
+            "has_captions": 0,
+            "is_temporary": 1 if is_temporary else 0,
+            "pid": None,
+        }
+        await asyncio.to_thread(db.create_recording, rec_row)
+
         try:
             process = await asyncio.create_subprocess_exec(
                 *argv,
@@ -237,6 +268,7 @@ class CapturePipeline:
             )
         except (FileNotFoundError, OSError) as exc:
             logger.error("Failed to launch ffmpeg for recording %s: %s", recording_id, exc)
+            await asyncio.to_thread(db.delete_recording, recording_id)
             return None
 
         stderr_tail = bytearray()
@@ -278,38 +310,8 @@ class CapturePipeline:
             self._active_captures[recording_id] = capture
             self._channel_index[channel_number] = recording_id
 
-        # Record in database as in-progress
-        rec_row = {
-            "id": recording_id,
-            "scheduled_recording_id": scheduled_id,
-            "title": title,
-            "episode_title": episode_title,
-            "season_number": season_number,
-            "episode_number": episode_number,
-            "synopsis": synopsis,
-            "channel_id": channel_number,
-            "channel_name_snapshot": channel_name,
-            "start_ts": start_ts,
-            "end_ts": end_ts,
-            "original_air_date": original_air_date,
-            "category": category,
-            "file_path": str(file_path),
-            "file_size_bytes": 0,
-            "duration_seconds": None,
-            "status": "recording",
-            "image_url": image_url,
-            "has_captions": 0,
-            "is_temporary": 1 if is_temporary else 0,
-            "pid": process.pid,
-        }
-        await asyncio.to_thread(db.create_recording, rec_row)
+        await asyncio.to_thread(db.update_recording, recording_id, pid=process.pid)
         if scheduled_id:
-            await asyncio.to_thread(
-                db.update_recording,
-                recording_id,
-                status="recording",
-            )
-            # Update scheduled recording status
             await asyncio.to_thread(db.mark_scheduled_recording_in_progress, scheduled_id, recording_id)
 
         captions_live.ensure_live_captions(
@@ -435,12 +437,18 @@ class CapturePipeline:
         """Gracefully terminate FFmpeg capture, finalize database record and return stats."""
         async with self._lock:
             capture = self._active_captures.pop(recording_id, None)
-            if capture is not None and self._channel_index.get(capture.channel_number) == recording_id:
+            if capture is None:
+                return None
+            self._finalizing.add(recording_id)
+            if self._channel_index.get(capture.channel_number) == recording_id:
                 del self._channel_index[capture.channel_number]
+        try:
+            return await self._finalize_capture(capture)
+        finally:
+            self._finalizing.discard(recording_id)
 
-        if capture is None:
-            return None
-
+    async def _finalize_capture(self, capture: ActiveCapture) -> dict[str, Any]:
+        recording_id = capture.recording_id
         captions_live.stop_live_captions(recording_id)
 
         await terminate_process(capture.process, timeout=_FFMPEG_TERMINATE_TIMEOUT_SECONDS)
@@ -514,6 +522,7 @@ class CapturePipeline:
             audio_codec=audio_codec,
             audio_channels=audio_channels,
             media_info=media_info_str,
+            pid=None,
         )
 
         if capture.scheduled_id:
@@ -571,12 +580,24 @@ class CapturePipeline:
         see "nothing running" and spawn a second tuner/ffmpeg for the same
         channel. Returns (capture, created) - created is True only if
         start_fn() actually ran and produced a capture."""
-        async with self._channel_locks[channel_number]:
-            existing = await self.get_active_capture_by_channel(channel_number)
-            if existing is not None:
-                return existing, False
-            capture = await start_fn()
-            return capture, capture is not None
+        lock = self._channel_locks.setdefault(channel_number, asyncio.Lock())
+        self._channel_lock_users[channel_number] += 1
+        try:
+            async with lock:
+                existing = await self.get_active_capture_by_channel(channel_number)
+                if existing is not None:
+                    return existing, False
+                capture = await start_fn()
+                return capture, capture is not None
+        finally:
+            self._channel_lock_users[channel_number] -= 1
+            if not self._channel_lock_users[channel_number]:
+                del self._channel_lock_users[channel_number]
+                del self._channel_locks[channel_number]
+
+    def owns_recording(self, recording_id: str) -> bool:
+        """Whether this process is still writing or finalizing recording_id."""
+        return recording_id in self._active_captures or recording_id in self._finalizing
 
     def is_capture_active(self, recording_id: str | None) -> bool:
         """Lock-free check for the tail-follow pump's hot loop: is this

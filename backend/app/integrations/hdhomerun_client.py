@@ -855,7 +855,11 @@ async def fetch_dvr_recordings(settings: dict[str, Any]) -> list[dict[str, Any]]
     return [_recording_dict(entry) for entry in episodes]
 
 
-async def fetch_dvr_recording_rules(settings: dict[str, Any]) -> list[dict[str, Any]]:
+async def fetch_dvr_recording_rules(settings: dict[str, Any], *, strict: bool = False) -> list[dict[str, Any]]:
+    """Recording rules on the official DVR engine. With `strict`, raises
+    HDHomeRunError when no source answered, instead of returning an empty list
+    that reads the same as "there are no rules"."""
+    answered = False
     if is_tuner_configured(settings):
         try:
             discover = await fetch_discover(settings)
@@ -863,10 +867,12 @@ async def fetch_dvr_recording_rules(settings: dict[str, Any]) -> list[dict[str, 
             if device_auth:
                 async with httpx.AsyncClient(timeout=10, headers={"User-Agent": USER_AGENT}) as client:
                     resp = await client.get(_RULES_URL, params={"DeviceAuth": device_auth})
-                if resp.status_code < 400 and resp.json() is not None:
+                if resp.status_code < 400:
                     res = resp.json()
                     if isinstance(res, list):
                         return res
+                    # An account with no rules at all gets a JSON null.
+                    answered = res is None
         except Exception as exc:
             logger.warning("Could not fetch cloud recording rules: %s", exc)
 
@@ -878,6 +884,8 @@ async def fetch_dvr_recording_rules(settings: dict[str, Any]) -> list[dict[str, 
         except HDHomeRunError as exc:
             logger.warning("Could not fetch local DVR recording rules: %s", exc)
 
+    if strict and not answered:
+        raise HDHomeRunError("Could not fetch recording rules from the HDHomeRun DVR")
     return []
 
 

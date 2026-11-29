@@ -53,11 +53,23 @@ def test_enforce_rule_retention_max_episodes(tmp_db, tmp_path, monkeypatch):
 
     # Create 4 completed recordings for Daily News (timestamps 1000, 2000, 3000, 4000)
     for i, ts in enumerate([1000, 2000, 3000, 4000], start=1):
+        db.upsert_scheduled_recording(
+            {
+                "id": f"sched_{i}",
+                "rule_id": rule_id,
+                "channel_id": "4.1",
+                "title": "Daily News",
+                "start_ts": float(ts),
+                "end_ts": float(ts + 1800),
+                "status": "completed",
+            }
+        )
         f = tmp_path / f"news_{ts}.ts"
         f.write_bytes(b"DATA")
         db.create_recording(
             {
                 "id": f"rec_{i}",
+                "scheduled_recording_id": f"sched_{i}",
                 "title": "Daily News",
                 "channel_id": "4.1",
                 "channel_name_snapshot": "WNBC",
