@@ -77,7 +77,7 @@ curl -fsSL https://raw.githubusercontent.com/andyg-0/hdhr-open/main/deploy/insta
 ```
 
 The installer requests `sudo`, installs apt-based dependencies (git,
-build-essential, python3, Node.js 20, `uv`), checks out `main` to
+build-essential, python3, Node.js 22, `uv`), checks out `main` to
 `~/hdhr-open`, builds both backend and frontend, and enables them at boot
 via systemd.
 

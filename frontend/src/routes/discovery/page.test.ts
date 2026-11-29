@@ -7,7 +7,7 @@ const { getDiscovery, getHDHomeRunChannels, getDvrInfo } = vi.hoisted(() => ({
 	getDvrInfo: vi.fn(),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		getDiscovery,
 		getHDHomeRunChannels,

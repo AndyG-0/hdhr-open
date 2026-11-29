@@ -5,7 +5,7 @@ const { listScheduledAirings, setAiringSkipped } = vi.hoisted(() => ({
 	listScheduledAirings: vi.fn(),
 	setAiringSkipped: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { listScheduledAirings, setAiringSkipped } }));
+vi.mock('#lib/api.ts', () => ({ api: { listScheduledAirings, setAiringSkipped } }));
 
 import UpcomingAirings from './UpcomingAirings.svelte';
 

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { createMpegtsPlayer } from '$lib/mpegts-player';
-	import type { MultiViewSlot } from '$lib/stores/multiview';
+	import { createMpegtsPlayer } from '#lib/mpegts-player.ts';
+	import type { MultiViewSlot } from '#lib/stores/multiview.ts';
 	import PlayerIcon from '../icons/PlayerIcon.svelte';
 	import LoadingQuipOverlay from '../LoadingQuipOverlay.svelte';
 

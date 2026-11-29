@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_API_BASE_URL: 'http://api.test' } }));
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
 
 import { createAirPlayController, isAirPlaySupported } from './airplay-controller';
 

@@ -5,7 +5,7 @@ const { getPreferences, updatePreferences } = vi.hoisted(() => ({
 	getPreferences: vi.fn(),
 	updatePreferences: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { getPreferences, updatePreferences } }));
+vi.mock('#lib/api.ts', () => ({ api: { getPreferences, updatePreferences } }));
 
 beforeEach(() => {
 	vi.resetModules();
@@ -17,7 +17,7 @@ beforeEach(() => {
 
 describe('theme store (browser)', () => {
 	beforeEach(() => {
-		vi.doMock('$app/environment', () => ({ browser: true }));
+		vi.doMock('$app/env', () => ({ browser: true }));
 	});
 
 	it('defaults to system when nothing is stored', async () => {
@@ -99,7 +99,7 @@ describe('theme store (browser)', () => {
 
 describe('theme store (server)', () => {
 	beforeEach(() => {
-		vi.doMock('$app/environment', () => ({ browser: false }));
+		vi.doMock('$app/env', () => ({ browser: false }));
 	});
 
 	it('defaults to system and never touches localStorage', async () => {

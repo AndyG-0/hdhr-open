@@ -1,4 +1,4 @@
-import type { HDHomeRunRecording } from '$lib/api';
+import type { HDHomeRunRecording } from '#lib/api.ts';
 
 export const SPORTS_KEYWORDS = [
 	'sport',

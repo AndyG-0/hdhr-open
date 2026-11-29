@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import HDHomeRunGuideGrid from './HDHomeRunGuideGrid.svelte';
-import type { HDHomeRunChannel, HDHomeRunFullGuideChannel } from '$lib/api';
+import type { HDHomeRunChannel, HDHomeRunFullGuideChannel } from '#lib/api.ts';
 
 describe('HDHomeRunGuideGrid.svelte', () => {
 	const mockChannel: HDHomeRunChannel = {

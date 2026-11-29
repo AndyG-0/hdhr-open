@@ -1,4 +1,4 @@
-import type { HDHomeRunRecordingRule } from '$lib/api';
+import type { HDHomeRunRecordingRule } from '#lib/api.ts';
 
 /** Minimal shape of a guide airing this predicate needs to match against. */
 interface MatchableAiring {

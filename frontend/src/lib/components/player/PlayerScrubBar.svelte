@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { formatTime } from '$lib/player-helpers';
+	import { formatTime } from '#lib/player-helpers.ts';
 	import { _ } from 'svelte-i18n';
-	import type { CommercialSegment } from '$lib/api';
-	import type { ThumbnailCue } from '$lib/vtt-parser';
+	import type { CommercialSegment } from '#lib/api.ts';
+	import type { ThumbnailCue } from '#lib/vtt-parser.ts';
 
 	interface Props {
 		displayedPosition: number;

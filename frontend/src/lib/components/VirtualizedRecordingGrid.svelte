@@ -1,13 +1,13 @@
 <script lang="ts">
-	import type { HDHomeRunRecording } from '$lib/api';
-	import RecordingCard from '$lib/components/RecordingCard.svelte';
+	import type { HDHomeRunRecording } from '#lib/api.ts';
+	import RecordingCard from '#lib/components/RecordingCard.svelte';
 	import {
 		computeColumnsPerRow,
 		computeColumnWidth,
 		computeRowHeight,
 		computeVisibleRowRange,
 		VIRTUALIZATION_THRESHOLD,
-	} from '$lib/recording-grid-virtualization';
+	} from '#lib/recording-grid-virtualization.ts';
 
 	interface Props {
 		items: HDHomeRunRecording[];

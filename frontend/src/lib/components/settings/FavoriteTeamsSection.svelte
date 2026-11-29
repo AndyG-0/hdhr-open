@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { api, type SportsFavorite, type SportsTeam } from '$lib/api';
+	import { api, type SportsFavorite, type SportsTeam } from '#lib/api.ts';
 	import { onMount } from 'svelte';
-	import { SaveState } from '$lib/save-state.svelte';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
+	import { SaveState } from '#lib/save-state.svelte.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 
 	interface Props {
 		initialEnabled: boolean | null;

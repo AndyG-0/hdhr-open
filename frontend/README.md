@@ -9,7 +9,7 @@ it via Docker. This file covers frontend-specific local development.
 
 ## Requirements
 
-- Node.js 22+
+- Node.js 22.17+
 - npm
 
 ## Setup

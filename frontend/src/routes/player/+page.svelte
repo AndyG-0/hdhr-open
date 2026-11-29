@@ -9,11 +9,11 @@
 		type HDHomeRunGuideEntry,
 		type HDHomeRunRecordingRule,
 		type RecordingRuleOptions,
-	} from '$lib/api';
-	import HDHomeRunPlayer from '$lib/components/HDHomeRunPlayer.svelte';
-	import MultiViewPlayer from '$lib/components/player/multiview/MultiViewPlayer.svelte';
-	import { multiview, addFeed, closeAll } from '$lib/stores/multiview';
-	import { getQualityPreference } from '$lib/quality-preference';
+	} from '#lib/api.ts';
+	import HDHomeRunPlayer from '#lib/components/HDHomeRunPlayer.svelte';
+	import MultiViewPlayer from '#lib/components/player/multiview/MultiViewPlayer.svelte';
+	import { multiview, addFeed, closeAll } from '#lib/stores/multiview.ts';
+	import { getQualityPreference } from '#lib/quality-preference.ts';
 
 	const WATCH_HEARTBEAT_INTERVAL_MS = 20_000;
 

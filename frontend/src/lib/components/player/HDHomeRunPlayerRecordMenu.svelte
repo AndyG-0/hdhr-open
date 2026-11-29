@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { HDHomeRunGuideEntry, HDHomeRunRecordingRule, RecordingRuleOptions, HDHomeRunChannel } from '$lib/api';
+	import type { HDHomeRunGuideEntry, HDHomeRunRecordingRule, RecordingRuleOptions, HDHomeRunChannel } from '#lib/api.ts';
 	import HDHomeRunRecordingOptionsDialog from '../details/HDHomeRunRecordingOptionsDialog.svelte';
 
 	interface Props {

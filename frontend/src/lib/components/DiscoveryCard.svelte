@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { HDHomeRunGuideEntry } from '$lib/api';
-	import { splitCategoryTags } from '$lib/recording-category';
+	import type { HDHomeRunGuideEntry } from '#lib/api.ts';
+	import { splitCategoryTags } from '#lib/recording-category.ts';
 	import { _ } from 'svelte-i18n';
 
 	interface Props {

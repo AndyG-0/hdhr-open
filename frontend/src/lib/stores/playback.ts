@@ -5,16 +5,16 @@ import {
 	type HDHomeRunGuideEntry,
 	type HDHomeRunRecordingRule,
 	type RecordingRuleOptions,
-} from '$lib/api';
-import { getActiveCastSessionId, endCastSession, setActiveCastSessionId } from '$lib/cast/cast-loader';
+} from '#lib/api.ts';
+import { getActiveCastSessionId, endCastSession, setActiveCastSessionId } from '#lib/cast/cast-loader.ts';
 import {
 	isKeepPlayingOnNavigateEnabled,
 	setKeepPlayingOnNavigateEnabled,
-} from '$lib/keep-playing-preference';
+} from '#lib/keep-playing-preference.ts';
 import {
 	isAutoSkipCommercialsEnabled,
 	setAutoSkipCommercialsEnabled,
-} from '$lib/auto-skip-commercials-preference';
+} from '#lib/auto-skip-commercials-preference.ts';
 import { createWatchSessionHeartbeat } from './watchSessionHeartbeat';
 
 export interface PlaybackMedia {

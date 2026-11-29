@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import HDHomeRunGuideCellMenu from './HDHomeRunGuideCellMenu.svelte';
-import type { HDHomeRunGuideEntry, ScheduledAiring } from '$lib/api';
+import type { HDHomeRunGuideEntry, ScheduledAiring } from '#lib/api.ts';
 
 describe('HDHomeRunGuideCellMenu.svelte', () => {
 	const mockAiring: HDHomeRunGuideEntry = {

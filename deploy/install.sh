@@ -10,7 +10,9 @@ OS_RELEASE_FILE="${HDHROPEN_OS_RELEASE_FILE:-/etc/os-release}"
 # (GPG key + explicit sources.list entry) rather than by piping NodeSource's
 # setup script into `sudo bash` — same outcome, without trusting a remote
 # script with root. See install_nodejs().
-readonly NODE_MAJOR="${HDHROPEN_NODE_MAJOR:-20}"
+readonly NODE_MAJOR="${HDHROPEN_NODE_MAJOR:-22}"
+# Oldest version the frontend builds and runs on (frontend/package.json engines).
+readonly NODE_MIN_VERSION="22.17.0"
 readonly NODE_GPG_KEY_URL="https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key"
 readonly NODE_KEYRING="/etc/apt/keyrings/nodesource.gpg"
 # uv is installed from a pinned, checksum-verified GitHub release tarball
@@ -150,9 +152,14 @@ install_system_dependencies() {
   sudo apt-get update
   sudo apt-get install -y ca-certificates curl gnupg git build-essential python3
 
-  if ! command -v node >/dev/null 2>&1 || [[ "$(node --version | sed 's/^v//' | cut -d. -f1)" -lt "$NODE_MAJOR" ]]; then
-    install_nodejs
-  fi
+  node_is_recent || install_nodejs
+}
+
+node_is_recent() {
+  command -v node >/dev/null 2>&1 || return 1
+  local version
+  version="$(node --version)"
+  printf '%s\n' "$NODE_MIN_VERSION" "${version#v}" | sort -V -C
 }
 
 # Configures NodeSource's apt repo by hand (GPG key + explicit sources.list

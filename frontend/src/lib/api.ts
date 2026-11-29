@@ -2,8 +2,8 @@
 // environment variable against the built Node server, rather than baked
 // into the client bundle at Docker build time — lets frontend and backend
 // run on different hosts without a rebuild.
-import { env } from '$env/dynamic/public';
-import { logger } from '$lib/logger';
+import { PUBLIC_API_BASE_URL } from '$app/env/public';
+import { logger } from '#lib/logger.ts';
 
 export interface AppSettings {
 	timezone: string;
@@ -739,7 +739,7 @@ function createRequestSignal(options?: RequestOptions): AbortSignal {
 // even when the frontend and backend are on different ports/origins.
 async function getJSON<T>(path: string, options?: RequestOptions): Promise<T> {
 	const signal = createRequestSignal(options);
-	const response = await fetch(`${env.PUBLIC_API_BASE_URL}${path}`, { credentials: 'include', signal });
+	const response = await fetch(`${PUBLIC_API_BASE_URL}${path}`, { credentials: 'include', signal });
 	if (!response.ok) {
 		const message = await _errorMessage(path, response);
 		logger.warn(`Request to ${path} failed: ${response.status}`);
@@ -750,7 +750,7 @@ async function getJSON<T>(path: string, options?: RequestOptions): Promise<T> {
 
 async function patchJSON<T>(path: string, body: Record<string, unknown>, options?: RequestOptions): Promise<T> {
 	const signal = createRequestSignal(options);
-	const response = await fetch(`${env.PUBLIC_API_BASE_URL}${path}`, {
+	const response = await fetch(`${PUBLIC_API_BASE_URL}${path}`, {
 		method: 'PATCH',
 		credentials: 'include',
 		headers: { 'Content-Type': 'application/json' },
@@ -767,7 +767,7 @@ async function patchJSON<T>(path: string, body: Record<string, unknown>, options
 
 async function putJSON<T>(path: string, body?: Record<string, unknown>, options?: RequestOptions): Promise<T> {
 	const signal = createRequestSignal(options);
-	const response = await fetch(`${env.PUBLIC_API_BASE_URL}${path}`, {
+	const response = await fetch(`${PUBLIC_API_BASE_URL}${path}`, {
 		method: 'PUT',
 		credentials: 'include',
 		...(body !== undefined && {
@@ -818,7 +818,7 @@ async function _errorMessage(path: string, response: Response): Promise<string> 
 
 async function postJSON<T>(path: string, body?: Record<string, unknown>, options?: RequestOptions): Promise<T> {
 	const signal = createRequestSignal(options);
-	const response = await fetch(`${env.PUBLIC_API_BASE_URL}${path}`, {
+	const response = await fetch(`${PUBLIC_API_BASE_URL}${path}`, {
 		method: 'POST',
 		credentials: 'include',
 		...(body !== undefined && {
@@ -837,7 +837,7 @@ async function postJSON<T>(path: string, body?: Record<string, unknown>, options
 
 async function deleteJSON<T>(path: string, options?: RequestOptions): Promise<T> {
 	const signal = createRequestSignal(options);
-	const response = await fetch(`${env.PUBLIC_API_BASE_URL}${path}`, {
+	const response = await fetch(`${PUBLIC_API_BASE_URL}${path}`, {
 		method: 'DELETE',
 		credentials: 'include',
 		signal,
@@ -865,7 +865,7 @@ async function streamAIChat(
 	const signal = createRequestSignal(options);
 	let response: Response;
 	try {
-		response = await fetch(`${env.PUBLIC_API_BASE_URL}/api/ai/chat`, {
+		response = await fetch(`${PUBLIC_API_BASE_URL}/api/ai/chat`, {
 			method: 'POST',
 			credentials: 'include',
 			headers: { 'Content-Type': 'application/json' },
@@ -938,7 +938,7 @@ export const api = {
 	hdhomerunTranscodePresets: () => getJSON<HDHomeRunTranscodePreset[]>('/api/streaming/transcode-presets'),
 	// Channel playback_url is a backend-relative proxy path — resolve it
 	// against the API base the same way other stream URLs do.
-	hdhomerunPlaybackUrl: (url: string) => (url.startsWith('/') ? `${env.PUBLIC_API_BASE_URL}${url}` : url),
+	hdhomerunPlaybackUrl: (url: string) => (url.startsWith('/') ? `${PUBLIC_API_BASE_URL}${url}` : url),
 	hdhomerunRecordingStreamUrl: (
 		playUrl: string,
 		options?: {
@@ -955,7 +955,7 @@ export const api = {
 		if (options?.recordingId) params.set('recording_id', options.recordingId);
 		if (options?.quality) params.set('quality', options.quality);
 		if (options?.provider) params.set('provider', options.provider);
-		return `${env.PUBLIC_API_BASE_URL}/api/dvr/recording-stream?${params.toString()}`;
+		return `${PUBLIC_API_BASE_URL}/api/dvr/recording-stream?${params.toString()}`;
 	},
 	getProgramInsights: (options: {
 		title: string;
@@ -1005,23 +1005,23 @@ export const api = {
 			params.set('track', String(options.track));
 		}
 		if (options.provider) params.set('provider', options.provider);
-		return `${env.PUBLIC_API_BASE_URL}/api/dvr/recording-captions.vtt?${params.toString()}`;
+		return `${PUBLIC_API_BASE_URL}/api/dvr/recording-captions.vtt?${params.toString()}`;
 	},
 	hdhomerunRecordingThumbnailSpriteUrl: (options: { url: string; recordingId: string; recordEnd?: number | null }) => {
 		const params = new URLSearchParams({ url: options.url });
 		if (options.recordEnd !== undefined && options.recordEnd !== null) {
 			params.set('record_end', String(options.recordEnd));
 		}
-		return `${env.PUBLIC_API_BASE_URL}/api/dvr/recording-thumbnails/${options.recordingId}.jpg?${params.toString()}`;
+		return `${PUBLIC_API_BASE_URL}/api/dvr/recording-thumbnails/${options.recordingId}.jpg?${params.toString()}`;
 	},
 	hdhomerunRecordingThumbnailVttUrl: (options: { url: string; recordingId: string; recordEnd?: number | null }) => {
 		const params = new URLSearchParams({ url: options.url });
 		if (options.recordEnd !== undefined && options.recordEnd !== null) {
 			params.set('record_end', String(options.recordEnd));
 		}
-		return `${env.PUBLIC_API_BASE_URL}/api/dvr/recording-thumbnails/${options.recordingId}.vtt?${params.toString()}`;
+		return `${PUBLIC_API_BASE_URL}/api/dvr/recording-thumbnails/${options.recordingId}.vtt?${params.toString()}`;
 	},
-	hdhomerunPlaylistUrl: (channelNumber: string) => `${env.PUBLIC_API_BASE_URL}/api/streaming/playlist/${channelNumber}`,
+	hdhomerunPlaylistUrl: (channelNumber: string) => `${PUBLIC_API_BASE_URL}/api/streaming/playlist/${channelNumber}`,
 	// Google Cast entry points - both mirror a native (Apple) HLS session
 	// creation call, but with for_cast=true so the returned playlist_url is
 	// scoped to a cast token the receiver device can fetch without a cookie.
@@ -1062,7 +1062,7 @@ export const api = {
 	// still reach the backend even if it's fired from a page-unload/close
 	// path, and the response body (204, no content) isn't needed.
 	stopHlsSession: (sessionId: string) => {
-		fetch(`${env.PUBLIC_API_BASE_URL}/api/hls/${sessionId}/stop`, {
+		fetch(`${PUBLIC_API_BASE_URL}/api/hls/${sessionId}/stop`, {
 			method: 'POST',
 			credentials: 'include',
 			keepalive: true,
@@ -1292,7 +1292,7 @@ export const api = {
 	// Raw fetch with keepalive (not postJSON) so this survives a tab close/
 	// navigation that would otherwise cancel an in-flight request.
 	stopWatch: (sessionId: string) => {
-		fetch(`${env.PUBLIC_API_BASE_URL}/api/watch/${sessionId}/stop`, {
+		fetch(`${PUBLIC_API_BASE_URL}/api/watch/${sessionId}/stop`, {
 			method: 'POST',
 			credentials: 'include',
 			keepalive: true,
@@ -1309,7 +1309,7 @@ export const api = {
 	getSyncPlayRoom: (roomCode: string) => getJSON<SyncPlayRoom>(`/api/syncplay/rooms/${encodeURIComponent(roomCode)}`),
 	syncPlayWsUrl: (roomCode: string, token?: string, userName?: string) => {
 		const base =
-			env.PUBLIC_API_BASE_URL || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:8000');
+			PUBLIC_API_BASE_URL || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:8000');
 		const wsBase = base.replace(/^http/, 'ws');
 		const params = new URLSearchParams();
 		if (token) params.set('token', token);

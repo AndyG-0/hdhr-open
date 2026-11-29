@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { SyncPlayContent, SyncPlayParticipant, SyncPlayRoom } from '$lib/api';
-	import type { SyncPlayStatus } from '$lib/syncplay-controller';
+	import type { SyncPlayContent, SyncPlayParticipant, SyncPlayRoom } from '#lib/api.ts';
+	import type { SyncPlayStatus } from '#lib/syncplay-controller.ts';
 	import PlayerIcon from './icons/PlayerIcon.svelte';
 
 	interface Props {

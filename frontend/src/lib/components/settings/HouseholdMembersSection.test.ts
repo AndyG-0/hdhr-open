@@ -10,7 +10,7 @@ const { listHouseholdUsers, updateUserRole, removeHouseholdUser, createHousehold
 		updateHouseholdUser: vi.fn(),
 	}));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		listHouseholdUsers,
 		updateUserRole,
@@ -20,7 +20,7 @@ vi.mock('$lib/api', () => ({
 	},
 }));
 
-import { user } from '$lib/stores/user';
+import { user } from '#lib/stores/user.ts';
 import HouseholdMembersSection from './HouseholdMembersSection.svelte';
 
 beforeEach(() => {

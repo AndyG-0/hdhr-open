@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HDHomeRunRecording, HDHomeRunRecordingDuplicateGroup } from '$lib/api';
+import type { HDHomeRunRecording, HDHomeRunRecordingDuplicateGroup } from '#lib/api.ts';
 import { groupsWithAllSelected, initialSelection, selectionSummary } from './recording-duplicates';
 
 function rec(id: string, size: number | null = 100): HDHomeRunRecording {

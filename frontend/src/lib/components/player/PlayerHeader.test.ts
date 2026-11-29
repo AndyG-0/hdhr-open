@@ -1,8 +1,8 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('$env/dynamic/public', () => ({
-	env: { PUBLIC_API_BASE_URL: 'http://api.test' },
+vi.mock('$app/env/public', () => ({
+	PUBLIC_API_BASE_URL: 'http://api.test',
 }));
 
 import PlayerHeader from './PlayerHeader.svelte';

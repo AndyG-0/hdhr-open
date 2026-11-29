@@ -5,12 +5,12 @@
 		HDHomeRunRecordingRule,
 		RecordingRuleOptions,
 		HDHomeRunChannel,
-	} from '$lib/api';
+	} from '#lib/api.ts';
 	import HDHomeRunCancelRuleModal from './HDHomeRunCancelRuleModal.svelte';
 	import HDHomeRunFallbackConfirmModal from './HDHomeRunFallbackConfirmModal.svelte';
-	import { isFallbackConfirmSuppressed, setFallbackConfirmSuppressed } from '$lib/fallback-confirm';
-	import { splitCategoryTags } from '$lib/recording-category';
-	import { fallbackNotificationKey } from '$lib/recording-rule-actions';
+	import { isFallbackConfirmSuppressed, setFallbackConfirmSuppressed } from '#lib/fallback-confirm.ts';
+	import { splitCategoryTags } from '#lib/recording-category.ts';
+	import { fallbackNotificationKey } from '#lib/recording-rule-actions.ts';
 
 	interface Props {
 		airing: HDHomeRunGuideEntry;

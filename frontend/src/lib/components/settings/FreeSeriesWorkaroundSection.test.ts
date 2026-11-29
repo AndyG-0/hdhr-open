@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const { updateSettings } = vi.hoisted(() => ({ updateSettings: vi.fn() }));
 
-vi.mock('$lib/api', () => ({ api: { updateSettings } }));
+vi.mock('#lib/api.ts', () => ({ api: { updateSettings } }));
 
 import FreeSeriesWorkaroundSection from './FreeSeriesWorkaroundSection.svelte';
 

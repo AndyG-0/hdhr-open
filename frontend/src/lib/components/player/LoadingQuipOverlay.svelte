@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getNextLoadingQuip, DEFAULT_LOADING_QUIPS } from '$lib/loading-quips';
+	import { getNextLoadingQuip, DEFAULT_LOADING_QUIPS } from '#lib/loading-quips.ts';
 
 	interface Props {
 		visible?: boolean;

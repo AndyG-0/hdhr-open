@@ -5,7 +5,7 @@ const { currentUser, logoutUser } = vi.hoisted(() => ({
 	currentUser: vi.fn(),
 	logoutUser: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { currentUser, logoutUser } }));
+vi.mock('#lib/api.ts', () => ({ api: { currentUser, logoutUser } }));
 
 beforeEach(() => {
 	vi.resetModules();

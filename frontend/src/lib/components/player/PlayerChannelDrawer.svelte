@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { HDHomeRunChannel } from '$lib/api';
+	import type { HDHomeRunChannel } from '#lib/api.ts';
 
 	interface Props {
 		channels: HDHomeRunChannel[];

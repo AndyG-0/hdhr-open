@@ -75,7 +75,7 @@ const {
 	})),
 	stopHlsSession: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		hdhomerunRecordingStreamUrl,
 		hdhomerunRecordingDetail,
@@ -119,8 +119,8 @@ let fakeTextTrack = makeFakeTextTrack();
 	fakeTextTrack;
 
 import HDHomeRunPlayer from './HDHomeRunPlayer.svelte';
-import { setActiveCastSessionId } from '$lib/cast/cast-loader';
-import { setAutoSkipCommercials } from '$lib/stores/playback';
+import { setActiveCastSessionId } from '#lib/cast/cast-loader.ts';
+import { setAutoSkipCommercials } from '#lib/stores/playback.ts';
 
 const props = { src: 'https://example.com/stream/4.1', title: '4.1 KDFW', onClose: () => {} };
 

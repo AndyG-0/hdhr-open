@@ -1,9 +1,9 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import MultiViewPlayer from './MultiViewPlayer.svelte';
-import { closeAll, addFeed, initTunerCapacity } from '$lib/stores/multiview';
+import { closeAll, addFeed, initTunerCapacity } from '#lib/stores/multiview.ts';
 
-vi.mock('$lib/mpegts-player', () => ({
+vi.mock('#lib/mpegts-player.ts', () => ({
 	createMpegtsPlayer: () => ({
 		createPlayerAt: vi.fn(),
 		teardownPlayer: vi.fn(),
@@ -33,7 +33,7 @@ const {
 	getNetworkIntegration: vi.fn().mockResolvedValue({ settings: { favorite_channels: [] } }),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		startWatch,
 		heartbeatWatch,

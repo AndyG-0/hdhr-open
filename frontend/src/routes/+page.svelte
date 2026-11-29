@@ -7,9 +7,9 @@
 		type HDHomeRunRecordingRule,
 		type ScheduledAiring,
 		type RecordingRuleOptions,
-	} from '$lib/api';
-	import HDHomeRunGuideGrid from '$lib/components/details/HDHomeRunGuideGrid.svelte';
-	import { openPopoutPlayer } from '$lib/popout';
+	} from '#lib/api.ts';
+	import HDHomeRunGuideGrid from '#lib/components/details/HDHomeRunGuideGrid.svelte';
+	import { openPopoutPlayer } from '#lib/popout.ts';
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
@@ -20,15 +20,15 @@
 		stopPlayback,
 		useOwnedPlaybackContext,
 		type PlaybackMedia,
-	} from '$lib/stores/playback';
+	} from '#lib/stores/playback.ts';
 	import {
 		buildEpisodeRulePayload,
 		buildSeriesRulePayload,
 		buildUpdateRulePayload,
 		fallbackNotificationKey,
 		findNewFallbackRule,
-	} from '$lib/recording-rule-actions';
-	import { addFeed } from '$lib/stores/multiview';
+	} from '#lib/recording-rule-actions.ts';
+	import { addFeed } from '#lib/stores/multiview.ts';
 
 	let channels = $state<HDHomeRunChannel[]>([]);
 	let guideAvailable = $state(false);

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { HDHomeRunRecordingRule } from '$lib/api';
-	import { fallbackTooltipKey } from '$lib/recording-rule-actions';
+	import type { HDHomeRunRecordingRule } from '#lib/api.ts';
+	import { fallbackTooltipKey } from '#lib/recording-rule-actions.ts';
 	import { _ } from 'svelte-i18n';
 
 	interface Props {

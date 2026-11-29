@@ -5,7 +5,7 @@ const { updateNetworkIntegration } = vi.hoisted(() => ({
 	updateNetworkIntegration: vi.fn(),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: { updateNetworkIntegration },
 }));
 

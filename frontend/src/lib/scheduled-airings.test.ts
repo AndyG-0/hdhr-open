@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ScheduledAiring } from '$lib/api';
+import type { ScheduledAiring } from '#lib/api.ts';
 import { findScheduledAiring, indexScheduledAirings } from './scheduled-airings';
 
 function airing(overrides: Partial<ScheduledAiring>): ScheduledAiring {

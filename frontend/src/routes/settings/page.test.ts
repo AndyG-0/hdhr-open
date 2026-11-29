@@ -55,7 +55,7 @@ const {
 }));
 
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		settings,
 		updateSettings,
@@ -85,7 +85,7 @@ vi.mock('$lib/api', () => ({
 
 
 import Page from './+page.svelte';
-import { user } from '$lib/stores/user';
+import { user } from '#lib/stores/user.ts';
 
 async function selectTab(name: string) {
 	await fireEvent.click(screen.getByRole('tab', { name }));
