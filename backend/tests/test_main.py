@@ -106,3 +106,23 @@ def test_non_cast_route_preflight_still_rejects_foreign_origin(tmp_db):
         )
     assert response.status_code == 400
     assert "access-control-allow-origin" not in response.headers
+
+
+# --- request log -----------------------------------------------------------
+
+
+def test_the_request_log_leaves_out_cast_tokens(tmp_db, tmp_path, caplog):
+    """Anyone holding the token can watch the stream, so it must not end up in log files."""
+    session = _register_cast_session(tmp_path)
+    try:
+        with TestClient(app) as client, caplog.at_level("INFO", logger="app.main"):
+            for path in ("playlist.m3u8", "segment00000.ts"):
+                client.get(f"/api/hls/castsess1/tok123/{path}")
+            client.post("/api/hls/castsess1/tok123/heartbeat")
+    finally:
+        hls_streaming._sessions.pop(session.session_id, None)
+
+    logged = [r.getMessage() for r in caplog.records if "/api/hls/" in r.getMessage()]
+    assert len(logged) == 3
+    assert not any("tok123" in line for line in logged)
+    assert "GET /api/hls/castsess1/[redacted]/playlist.m3u8" in logged[0]

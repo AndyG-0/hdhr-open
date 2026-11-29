@@ -8,6 +8,7 @@ across the whole backend instead of each module fending for itself.
 from __future__ import annotations
 
 import logging.config
+import re
 from contextvars import ContextVar
 
 from app.config import LOG_DIR, settings
@@ -27,7 +28,29 @@ class RequestIdFilter(logging.Filter):
         return True
 
 
+# The cast-token routes in app/api/hls.py carry their credential in the path.
+_CAST_TOKEN_RE = re.compile(r"(/api/hls/[^/?]+/)[^/?]+(?=/)")
+
+
+def redact_path(path: str) -> str:
+    return _CAST_TOKEN_RE.sub(r"\1[redacted]", path)
+
+
+class RedactAccessLogFilter(logging.Filter):
+    """Applies redact_path to uvicorn's own access log, whose third argument is the request path."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
+            record.args = (*args[:2], redact_path(args[2]), *args[3:])
+        return True
+
+
 def configure_logging() -> None:
+    # Added directly, not through dictConfig, which would drop uvicorn's handler.
+    access_log = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, RedactAccessLogFilter) for f in access_log.filters):
+        access_log.addFilter(RedactAccessLogFilter())
     logging.config.dictConfig(
         {
             "version": 1,
