@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import asyncio
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from app.api import syncplay
 from app.api.syncplay import hub
 from app.main import app
 from app.storage import db
@@ -96,6 +100,8 @@ def test_syncplay_websocket_flow(tmp_db):
         room_code = res.json()["room_code"]
 
         peer_client = TestClient(app)
+        # Same event loop as the first client: the room is shared between them.
+        peer_client.portal = client.portal
         _login(peer_client, "Bob")
 
         # Connect Host via WebSocket
@@ -197,6 +203,8 @@ def test_syncplay_host_election_on_disconnect(tmp_db):
         room_code = res.json()["room_code"]
 
         peer_client = TestClient(app)
+        # Same event loop as the first client: the room is shared between them.
+        peer_client.portal = client.portal
         _login(peer_client, "PeerBob")
 
         with client.websocket_connect(f"/api/syncplay/ws/{room_code}") as ws_host:
@@ -214,3 +222,140 @@ def test_syncplay_host_election_on_disconnect(tmp_db):
                 assert host_change_host["type"] == "host_changed"
                 assert host_change_host["new_host_session_id"] == peer_session_id
                 assert peer_change_host["new_host_session_id"] == peer_session_id
+
+
+def _create_room(client: TestClient, **content) -> str:
+    body = {"content": {"type": "channel", "id": "5.1", "title": "NBC", **content}}
+    return client.post("/api/syncplay/rooms", json=body).json()["room_code"]
+
+
+def test_room_codes_come_from_the_secure_generator(monkeypatch):
+    monkeypatch.setattr(syncplay.secrets, "choice", lambda chars: "Z")
+    assert syncplay._generate_room_code() == "ZZZZZZ"
+
+
+async def test_a_room_nobody_joins_is_reaped(monkeypatch):
+    monkeypatch.setattr(hub, "rooms", {})
+    room = await hub.create_room(syncplay.SyncPlayContent(type="channel", id="5.1"))
+    assert room.room_code in hub.rooms
+
+    room.created_at -= 10_000
+    room.empty_since = room.created_at
+    hub.reap_stale_rooms()
+
+    assert hub.rooms == {}
+
+
+def test_room_creation_is_capped(tmp_db, monkeypatch):
+    monkeypatch.setattr(hub, "rooms", {})
+    monkeypatch.setattr(syncplay, "_MAX_ROOMS", 2)
+    with TestClient(app) as client:
+        _login(client, "Alice")
+        body = {"content": {"type": "channel", "id": "5.1"}}
+        assert client.post("/api/syncplay/rooms", json=body).status_code == 200
+        assert client.post("/api/syncplay/rooms", json=body).status_code == 200
+        assert client.post("/api/syncplay/rooms", json=body).status_code == 429
+
+
+def test_oversized_content_is_rejected(tmp_db, monkeypatch):
+    monkeypatch.setattr(hub, "rooms", {})
+    with TestClient(app) as client:
+        _login(client, "Alice")
+        body = {"content": {"type": "channel", "id": "5.1", "title": "x" * 5000}}
+        assert client.post("/api/syncplay/rooms", json=body).status_code == 422
+
+
+def test_participants_are_capped(tmp_db, monkeypatch):
+    monkeypatch.setattr(hub, "rooms", {})
+    monkeypatch.setattr(syncplay, "_MAX_PARTICIPANTS", 1)
+    with TestClient(app) as client:
+        _login(client, "Alice")
+        code = _create_room(client)
+        with client.websocket_connect(f"/api/syncplay/ws/{code}") as ws:
+            ws.receive_json()
+            with pytest.raises(WebSocketDisconnect) as exc_info:
+                with client.websocket_connect(f"/api/syncplay/ws/{code}") as second:
+                    second.receive_json()
+            assert exc_info.value.code == 4008
+
+
+def test_long_display_name_is_cut(tmp_db, monkeypatch):
+    monkeypatch.setattr(hub, "rooms", {})
+    with TestClient(app) as client:
+        _login(client, "Alice")
+        code = _create_room(client)
+        with client.websocket_connect(f"/api/syncplay/ws/{code}?user_name={'n' * 500}") as ws:
+            state = ws.receive_json()
+            assert len(state["room"]["participants"][0]["user_name"]) == 64
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        '{"type": "play", "position": NaN}',
+        '{"type": "play", "position": 1, "playback_rate": Infinity}',
+        '{"type": "play", "position": 1, "playback_rate": 0}',
+        '{"type": "seek", "position": -5}',
+        '{"type": "seek", "position": "abc"}',
+        '{"type": "seek", "position": true}',
+        '{"type": "progress", "position": NaN}',
+        '{"type": "ping", "client_time": NaN}',
+        '{"type": "change_content", "content": {"type": "channel"}}',
+        '{"type": "change_content", "content": 4}',
+        '{"type": "transfer_host", "target_session_id": ["a"]}',
+        "[]",
+        "not json",
+    ],
+)
+def test_bad_messages_are_ignored_without_dropping_the_viewer(tmp_db, monkeypatch, message):
+    monkeypatch.setattr(hub, "rooms", {})
+    with TestClient(app) as client:
+        _login(client, "Alice")
+        code = _create_room(client)
+        with client.websocket_connect(f"/api/syncplay/ws/{code}") as ws:
+            ws.receive_json()
+            ws.send_text(message)
+            ws.send_json({"type": "ping", "client_time": 7})
+            reply = ws.receive_json()
+            assert reply["type"] == "pong"
+            assert reply["client_time"] == 7
+            assert hub.rooms[code].playback_state.is_playing is False
+
+
+def test_oversized_message_closes_the_connection(tmp_db, monkeypatch):
+    monkeypatch.setattr(hub, "rooms", {})
+    with TestClient(app) as client:
+        _login(client, "Alice")
+        code = _create_room(client)
+        with client.websocket_connect(f"/api/syncplay/ws/{code}") as ws:
+            ws.receive_json()
+            ws.send_text(json.dumps({"type": "ping", "pad": "x" * 100_000}))
+            with pytest.raises(WebSocketDisconnect) as exc_info:
+                ws.receive_json()
+            assert exc_info.value.code == 1009
+
+
+async def test_a_stalled_viewer_does_not_block_the_room(monkeypatch):
+    monkeypatch.setattr(syncplay, "_SEND_TIMEOUT_SECONDS", 0.05)
+    room = syncplay.SyncPlayRoom("ABCDEF", syncplay.SyncPlayContent(type="channel", id="5.1"))
+    received = []
+
+    class Stalled:
+        async def send_json(self, message):
+            await asyncio.sleep(60)
+
+    class Healthy:
+        async def send_json(self, message):
+            received.append(message)
+
+    await room.add_participant("slow", "Slow", None, None, Stalled())
+    await room.add_participant("ok", "Ok", None, None, Healthy())
+
+    broadcast = asyncio.create_task(room.broadcast({"type": "x"}))
+    await asyncio.sleep(0)
+    # The room stays usable while the send is still pending.
+    await asyncio.wait_for(room.update_playback("play", position=1.0), timeout=0.04)
+    await asyncio.wait_for(broadcast, timeout=1)
+
+    assert received == [{"type": "x"}]
+    assert "slow" not in room.connections

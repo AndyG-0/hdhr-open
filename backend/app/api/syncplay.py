@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
-import random
+import math
+import secrets
 import time
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
+from app.async_utils import run_in_background
 from app.auth import SESSION_COOKIE_NAME, get_auth_token_by_hash, get_current_user, get_session, get_user, hash_token
 
 logger = logging.getLogger(__name__)
@@ -25,17 +28,48 @@ router = APIRouter(prefix="/api/syncplay", tags=["syncplay"])
 _ROOM_CODE_CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 _EMPTY_ROOM_GRACE_PERIOD_SECONDS = 300.0  # 5 minutes
 
+# Everything below lives in memory, so each dimension a client controls is capped.
+_MAX_ROOMS = 100
+_MAX_PARTICIPANTS = 50
+_MAX_NAME_CHARS = 64
+_MAX_MESSAGE_CHARS = 16 * 1024
+_MAX_PLAYBACK_RATE = 16.0
+# A viewer that can't take a message this quickly is dropped from the broadcast
+# list, so one stalled connection can't hold up the rest of the room.
+_SEND_TIMEOUT_SECONDS = 5.0
+
+
+class TooManyRoomsError(Exception):
+    pass
+
+
+class RoomFullError(Exception):
+    pass
+
 
 def _generate_room_code() -> str:
-    return "".join(random.choices(_ROOM_CODE_CHARS, k=6))
+    return "".join(secrets.choice(_ROOM_CODE_CHARS) for _ in range(6))
+
+
+def _number(value: Any, *, minimum: float = 0.0, maximum: float = math.inf) -> float | None:
+    """`value` as a finite float within range, or None. JSON from a client can
+    hold NaN and Infinity, which Python would happily broadcast to peers whose
+    JSON parsers reject the whole message."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) and minimum <= number <= maximum else None
 
 
 class SyncPlayContent(BaseModel):
-    type: str = Field(description="'channel' or 'recording'")
-    id: str = Field(description="Channel number or recording ID")
-    title: str = Field(default="", description="Media title")
-    channel_number: str | None = Field(default=None, description="Optional channel number")
-    play_url: str | None = Field(default=None, description="Optional playback or stream URL")
+    type: Annotated[str, Field(max_length=32, description="'channel' or 'recording'")]
+    id: Annotated[str, Field(max_length=256, description="Channel number or recording ID")]
+    title: str = Field(default="", max_length=512, description="Media title")
+    channel_number: str | None = Field(default=None, max_length=32, description="Optional channel number")
+    play_url: str | None = Field(default=None, max_length=2048, description="Optional playback or stream URL")
 
 
 class SyncPlayPlaybackState(BaseModel):
@@ -87,7 +121,8 @@ class SyncPlayRoom:
         )
         self.participants: dict[str, SyncPlayParticipant] = {}
         self.connections: dict[str, WebSocket] = {}
-        self.empty_since: float | None = None
+        # Counts as empty until someone joins, so a room nobody joins is reaped too.
+        self.empty_since: float | None = self.created_at
         self._lock = asyncio.Lock()
 
     def get_authoritative_position(self) -> float:
@@ -106,6 +141,8 @@ class SyncPlayRoom:
         websocket: WebSocket,
     ) -> SyncPlayParticipant:
         async with self._lock:
+            if len(self.participants) >= _MAX_PARTICIPANTS:
+                raise RoomFullError
             self.empty_since = None
             is_host = self.host_session_id is None or self.host_session_id == session_id
             if is_host:
@@ -211,18 +248,28 @@ class SyncPlayRoom:
 
     async def broadcast(self, message: dict[str, Any], exclude_session_id: str | None = None) -> None:
         async with self._lock:
-            dead_connections = []
-            for sid, ws in list(self.connections.items()):
-                if exclude_session_id and sid == exclude_session_id:
-                    continue
-                try:
-                    await ws.send_json(message)
-                except Exception as e:
-                    logger.debug("Failed to send message to session %s: %s", sid, e)
-                    dead_connections.append(sid)
+            targets = [(sid, ws) for sid, ws in self.connections.items() if sid != exclude_session_id]
 
-            for dead_sid in dead_connections:
-                self.connections.pop(dead_sid, None)
+        async def send(sid: str, ws: WebSocket) -> str | None:
+            try:
+                await asyncio.wait_for(ws.send_json(message), timeout=_SEND_TIMEOUT_SECONDS)
+            except Exception as e:
+                logger.debug("Failed to send message to session %s: %s", sid, e)
+                return sid
+            return None
+
+        # Sent without holding the lock: a slow viewer must not freeze the room.
+        results = await asyncio.gather(*(send(sid, ws) for sid, ws in targets))
+        dead = [sid for sid in results if sid is not None]
+        if dead:
+            async with self._lock:
+                for sid in dead:
+                    self.connections.pop(sid, None)
+
+    @property
+    def is_listed(self) -> bool:
+        """Listed while someone is in it, and while its creator is still joining."""
+        return self.empty_since is None or self.empty_since == self.created_at
 
     def to_summary(self) -> SyncPlayRoomSummary:
         return SyncPlayRoomSummary(
@@ -258,14 +305,11 @@ class SyncPlayHub:
     async def create_room(self, content: SyncPlayContent, host_session_id: str | None = None) -> SyncPlayRoom:
         async with self._lock:
             self.reap_stale_rooms()
-            for _ in range(20):
+            if len(self.rooms) >= _MAX_ROOMS:
+                raise TooManyRoomsError
+            code = _generate_room_code()
+            while code in self.rooms:
                 code = _generate_room_code()
-                if code not in self.rooms:
-                    room = SyncPlayRoom(code, content, host_session_id)
-                    self.rooms[code] = room
-                    return room
-            # Fallback if collision
-            code = uuid.uuid4().hex[:6].upper()
             room = SyncPlayRoom(code, content, host_session_id)
             self.rooms[code] = room
             return room
@@ -331,7 +375,10 @@ async def _resolve_ws_identity(websocket: WebSocket, token: str | None = None) -
 @router.post("/rooms", response_model=CreateRoomResponse, dependencies=[Depends(get_current_user)])
 async def create_room(payload: CreateRoomRequest, request: Request):
     """Creates a new watch room with the provided content metadata."""
-    room = await hub.create_room(payload.content)
+    try:
+        room = await hub.create_room(payload.content)
+    except TooManyRoomsError as exc:
+        raise HTTPException(status_code=429, detail="Too many watch rooms are open") from exc
     return CreateRoomResponse(room_code=room.room_code, room=room.to_summary())
 
 
@@ -348,7 +395,7 @@ async def get_room(room_code: str):
 async def list_rooms():
     """Lists active watch rooms."""
     hub.reap_stale_rooms()
-    return [room.to_summary() for room in hub.rooms.values() if not room.empty_since]
+    return [room.to_summary() for room in hub.rooms.values() if room.is_listed]
 
 
 @router.websocket("/ws/{room_code}")
@@ -376,42 +423,59 @@ async def syncplay_websocket_endpoint(
 
     user_id, display_name, avatar = identity
     if user_name:
-        display_name = user_name
+        display_name = user_name[:_MAX_NAME_CHARS]
 
     session_id = uuid.uuid4().hex[:8]
-    participant = await room.add_participant(
-        session_id=session_id,
-        user_name=display_name,
-        user_id=user_id,
-        avatar=avatar,
-        websocket=websocket,
-    )
+    try:
+        participant = await room.add_participant(
+            session_id=session_id,
+            user_name=display_name,
+            user_id=user_id,
+            avatar=avatar,
+            websocket=websocket,
+        )
+    except RoomFullError:
+        # 4008: custom close code, same family as the 4004/4401 above.
+        await websocket.close(code=4008, reason="Watch room is full")
+        return
 
     logger.info("SyncPlay session %s (%s) joined room %s", session_id, display_name, room.room_code)
 
-    # Send initial room state to new participant
-    await websocket.send_json({
-        "type": "room_state",
-        "room": room.to_summary().model_dump(),
-        "your_session_id": session_id,
-    })
-
-    # Notify all other participants
-    await room.broadcast(
-        {
-            "type": "participant_joined",
-            "participant": participant.model_dump(),
-        },
-        exclude_session_id=session_id,
-    )
-
     try:
+        # Send initial room state to new participant
+        await websocket.send_json({
+            "type": "room_state",
+            "room": room.to_summary().model_dump(),
+            "your_session_id": session_id,
+        })
+
+        # Notify all other participants
+        await room.broadcast(
+            {
+                "type": "participant_joined",
+                "participant": participant.model_dump(),
+            },
+            exclude_session_id=session_id,
+        )
+
         while True:
-            data = await websocket.receive_json()
+            raw = await websocket.receive_text()
+            if len(raw) > _MAX_MESSAGE_CHARS:
+                await websocket.close(code=1009, reason="Message too large")
+                break
+            try:
+                data = json.loads(raw)
+            except (ValueError, RecursionError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            # Anything malformed below is skipped rather than ending the session.
             msg_type = data.get("type")
 
             if msg_type == "ping":
-                client_time = data.get("client_time", 0.0)
+                client_time = _number(data.get("client_time", 0.0))
+                if client_time is None:
+                    continue
                 await websocket.send_json({
                     "type": "pong",
                     "client_time": client_time,
@@ -419,13 +483,14 @@ async def syncplay_websocket_endpoint(
                 })
 
             elif msg_type == "progress":
-                pos = float(data.get("position", 0.0))
-                is_ready = bool(data.get("is_ready", True))
-                ping_ms = float(data.get("ping_ms", 0.0))
-                if session_id in room.participants:
-                    p = room.participants[session_id]
+                pos = _number(data.get("position", 0.0))
+                ping_ms = _number(data.get("ping_ms", 0.0))
+                if pos is None or ping_ms is None:
+                    continue
+                p = room.participants.get(session_id)
+                if p is not None:
                     p.position = pos
-                    p.is_ready = is_ready
+                    p.is_ready = bool(data.get("is_ready", True))
                     p.ping_ms = ping_ms
                     p.last_seen = time.time()
                     # Broadcast presence updates to peers when progress is received
@@ -438,17 +503,25 @@ async def syncplay_websocket_endpoint(
                     )
 
             elif msg_type in ("play", "pause", "seek"):
-                position = data.get("position")
-                pos_float = float(position) if position is not None else None
-                rate = float(data.get("playback_rate", 1.0))
-                update_msg = await room.update_playback(msg_type, position=pos_float, playback_rate=rate)
+                position = None
+                if data.get("position") is not None:
+                    position = _number(data["position"])
+                    if position is None:
+                        continue
+                rate = _number(data.get("playback_rate", 1.0), minimum=0.0625, maximum=_MAX_PLAYBACK_RATE)
+                if rate is None:
+                    continue
+                update_msg = await room.update_playback(msg_type, position=position, playback_rate=rate)
                 update_msg["triggered_by"] = session_id
                 # Broadcast update to all participants (including sender to calibrate server_time)
                 await room.broadcast(update_msg)
 
             elif msg_type == "change_content":
                 if room.host_session_id == session_id:
-                    new_content = SyncPlayContent(**data.get("content", {}))
+                    try:
+                        new_content = SyncPlayContent.model_validate(data.get("content"))
+                    except ValidationError:
+                        continue
                     await room.update_content(new_content)
                     await room.broadcast({
                         "type": "content_changed",
@@ -459,7 +532,7 @@ async def syncplay_websocket_endpoint(
             elif msg_type == "transfer_host":
                 if room.host_session_id == session_id:
                     target_id = data.get("target_session_id")
-                    if target_id and await room.set_host(target_id):
+                    if isinstance(target_id, str) and await room.set_host(target_id):
                         await room.broadcast({
                             "type": "host_changed",
                             "new_host_session_id": target_id,
@@ -477,9 +550,11 @@ async def syncplay_websocket_endpoint(
         new_host_id = await room.remove_participant(session_id)
         logger.info("SyncPlay session %s left room %s", session_id, room.room_code)
 
-        # Broadcast participant left
-        await room.broadcast({
-            "type": "participant_left",
-            "session_id": session_id,
-            "new_host_session_id": new_host_id,
-        })
+        # In the background so it still goes out if this handler is being cancelled.
+        run_in_background(
+            room.broadcast({
+                "type": "participant_left",
+                "session_id": session_id,
+                "new_host_session_id": new_host_id,
+            })
+        )
