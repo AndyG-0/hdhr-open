@@ -11,6 +11,7 @@
 		type RecordingRuleOptions,
 	} from '$lib/api';
 	import RecordingCard from '$lib/components/RecordingCard.svelte';
+	import RecordingRuleList from '$lib/components/RecordingRuleList.svelte';
 	import UpcomingAirings from '$lib/components/UpcomingAirings.svelte';
 	import VirtualizedRecordingGrid from '$lib/components/VirtualizedRecordingGrid.svelte';
 	import { openPopoutPlayer } from '$lib/popout';
@@ -20,14 +21,15 @@
 	import HDHomeRunRecordingOptionsDialog from '$lib/components/details/HDHomeRunRecordingOptionsDialog.svelte';
 	import HDHomeRunCancelRuleModal from '$lib/components/details/HDHomeRunCancelRuleModal.svelte';
 	import RemoveDuplicatesModal from '$lib/components/details/RemoveDuplicatesModal.svelte';
+	import TerminateTunerModal from '$lib/components/details/TerminateTunerModal.svelte';
 	import TunerStatusPopover from '$lib/components/details/TunerStatusPopover.svelte';
+	import { dedupeById, recordingPlayUrl, recordingTitle, splitByProgress } from '$lib/recording-list';
 	import { getCategoryType } from '$lib/recording-category';
 	import {
 		buildEpisodeRulePayload,
 		buildSeriesRulePayload,
 		buildUpdateRulePayload,
 		fallbackNotificationKey,
-		fallbackTooltipKey,
 		findNewFallbackRule,
 	} from '$lib/recording-rule-actions';
 	import { _ } from 'svelte-i18n';
@@ -155,26 +157,14 @@
 		return () => clearTimeout(timer);
 	});
 
-	// Keeps the first entry per recording_id (entries without one are kept):
-	// the grids are keyed on recording_id, and a duplicate key crashes them.
-	function dedupeById(recordings: HDHomeRunRecording[]): HDHomeRunRecording[] {
-		const seen = new Set<string>();
-		return recordings.filter((r) => {
-			if (r.recording_id == null) return true;
-			if (seen.has(r.recording_id)) return false;
-			seen.add(r.recording_id);
-			return true;
-		});
-	}
-
 	async function reloadRecordings() {
 		const search = debouncedSearchQuery || undefined;
 		try {
 			const firstPage = await api.listRecordings({ search, limit: RECORDINGS_PAGE_SIZE, offset: 0 });
 			const recordings = dedupeById(firstPage);
-			const now = Date.now() / 1000;
-			recordingsInProgress = recordings.filter((r) => r.record_end === null || r.record_end > now);
-			allRecordings = recordings.filter((r) => r.record_end !== null && r.record_end <= now);
+			const split = splitByProgress(recordings, Date.now() / 1000);
+			recordingsInProgress = split.inProgress;
+			allRecordings = split.finished;
 			recordingsOffset = firstPage.length;
 			hasMoreRecordings = firstPage.length === RECORDINGS_PAGE_SIZE;
 		} catch {
@@ -196,7 +186,6 @@
 		try {
 			const search = debouncedSearchQuery || undefined;
 			const page = await api.listRecordings({ search, limit: RECORDINGS_PAGE_SIZE, offset: recordingsOffset });
-			const now = Date.now() / 1000;
 			// Offset pagination can drift as recordings start/finish while the
 			// user scrolls (an in-progress recording completing shifts every
 			// later page by one row) — dedup by id guards against a recording
@@ -207,11 +196,9 @@
 				[...recordingsInProgress, ...allRecordings].map((r) => r.recording_id).filter((id) => id != null),
 			);
 			const fresh = dedupeById(page).filter((r) => r.recording_id == null || !knownIds.has(r.recording_id));
-			recordingsInProgress = [
-				...recordingsInProgress,
-				...fresh.filter((r) => r.record_end === null || r.record_end > now),
-			];
-			allRecordings = [...allRecordings, ...fresh.filter((r) => r.record_end !== null && r.record_end <= now)];
+			const split = splitByProgress(fresh, Date.now() / 1000);
+			recordingsInProgress = [...recordingsInProgress, ...split.inProgress];
+			allRecordings = [...allRecordings, ...split.finished];
 			recordingsOffset += page.length;
 			hasMoreRecordings = page.length === RECORDINGS_PAGE_SIZE;
 		} catch {
@@ -270,16 +257,6 @@
 		return `${gb.toFixed(1)} GB`;
 	}
 
-	function formatDate(seconds: number | null): string {
-		if (seconds === null) return '';
-		return new Date(seconds * 1000).toLocaleString([], {
-			month: 'short',
-			day: 'numeric',
-			hour: 'numeric',
-			minute: '2-digit',
-		});
-	}
-
 	function buildPlaybackContext() {
 		return {
 			channels,
@@ -313,20 +290,14 @@
 	}
 
 	function playRecording(recording: HDHomeRunRecording) {
-		let playUrl = recording.play_url;
-		if (!playUrl && recording.recording_id) {
-			playUrl = `/recorded/${recording.recording_id}`;
-		}
-		if (!playUrl && recording.channel_number) {
-			playUrl = `/auto/v${recording.channel_number}`;
-		}
+		const playUrl = recordingPlayUrl(recording);
 		if (!playUrl) return;
 
 		const seekable = recording.is_dvr_file === true && playbackMode === 'server_transcode';
 		const streamUrl = api.hdhomerunRecordingStreamUrl(playUrl, { provider: recording.provider });
 
 		const media: PlaybackMedia = {
-			title: recording.episode_title ? `${recording.title} - ${recording.episode_title}` : recording.title,
+			title: recordingTitle(recording),
 			url: streamUrl,
 			playUrl,
 			provider: recording.provider,
@@ -340,14 +311,8 @@
 
 	function popoutRecording(recording: HDHomeRunRecording) {
 		stopPlayback();
-		let playUrl = recording.play_url;
-		if (!playUrl && recording.recording_id) {
-			playUrl = `/recorded/${recording.recording_id}`;
-		}
-		if (!playUrl && recording.channel_number) {
-			playUrl = `/auto/v${recording.channel_number}`;
-		}
-		const title = recording.episode_title ? `${recording.title} - ${recording.episode_title}` : recording.title;
+		const playUrl = recordingPlayUrl(recording);
+		const title = recordingTitle(recording);
 		openPopoutPlayer({
 			recording: recording.recording_id ?? undefined,
 			playUrl: playUrl ?? undefined,
@@ -745,88 +710,12 @@
 				{$_('hdhomerun.detail.keyword_rule_new_button')}
 			</button>
 		</div>
-		{#if displayedRecordingRules.length > 0}
-			<div class="recording-rules">
-				{#each displayedRecordingRules as rule (rule.RecordingRuleID)}
-					<div class="rule-card">
-						<div class="rule-title">{rule.Title}</div>
-						<div class="rule-details">
-							<span
-								class="rule-server-badge {rule.provider ?? rule.Provider ?? 'builtin'}"
-								title={(rule.provider ?? rule.Provider) === 'hdhomerun_series_watch'
-									? $_('hdhomerun.detail.server_badge_series_watch_tooltip')
-									: undefined}
-							>
-								{(rule.provider ?? rule.Provider) === 'hdhomerun'
-									? $_('hdhomerun.detail.server_badge_hdhomerun')
-									: (rule.provider ?? rule.Provider) === 'hdhomerun_series_watch'
-										? $_('hdhomerun.detail.server_badge_series_watch')
-										: $_('hdhomerun.detail.server_badge_builtin')}
-							</span>
-							{#if rule.paused || rule.Paused}
-								<span class="rule-badge paused" title={$_('hdhomerun.detail.series_watch_paused_tooltip')}>
-									{$_('hdhomerun.detail.series_watch_paused_badge')}
-								</span>
-							{/if}
-							{#if rule.fallback_reason || rule.FallbackReason}
-								<span
-									class="rule-badge fallback"
-									title={$_(fallbackTooltipKey(rule))}
-								>
-									{$_('hdhomerun.detail.fallback_badge')}
-								</span>
-							{/if}
-							<span class="rule-badge">
-								{rule.DateTimeOnly ? $_('hdhomerun.detail.single_airing_rule') : $_('hdhomerun.detail.series_rule')}
-							</span>
-							<span class="rule-channel">Ch: {rule.ChannelOnly || $_('hdhomerun.detail.channel_mode_any')}</span>
-							{#if rule.DateTimeOnly}<span class="rule-time">{formatDate(rule.DateTimeOnly)}</span>{/if}
-							{#if rule.StartPadding || rule.EndPadding}
-								<span class="rule-padding">
-									{$_('hdhomerun.detail.padding_summary', {
-										values: {
-											start: Math.round((rule.StartPadding ?? 0) / 60),
-											end: Math.round((rule.EndPadding ?? 0) / 60),
-										},
-									})}
-								</span>
-							{/if}
-							{#if rule.MaxEpisodesToKeep}
-								<span class="rule-retention">
-									{$_('hdhomerun.detail.retention_summary', { values: { count: rule.MaxEpisodesToKeep } })}
-								</span>
-							{/if}
-							{#if rule.TitleMatchMode === 'contains'}
-								<span class="rule-badge">{$_('hdhomerun.detail.keyword_rule_match_contains')}</span>
-							{/if}
-							{#if rule.KeywordQuery}
-								<span class="rule-badge">
-									{$_('hdhomerun.detail.keyword_rule_badge', { values: { keywords: rule.KeywordQuery } })}
-								</span>
-							{/if}
-						</div>
-						<div class="rule-card-actions">
-							<button
-								class="edit-rule-btn"
-								disabled={recordingLoading === rule.RecordingRuleID}
-								onclick={() => (editingRule = rule)}
-							>
-								⚙️ {$_('hdhomerun.detail.recording_options')}
-							</button>
-							<button
-								class="cancel-rule-btn"
-								disabled={recordingLoading === rule.RecordingRuleID}
-								onclick={() => (ruleToCancel = rule)}
-							>
-								{$_('hdhomerun.detail.cancel_recording')}
-							</button>
-						</div>
-					</div>
-				{/each}
-			</div>
-		{:else}
-			<p class="hint">{$_('hdhomerun.detail.no_scheduled_recordings')}</p>
-		{/if}
+		<RecordingRuleList
+			rules={displayedRecordingRules}
+			loadingRuleId={recordingLoading}
+			onEdit={(rule) => (editingRule = rule)}
+			onCancel={(rule) => (ruleToCancel = rule)}
+		/>
 		{#if serverFilter !== 'hdhomerun'}
 			<UpcomingAirings
 				rules={recordingRules}
@@ -897,52 +786,12 @@
 {/if}
 
 {#if tunerToTerminate}
-	<div
-		class="tuner-modal-backdrop"
-		onclick={() => (tunerToTerminate = null)}
-		onkeydown={(e) => e.key === 'Escape' && (tunerToTerminate = null)}
-		role="dialog"
-		aria-modal="true"
-		tabindex="-1"
-	>
-		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<div class="tuner-modal-card" onclick={(e) => e.stopPropagation()} role="presentation">
-			<h3 class="tuner-modal-title">
-				{$_('hdhomerun.detail.tuner_terminate_modal_title', { values: { index: tunerToTerminate.index } })}
-			</h3>
-			<div class="tuner-modal-body">
-				{#if tunerToTerminate.warning}
-					<div class="tuner-warning-callout" class:danger={tunerToTerminate.warning.severity === 'danger'}>
-						<p>{tunerToTerminate.warning.message}</p>
-					</div>
-				{:else}
-					<p>{$_('hdhomerun.detail.tuner_terminate_modal_body')}</p>
-				{/if}
-			</div>
-			<div class="tuner-modal-actions">
-				<button
-					type="button"
-					class="button-secondary"
-					disabled={terminatingTunerIndex !== null}
-					onclick={() => (tunerToTerminate = null)}
-				>
-					{$_('hdhomerun.detail.tuner_terminate_modal_cancel')}
-				</button>
-				<button
-					type="button"
-					class="button-danger"
-					disabled={terminatingTunerIndex !== null}
-					onclick={confirmTerminateTuner}
-				>
-					{#if terminatingTunerIndex !== null}
-						{$_('hdhomerun.detail.tuner_terminating')}
-					{:else}
-						{$_('hdhomerun.detail.tuner_terminate_modal_confirm')}
-					{/if}
-				</button>
-			</div>
-		</div>
-	</div>
+	<TerminateTunerModal
+		tuner={tunerToTerminate}
+		terminating={terminatingTunerIndex !== null}
+		onConfirm={confirmTerminateTuner}
+		onClose={() => (tunerToTerminate = null)}
+	/>
 {/if}
 
 <style>
@@ -999,102 +848,10 @@
 		font-size: 0.9rem;
 	}
 
-	.tuner-modal-backdrop {
-		position: fixed;
-		inset: 0;
-		background: rgba(0, 0, 0, 0.65);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 1000;
-		padding: 1rem;
-	}
-
-	.tuner-modal-card {
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: 0.75rem;
-		max-width: 28rem;
-		width: 100%;
-		padding: 1.25rem;
-		box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-	}
-
-	.tuner-modal-title {
-		margin: 0;
-		font-size: 1.15rem;
-		font-weight: 600;
-		color: var(--color-text);
-	}
-
-	.tuner-modal-body {
-		font-size: 0.9rem;
-		color: var(--color-text);
-		line-height: 1.4;
-	}
-
-	.tuner-warning-callout {
-		padding: 0.75rem;
-		border-radius: 0.5rem;
-		background: rgba(229, 160, 13, 0.12);
-		border: 1px solid rgba(229, 160, 13, 0.35);
-		color: var(--color-text);
-	}
-
-	.tuner-warning-callout.danger {
-		background: rgba(224, 90, 90, 0.12);
-		border-color: rgba(224, 90, 90, 0.35);
-	}
-
-	.tuner-warning-callout p {
-		margin: 0;
-	}
-
-	.tuner-modal-actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.5rem;
-	}
-
-	.tuner-modal-actions .button-secondary {
-		padding: 0.45rem 0.9rem;
-		border-radius: 0.375rem;
-		background: transparent;
-		border: 1px solid var(--color-border);
-		color: var(--color-text);
-		cursor: pointer;
-	}
-
-	.tuner-modal-actions .button-danger {
-		padding: 0.45rem 0.9rem;
-		border-radius: 0.375rem;
-		background: #e05a5a;
-		border: 1px solid #e05a5a;
-		color: #fff;
-		font-weight: 500;
-		cursor: pointer;
-	}
-
-	.tuner-modal-actions .button-danger:disabled,
-	.tuner-modal-actions .button-secondary:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
 	.recordings {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
 		gap: 1rem;
-		margin: 0.5rem 0 1.5rem;
-	}
-
-	.recording-rules {
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
 		margin: 0.5rem 0 1.5rem;
 	}
 
@@ -1118,92 +875,6 @@
 		color: var(--color-text);
 		cursor: pointer;
 		white-space: nowrap;
-	}
-
-	.rule-card {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 1rem;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: 0.5rem;
-		padding: 0.6rem 0.85rem;
-	}
-
-	.rule-title {
-		flex: 0 0 20rem;
-		width: 20rem;
-		min-width: 0;
-		font-weight: 600;
-		white-space: normal;
-		overflow-wrap: break-word;
-	}
-
-	@media (max-width: 30rem) {
-		.rule-title {
-			flex: 1 1 100%;
-			width: 100%;
-		}
-	}
-
-	.rule-details {
-		display: flex;
-		flex: 1 1 auto;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem;
-		font-size: 0.85rem;
-		color: var(--color-text-muted);
-	}
-
-	.rule-badge {
-		border: 1px solid var(--color-border);
-		border-radius: 0.3rem;
-		padding: 0.1rem 0.35rem;
-		font-size: 0.75rem;
-	}
-
-	.rule-badge.fallback {
-		background: rgba(224, 160, 90, 0.15);
-		color: var(--color-warning, #e0a05a);
-		border-color: rgba(224, 160, 90, 0.4);
-		font-weight: 600;
-	}
-
-	.rule-badge.paused {
-		color: var(--color-text-muted);
-		border-style: dashed;
-		font-weight: 600;
-	}
-
-	.rule-card-actions {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		flex-shrink: 0;
-	}
-
-	.edit-rule-btn {
-		flex-shrink: 0;
-		background: none;
-		border: 1px solid var(--color-border);
-		color: var(--color-text);
-		border-radius: 0.4rem;
-		padding: 0.25rem 0.6rem;
-		font-size: 0.8rem;
-		cursor: pointer;
-	}
-
-	.cancel-rule-btn {
-		flex-shrink: 0;
-		background: none;
-		border: 1px solid var(--color-border);
-		color: var(--color-error, #e05a5a);
-		border-radius: 0.4rem;
-		padding: 0.25rem 0.6rem;
-		font-size: 0.8rem;
-		cursor: pointer;
 	}
 
 	.recordings-toolbar {
@@ -1311,27 +982,5 @@
 		color: var(--color-surface);
 		border-color: var(--color-accent);
 		font-weight: 500;
-	}
-
-	.rule-server-badge {
-		font-size: 0.72rem;
-		padding: 0.1rem 0.4rem;
-		border-radius: 0.3rem;
-		font-weight: 500;
-		text-transform: uppercase;
-		letter-spacing: 0.03em;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		color: var(--color-text-muted);
-	}
-
-	.rule-server-badge.hdhomerun {
-		border-color: var(--color-accent);
-		color: var(--color-accent);
-	}
-
-	.rule-server-badge.hdhomerun_series_watch {
-		border-color: var(--color-warning, #d9a441);
-		color: var(--color-warning, #d9a441);
 	}
 </style>
