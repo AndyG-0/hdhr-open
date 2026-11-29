@@ -63,7 +63,8 @@
 			"deleting": "Wird gelöscht…",
 			"delete": "Profil löschen",
 			"delete_link": "Dieses Profil löschen",
-			"delete_error": "Profil konnte nicht gelöscht werden — es könnte das letzte verbleibende sein."
+			"delete_error": "Profil konnte nicht gelöscht werden — es könnte das letzte verbleibende sein.",
+			"admin_pin_required": "Admins benötigen eine PIN. Lege eine fest, um diesen Haushalt zu schützen."
 		},
 		"household_members": {
 			"heading": "Haushaltsmitglieder",
@@ -95,7 +96,17 @@
 			"create_error": "Mitglied konnte nicht erstellt werden.",
 			"save_error": "Mitglied konnte nicht aktualisiert werden.",
 			"remove_error": "Dieses Mitglied konnte nicht entfernt werden.",
-			"pin_invalid": "Die PIN muss 4-8 Ziffern haben."
+			"pin_invalid": "Die PIN muss 4-8 Ziffern haben.",
+			"admin_pin_required": "Ein Admin benötigt eine PIN."
+		},
+		"self_signup": {
+			"heading": "Selbstregistrierung",
+			"hint": "Wenn aktiviert, kann jede Person, die die Anmeldeseite öffnen kann, ein eigenes Mitgliedsprofil anlegen. Wenn deaktiviert, können nur Admins Profile hinzufügen.",
+			"label": "Personen dürfen ihr eigenes Profil anlegen",
+			"save": "Selbstregistrierung speichern",
+			"saving": "Speichern…",
+			"saved": "Gespeichert.",
+			"error": "Die Einstellung zur Selbstregistrierung konnte nicht gespeichert werden."
 		}
 	},
 	"common": {
@@ -131,6 +142,8 @@
 			"ssh_username_label": "Benutzername",
 			"ssh_key_label": "Privater Schlüssel",
 			"ssh_password_label": "Passwort",
+			"ssh_host_key_hint": "Der SSH-Hostschlüssel von {host} ist gespeichert. Ein anderer Schlüssel wird abgelehnt, bis du diesen verwirfst.",
+			"ssh_forget_host_key": "Hostschlüssel verwerfen",
 			"tuner_count": "{count} Tuner",
 			"tuner_label": "Tuner {index}",
 			"tuner_signal": "Signal {percent}%",
@@ -425,7 +438,7 @@
 	"setup": {
 		"title": "Willkommen bei HDHR Open",
 		"intro": "Lass uns dein Konto erstellen. Als erstes Profil bist du der Haushaltsadministrator.",
-		"pin_label": "PIN (optional)",
+		"pin_label": "PIN",
 		"pin_placeholder": "4-8 Ziffern",
 		"creating": "Wird erstellt…",
 		"create_account": "Konto erstellen",
@@ -441,7 +454,9 @@
 		"submit_pin_aria": "PIN bestätigen",
 		"create": "Erstellen",
 		"add_error": "Profil konnte nicht erstellt werden.",
-		"add_profile": "Profil hinzufügen"
+		"add_profile": "Profil hinzufügen",
+		"too_many_attempts": "Zu viele Versuche. Bitte in ein paar Minuten erneut versuchen.",
+		"pin_label": "PIN (optional)"
 	},
 	"network_settings": {
 		"section_hdhomerun": "HDHomeRun",

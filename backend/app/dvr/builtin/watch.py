@@ -90,6 +90,11 @@ async def get_watch_sessions_for_recording(recording_id: str) -> list[_WatchSess
         return [s for s in _sessions.values() if s.recording_id == recording_id]
 
 
+async def get_watch_session(session_id: str) -> _WatchSession | None:
+    async with _lock:
+        return _sessions.get(session_id)
+
+
 async def get_all_watch_sessions() -> list[_WatchSession]:
     async with _lock:
         return list(_sessions.values())

@@ -481,6 +481,7 @@ async def stream_channel_hls(
     for_cast: bool = False,
     audio_index: int | None = None,
     quality: str | None = None,
+    user: dict[str, Any] = Depends(get_current_user),
 ):
     """Busy-tuner-fallback HLS entry point for native (Apple) clients — the
     primary playback path is `/api/dvr/recording-stream-hls` (every live
@@ -575,6 +576,7 @@ async def stream_channel_hls(
             min_segments=hls_streaming.HLS_READY_MIN_SEGMENTS,
             on_teardown=_on_teardown,
             cast_token=cast_token,
+            user_id=user["id"],
         )
     except hls_streaming.HLSStartupError as exc:
         if pump_stop_event is not None:
@@ -593,6 +595,8 @@ async def stream_channel_hls(
     if recording_id is not None:
         rec = await asyncio.to_thread(db.get_recording, recording_id)
         if rec is None:
+            # The client never learns this session's id, so end it here.
+            await hls_streaming.teardown_session(session.session_id)
             raise HTTPException(status_code=404, detail="Recording not found")
         body = _format_builtin_recording(rec)
     else:

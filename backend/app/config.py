@@ -51,6 +51,11 @@ LOG_DIR.mkdir(parents=True, exist_ok=True)
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    # Whether anyone who can reach the login page may create a (member)
+    # profile for themselves. Off by default: an admin adds household members
+    # in Settings. String-typed like the other APP_SETTINGS_KEYS below.
+    allow_self_signup: str = "false"
+
     # IANA timezone (e.g. "America/Chicago"), used anywhere the guide/DVR
     # needs to reason about "today" (rule expansion, the guide grid's date
     # headers).
@@ -121,12 +126,9 @@ class Settings(BaseSettings):
     # upcoming games to a local channel and creates one-time recording
     # rules for them. top25_enabled widens scope to auto-detect currently
     # AP-Top-25-ranked teams in college football/basketball (on top of any
-    # explicitly favorited team); postseason_enabled widens scope to
-    # non-favorited teams' playoff games - a favorited team's own
-    # postseason games always record regardless of this toggle.
+    # explicitly favorited team).
     sports_autorecord_enabled: str = "false"
     sports_autorecord_top25_enabled: str = "false"
-    sports_autorecord_postseason_enabled: str = "false"
 
     # Admin opt-in for the free-HDHomeRun-account series workaround (see
     # app.integrations.hdhomerun_series_watch): SiliconDust's recurring
@@ -148,6 +150,7 @@ settings = Settings()
 # the `Settings` fields above.
 APP_SETTINGS_KEYS = (
     "timezone",
+    "allow_self_signup",
     "guide_provider_priority",
     "dvr_server_priority",
     "sports_extension_enabled",
@@ -157,7 +160,6 @@ APP_SETTINGS_KEYS = (
     "poster_backfill_enabled",
     "sports_autorecord_enabled",
     "sports_autorecord_top25_enabled",
-    "sports_autorecord_postseason_enabled",
     "hdhomerun_free_series_workaround_enabled",
 )
 
@@ -209,6 +211,10 @@ def resolve_dvr_server_priority(raw_priority: str | None = None) -> tuple[str, .
     return tuple(items)
 
 
+def resolve_allow_self_signup() -> bool:
+    return str(effective_settings().get("allow_self_signup", "false")).strip().lower() in ("true", "1", "yes", "on")
+
+
 def resolve_sports_extension_enabled(raw_value: str | None = None) -> bool:
     if raw_value is None:
         raw_value = effective_settings().get("sports_extension_enabled", "false")
@@ -252,12 +258,6 @@ def resolve_sports_autorecord_enabled(raw_value: str | None = None) -> bool:
 def resolve_sports_autorecord_top25_enabled(raw_value: str | None = None) -> bool:
     if raw_value is None:
         raw_value = effective_settings().get("sports_autorecord_top25_enabled", "false")
-    return str(raw_value).strip().lower() in ("true", "1", "yes", "on")
-
-
-def resolve_sports_autorecord_postseason_enabled(raw_value: str | None = None) -> bool:
-    if raw_value is None:
-        raw_value = effective_settings().get("sports_autorecord_postseason_enabled", "false")
     return str(raw_value).strip().lower() in ("true", "1", "yes", "on")
 
 

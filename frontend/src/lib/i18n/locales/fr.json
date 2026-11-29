@@ -63,7 +63,8 @@
 			"deleting": "Suppression…",
 			"delete": "Supprimer le profil",
 			"delete_link": "Supprimer ce profil",
-			"delete_error": "Impossible de supprimer le profil — il s'agit peut-être du seul restant."
+			"delete_error": "Impossible de supprimer le profil — il s'agit peut-être du seul restant.",
+			"admin_pin_required": "Les administrateurs doivent avoir un code PIN. Définissez-en un pour protéger ce foyer."
 		},
 		"household_members": {
 			"heading": "Membres du foyer",
@@ -95,7 +96,17 @@
 			"create_error": "Impossible de créer le membre.",
 			"save_error": "Impossible de modifier le membre.",
 			"remove_error": "Impossible de supprimer ce membre.",
-			"pin_invalid": "Le code PIN doit comporter entre 4 et 8 chiffres."
+			"pin_invalid": "Le code PIN doit comporter entre 4 et 8 chiffres.",
+			"admin_pin_required": "Un administrateur doit avoir un code PIN."
+		},
+		"self_signup": {
+			"heading": "Inscription libre",
+			"hint": "Lorsqu'elle est activée, toute personne pouvant ouvrir la page de connexion peut s'ajouter un profil de membre. Lorsqu'elle est désactivée, seuls les administrateurs peuvent ajouter des profils.",
+			"label": "Autoriser chacun à ajouter son propre profil",
+			"save": "Enregistrer l'inscription libre",
+			"saving": "Enregistrement…",
+			"saved": "Enregistré.",
+			"error": "Impossible d'enregistrer le paramètre d'inscription libre."
 		}
 	},
 	"common": {
@@ -131,6 +142,8 @@
 			"ssh_username_label": "Nom d'utilisateur",
 			"ssh_key_label": "Clé privée",
 			"ssh_password_label": "Mot de passe",
+			"ssh_host_key_hint": "La clé d'hôte SSH de {host} est enregistrée. Toute autre clé est refusée tant que vous n'oubliez pas celle-ci.",
+			"ssh_forget_host_key": "Oublier la clé d'hôte",
 			"tuner_count": "{count} tuners",
 			"tuner_label": "Tuner {index}",
 			"tuner_signal": "Signal {percent}%",
@@ -425,7 +438,7 @@
 	"setup": {
 		"title": "Bienvenue sur HDHR Open",
 		"intro": "Créons votre compte. En tant que premier profil, vous serez administrateur du foyer.",
-		"pin_label": "PIN (facultatif)",
+		"pin_label": "PIN",
 		"pin_placeholder": "4 à 8 chiffres",
 		"creating": "Création…",
 		"create_account": "Créer le compte",
@@ -441,7 +454,9 @@
 		"submit_pin_aria": "Valider le PIN",
 		"create": "Créer",
 		"add_error": "Impossible de créer le profil.",
-		"add_profile": "Ajouter un profil"
+		"add_profile": "Ajouter un profil",
+		"too_many_attempts": "Trop de tentatives. Réessayez dans quelques minutes.",
+		"pin_label": "PIN (facultatif)"
 	},
 	"network_settings": {
 		"section_hdhomerun": "HDHomeRun",

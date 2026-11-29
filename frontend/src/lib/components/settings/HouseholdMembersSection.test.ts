@@ -25,7 +25,7 @@ import HouseholdMembersSection from './HouseholdMembersSection.svelte';
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	user.set({ id: 'u1', name: 'Admin', avatar: null, role: 'admin' });
+	user.set({ id: 'u1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 });
 
 describe('HouseholdMembersSection', () => {
@@ -179,7 +179,7 @@ describe('HouseholdMembersSection', () => {
 	it('promotes a member to admin', async () => {
 		listHouseholdUsers.mockResolvedValue([
 			{ id: 'u1', name: 'Admin', role: 'admin', avatar: '', has_pin: false, created_at: '2026-01-01' },
-			{ id: 'u2', name: 'Member', role: 'member', avatar: '', has_pin: false, created_at: '2026-01-02' },
+			{ id: 'u2', name: 'Member', role: 'member', avatar: '', has_pin: true, created_at: '2026-01-02' },
 		]);
 		updateUserRole.mockResolvedValue({
 			id: 'u2',
@@ -195,6 +195,22 @@ describe('HouseholdMembersSection', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Promote to admin' }));
 
 		await waitFor(() => expect(updateUserRole).toHaveBeenCalledWith('u2', 'admin'));
+	});
+
+	it('asks for a PIN before promoting a member without one', async () => {
+		listHouseholdUsers.mockResolvedValue([
+			{ id: 'u1', name: 'Admin', role: 'admin', avatar: '', has_pin: true, created_at: '2026-01-01' },
+			{ id: 'u2', name: 'Member', role: 'member', avatar: '', has_pin: false, created_at: '2026-01-02' },
+		]);
+		render(HouseholdMembersSection);
+
+		await screen.findByText('Member');
+		await fireEvent.click(screen.getByRole('button', { name: 'Promote to admin' }));
+		expect(screen.getByText('An admin needs a PIN.')).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+		expect(updateUserRole).not.toHaveBeenCalled();
+		expect(updateHouseholdUser).not.toHaveBeenCalled();
 	});
 
 	it('removes a member after confirming', async () => {

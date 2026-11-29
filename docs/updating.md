@@ -27,7 +27,7 @@ Rerunning the main installer also works and has the same effect — see
 ## Uninstalling
 
 Run the standalone uninstall script to stop and disable the systemd
-services, remove the sudoers rule, and delete the installation directory:
+services, remove the sudoers rule older installs added, and delete the installation directory:
 
 ```bash
 bash ~/hdhr-open/deploy/uninstall.sh
@@ -47,7 +47,7 @@ curl -fsSL https://raw.githubusercontent.com/andyg-0/hdhr-open/main/deploy/insta
 
 ### Uninstallation options
 
-- `--keep-data`: Removes systemd services and the sudoers entry, but
+- `--keep-data`: Removes systemd services (and any old sudoers rule), but
   preserves your database, `.env` files, and the rest of `~/hdhr-open`:
   ```bash
   bash ~/hdhr-open/deploy/uninstall.sh --keep-data

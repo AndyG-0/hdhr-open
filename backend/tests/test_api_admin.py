@@ -50,6 +50,7 @@ def test_list_household_users_includes_role_and_created_at(client):
 
 def test_promote_a_member_to_admin(client):
     _seed_users()
+    db.update_user("member1", pin_hash="hash", pin_salt="00", pin_iterations=1)
     client.app.dependency_overrides[get_current_admin] = lambda: db.get_user("admin1")
 
     response = client.patch("/api/admin/users/member1/role", json={"role": "admin"})

@@ -449,6 +449,7 @@ async def test_fetch_dvr_ssh_clients_ss_format(monkeypatch):
     conn = AsyncMock()
     conn.run = AsyncMock(return_value=MagicMock(exit_status=0, stdout=ss_output))
     conn.close = MagicMock()
+    conn.get_server_host_key = MagicMock(return_value=None)
     conn.wait_closed = AsyncMock()
     monkeypatch.setattr(hdhomerun_client.asyncssh, "connect", AsyncMock(return_value=conn))
     monkeypatch.setattr(hdhomerun_client, "resolve_hostname", AsyncMock(return_value="roku.local"))
@@ -475,6 +476,7 @@ async def test_fetch_dvr_ssh_clients_falls_back_to_lsof(monkeypatch):
         ]
     )
     conn.close = MagicMock()
+    conn.get_server_host_key = MagicMock(return_value=None)
     conn.wait_closed = AsyncMock()
     monkeypatch.setattr(hdhomerun_client.asyncssh, "connect", AsyncMock(return_value=conn))
     monkeypatch.setattr(hdhomerun_client, "resolve_hostname", AsyncMock(return_value=None))
@@ -498,6 +500,7 @@ async def test_fetch_dvr_ssh_clients_falls_back_to_netstat(monkeypatch):
         ]
     )
     conn.close = MagicMock()
+    conn.get_server_host_key = MagicMock(return_value=None)
     conn.wait_closed = AsyncMock()
     monkeypatch.setattr(hdhomerun_client.asyncssh, "connect", AsyncMock(return_value=conn))
     monkeypatch.setattr(hdhomerun_client, "resolve_hostname", AsyncMock(return_value=None))
@@ -524,6 +527,7 @@ async def test_test_dvr_ssh_connection_success(monkeypatch):
     conn = AsyncMock()
     conn.run = AsyncMock(return_value=MagicMock(exit_status=0))
     conn.close = MagicMock()
+    conn.get_server_host_key = MagicMock(return_value=None)
     conn.wait_closed = AsyncMock()
     monkeypatch.setattr(hdhomerun_client.asyncssh, "connect", AsyncMock(return_value=conn))
 

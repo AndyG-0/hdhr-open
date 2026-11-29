@@ -104,6 +104,7 @@ from .settings import (
     list_network_integrations,
     save_app_settings,
     save_network_integration,
+    update_network_integration,
 )
 from .sports import (
     auto_assign_network_channel_map_entry,
@@ -126,9 +127,12 @@ from .sports import (
 )
 from .users import (
     _DEFAULT_PREFERENCES,
+    AccountRuleError,
     create_auth_token,
+    create_first_admin,
     create_session,
     create_user,
+    delete_account,
     delete_expired_sessions,
     delete_session,
     delete_sessions_for_user,
@@ -142,6 +146,7 @@ from .users import (
     revoke_auth_token,
     save_user_preferences,
     touch_auth_token,
+    update_account,
     update_user,
 )
 
@@ -162,10 +167,15 @@ __all__ = [
     "get_app_settings",
     "save_app_settings",
     "save_network_integration",
+    "update_network_integration",
     "get_network_integration",
     "list_network_integrations",
     "delete_network_integration",
+    "AccountRuleError",
+    "create_first_admin",
     "create_user",
+    "delete_account",
+    "update_account",
     "get_user",
     "list_users",
     "update_user",

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
@@ -43,6 +44,7 @@ class _FakeRequest:
         self.cookies = cookies
         self.headers = headers or {}
         self.client = _FakeClient(client_ip) if client_ip else None
+        self.state = SimpleNamespace()
 
 
 async def test_get_current_session_raises_401_without_a_cookie(tmp_db):
@@ -134,30 +136,30 @@ async def test_get_current_admin_raises_403_for_a_member(tmp_db):
 
 
 def test_is_locked_out_is_false_with_no_recorded_failures():
-    assert auth.is_locked_out("alice") is False
+    assert auth.is_locked_out("alice", "ip") is False
 
 
 def test_is_locked_out_becomes_true_after_max_failed_attempts():
     for _ in range(auth._MAX_FAILED_ATTEMPTS):
-        auth.record_failed_login("alice")
+        auth.record_failed_login("alice", "ip")
 
-    assert auth.is_locked_out("alice") is True
+    assert auth.is_locked_out("alice", "ip") is True
 
 
 def test_is_locked_out_stays_false_below_the_threshold():
     for _ in range(auth._MAX_FAILED_ATTEMPTS - 1):
-        auth.record_failed_login("alice")
+        auth.record_failed_login("alice", "ip")
 
-    assert auth.is_locked_out("alice") is False
+    assert auth.is_locked_out("alice", "ip") is False
 
 
 def test_record_successful_login_clears_failed_attempts():
     for _ in range(auth._MAX_FAILED_ATTEMPTS):
-        auth.record_failed_login("alice")
+        auth.record_failed_login("alice", "ip")
 
-    auth.record_successful_login("alice")
+    auth.record_successful_login("alice", "ip")
 
-    assert auth.is_locked_out("alice") is False
+    assert auth.is_locked_out("alice", "ip") is False
 
 
 def test_lockout_expires_after_the_window_passes(monkeypatch):
@@ -165,19 +167,19 @@ def test_lockout_expires_after_the_window_passes(monkeypatch):
     monkeypatch.setattr(auth.time, "monotonic", lambda: clock[0])
 
     for _ in range(auth._MAX_FAILED_ATTEMPTS):
-        auth.record_failed_login("alice")
-    assert auth.is_locked_out("alice") is True
+        auth.record_failed_login("alice", "ip")
+    assert auth.is_locked_out("alice", "ip") is True
 
     clock[0] += auth._LOCKOUT_WINDOW_SECONDS + 1
 
-    assert auth.is_locked_out("alice") is False
+    assert auth.is_locked_out("alice", "ip") is False
 
 
 def test_lockout_is_scoped_per_user_id():
     for _ in range(auth._MAX_FAILED_ATTEMPTS):
-        auth.record_failed_login("alice")
+        auth.record_failed_login("alice", "ip")
 
-    assert auth.is_locked_out("bob") is False
+    assert auth.is_locked_out("bob", "ip") is False
 
 
 def test_periodic_sweep_prunes_a_stale_user_id_never_queried_again(monkeypatch):
@@ -186,15 +188,15 @@ def test_periodic_sweep_prunes_a_stale_user_id_never_queried_again(monkeypatch):
 
     # "alice" fails once and is never retried, so nothing ever calls
     # _recent_failures("alice") again to prune her entry directly.
-    auth.record_failed_login("alice")
-    assert "alice" in auth._failed_attempts
+    auth.record_failed_login("alice", "ip")
+    assert "alice|ip" in auth._failed_attempts
 
     clock[0] += auth._LOCKOUT_WINDOW_SECONDS + auth._SWEEP_INTERVAL_SECONDS + 1
 
     # Any other user's failed login is enough to trigger the periodic sweep.
-    auth.record_failed_login("bob")
+    auth.record_failed_login("bob", "ip")
 
-    assert "alice" not in auth._failed_attempts
+    assert "alice|ip" not in auth._failed_attempts
 
 
 async def test_get_current_user_rate_limits_repeated_failures_from_one_ip(tmp_db):

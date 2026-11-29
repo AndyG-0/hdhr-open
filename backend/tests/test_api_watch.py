@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 import time
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -158,6 +159,39 @@ def test_heartbeat_watch(client, watch_env):
 def test_heartbeat_watch_not_found(client, watch_env):
     response = client.post("/api/watch/does-not-exist/heartbeat")
     assert response.status_code == 404
+
+
+def _client_for(user: dict[str, Any]) -> TestClient:
+    app = FastAPI()
+    app.include_router(watch_api.router)
+    app.dependency_overrides[get_current_user] = lambda: user
+    return TestClient(app)
+
+
+def test_another_member_cannot_touch_a_watch_session(client, watch_env):
+    started = client.post("/api/watch/4.1/start").json()
+    session_id = started["session_id"]
+    other = _client_for({"id": "u2", "role": "member"})
+
+    for action in ("heartbeat", "promote", "stop"):
+        assert other.post(f"/api/watch/{session_id}/{action}", json={}).status_code == 404
+
+    assert client.post(f"/api/watch/{session_id}/heartbeat").status_code == 204
+    assert db.get_recording(started["recording_id"])["is_temporary"] == 1
+
+
+def test_an_admin_can_stop_anyones_watch_session(client, watch_env):
+    started = client.post("/api/watch/4.1/start").json()
+
+    admin = _client_for({"id": "boss", "role": "admin"})
+    assert admin.post(f"/api/watch/{started['session_id']}/stop").status_code == 204
+    assert db.get_recording(started["recording_id"]) is None
+
+
+def test_watch_sessions_carry_the_profile_name(watch_env):
+    started = _client_for({"id": "u1", "role": "member", "name": "Alice"}).post("/api/watch/4.1/start").json()
+
+    assert watch._sessions[started["session_id"]].user_name == "Alice"
 
 
 def test_stop_watch_deletes_temporary_recording(client, watch_env):

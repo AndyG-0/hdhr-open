@@ -57,6 +57,14 @@ def resolve_target_media_url(
         if p is not None and p.exists() and p.is_file():
             return str(p)
 
+    # A builtin recording's play_url is /recorded/{id}; some callers send only
+    # that. An unknown id here may still be the official DVR's, so it falls
+    # through to resolve_recording_url below.
+    if not recording_id and provider != "hdhomerun" and url.startswith("/recorded/"):
+        candidate = url.removeprefix("/recorded/")
+        if db.get_recording(candidate):
+            recording_id = candidate
+
     if recording_id:
         rec = db.get_recording(recording_id)
         if rec:
@@ -80,7 +88,7 @@ def resolve_target_media_url(
             # 404. Raise a clear, specific error instead.
             raise HTTPException(
                 status_code=404,
-                detail=f"Recording file no longer exists on disk: {file_path or '(no file recorded)'}",
+                detail="Recording file no longer exists on disk",
             )
 
         # No local builtin-DVR row for this ID. If the client told us this is

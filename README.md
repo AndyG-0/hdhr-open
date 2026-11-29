@@ -110,7 +110,7 @@ for manual setup and hardware acceleration, and
 
 ## Network exposure
 
-There is no authentication in front of the HTTP server beyond the app's own
+HDHR Open is built for a trusted home network, not the public internet. There is no authentication in front of the HTTP server beyond the app's own
 PIN-based profile login — treat the `ports:` mapping in your compose file (or
 whatever reverse proxy you put in front of it) as the real security
 perimeter. See

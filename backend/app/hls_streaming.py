@@ -132,6 +132,7 @@ class HLSSession:
     pump_stop_event: asyncio.Event | None = None
     on_teardown: Callable[[], Awaitable[None]] | None = None
     cast_token: str | None = None
+    user_id: str | None = None
     _stderr_tail: bytearray = field(default_factory=bytearray)
 
 
@@ -237,6 +238,7 @@ async def create_session(
     min_segments: int = 1,
     on_teardown: Callable[[], Awaitable[None]] | None = None,
     cast_token: str | None = None,
+    user_id: str | None = None,
 ) -> HLSSession:
     """Spawn ffmpeg (already built with output_format="hls" pointed at
     `tmp_dir`'s playlist/segment paths, per `allocate_session_dir`) and wait
@@ -300,6 +302,7 @@ async def create_session(
             label=label,
             on_teardown=on_teardown,
             cast_token=cast_token,
+            user_id=user_id,
         )
 
         drain_done = asyncio.Event()

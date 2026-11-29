@@ -133,10 +133,7 @@ def test_test_connection_missing_model(admin_client, tmp_db):
 def test_test_connection_unknown_provider(admin_client, tmp_db):
     response = admin_client.post("/api/ai/test-connection", json={"provider": "bogus", "api_key": "k", "model": "m"})
 
-    assert response.status_code == 200
-    body = response.json()
-    assert body["ok"] is False
-    assert "Unknown AI provider" in body["error"]
+    assert response.status_code == 422
 
 
 def test_test_connection_ok(admin_client, tmp_db, monkeypatch):
@@ -218,10 +215,7 @@ def test_list_models_missing_api_key(admin_client, tmp_db):
 def test_list_models_unknown_provider(admin_client, tmp_db):
     response = admin_client.post("/api/ai/list-models", json={"provider": "bogus", "api_key": "k"})
 
-    assert response.status_code == 200
-    body = response.json()
-    assert body["ok"] is False
-    assert "Unknown AI provider" in body["error"]
+    assert response.status_code == 422
 
 
 def test_list_models_ok(admin_client, tmp_db, monkeypatch):
@@ -660,6 +654,18 @@ def test_confirm_executes_once_then_404s_on_replay(admin_client, tmp_db, monkeyp
 
     second = admin_client.post(f"/api/ai/actions/{action_id}/confirm")
     assert second.status_code == 404
+
+
+def test_another_user_cannot_confirm_or_cancel_a_proposed_action(admin_client, member_client, tmp_db, monkeypatch):
+    action_id, executed = _propose_schedule_recording_action(admin_client, monkeypatch)
+
+    assert member_client.post(f"/api/ai/actions/{action_id}/confirm").status_code == 404
+    assert executed["called"] is False
+    assert member_client.post(f"/api/ai/actions/{action_id}/cancel").status_code == 200
+
+    # Neither attempt consumed it.
+    assert admin_client.post(f"/api/ai/actions/{action_id}/confirm").status_code == 200
+    assert executed["called"] is True
 
 
 def test_confirm_unknown_action_404s(admin_client, tmp_db):

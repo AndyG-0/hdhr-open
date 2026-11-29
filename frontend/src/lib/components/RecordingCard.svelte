@@ -274,7 +274,7 @@
 					{$_('hdhomerun.detail.popout_button', { default: '↗ Popout' })}
 				</button>
 			{/if}
-			{#if recording.play_url}
+			{#if recording.play_url && /^https?:\/\//i.test(recording.play_url)}
 				<a
 					class="open-external small"
 					href={recording.play_url}

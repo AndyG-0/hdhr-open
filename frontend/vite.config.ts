@@ -11,8 +11,7 @@ export default defineConfig({
 				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true),
 			},
 
-			// adapter-node builds a standalone Node server, which is what the
-			// kiosk deployment runs via systemd (see deploy/dashboard-frontend.service).
+			// adapter-node builds a standalone Node server.
 			adapter: adapter(),
 		}),
 		svelteTesting(),

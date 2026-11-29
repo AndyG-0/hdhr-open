@@ -1,4 +1,4 @@
-"""HDHomeRun HTTP client for the HDHomeRun plugin.
+"""HDHomeRun tuner and DVR HTTP client.
 
 Two independent, unauthenticated local-network devices are involved: the
 tuner itself (channel lineup, per-tuner signal status) and, optionally, a
@@ -35,6 +35,7 @@ import asyncssh
 import httpx
 
 from app.config import USER_AGENT
+from app.storage import db
 from app.storage.cache import cache
 
 logger = logging.getLogger(__name__)
@@ -612,19 +613,48 @@ async def fetch_dvr_info(settings: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _dvr_ssh_endpoint(settings: dict[str, Any]) -> str:
+    return f"{_normalize_host(settings.get('dvr_ssh_host') or '')}:{int(settings.get('dvr_ssh_port') or 22)}"
+
+
+def _remembered_host_key(settings: dict[str, Any]) -> asyncssh.SSHKey | None:
+    """The key seen the first time this host was connected to. Stored as
+    "host:port algorithm key" so pointing at another host starts over."""
+    endpoint, _, public_key = (settings.get("dvr_ssh_host_key") or "").partition(" ")
+    if endpoint != _dvr_ssh_endpoint(settings) or not public_key:
+        return None
+    return asyncssh.import_public_key(public_key)
+
+
+def _remember_host_key(endpoint: str, public_key: str) -> None:
+    row = db.get_network_integration("hdhomerun")
+    # A connection test can be for a host that was never saved.
+    if row is None or _dvr_ssh_endpoint(row["settings"]) != endpoint:
+        return
+    if (row["settings"].get("dvr_ssh_host_key") or "").startswith(f"{endpoint} "):
+        return
+    db.update_network_integration("hdhomerun", row["name"], {"dvr_ssh_host_key": f"{endpoint} {public_key}"})
+
+
 async def _dvr_ssh_connect(settings: dict[str, Any]) -> asyncssh.SSHClientConnection:
+    """Trust on first use: the host's key is remembered the first time and any
+    other key is refused after that, before any credential is sent."""
     key = settings.get("dvr_ssh_key") or None
-    return await asyncssh.connect(
+    host_key = _remembered_host_key(settings)
+    conn = await asyncssh.connect(
         _normalize_host(settings["dvr_ssh_host"]),
         port=int(settings.get("dvr_ssh_port") or 22),
         username=settings.get("dvr_ssh_username") or None,
         password=settings.get("dvr_ssh_password") or None,
         client_keys=[asyncssh.import_private_key(key)] if key else None,
-        # A LAN-local DVR box the user has already identified by address —
-        # same trust posture as the tuner/DVR HTTP connections above, which
-        # have no cert verification either.
-        known_hosts=None,
+        known_hosts=([host_key], [], []) if host_key is not None else None,
     )
+    if host_key is None:
+        seen = conn.get_server_host_key()
+        if seen is not None:
+            public_key = " ".join(seen.export_public_key().decode().split()[:2])
+            await asyncio.to_thread(_remember_host_key, _dvr_ssh_endpoint(settings), public_key)
+    return conn
 
 
 async def test_dvr_ssh_connection(settings: dict[str, Any]) -> str:
@@ -632,6 +662,11 @@ async def test_dvr_ssh_connection(settings: dict[str, Any]) -> str:
         raise HDHomeRunError("DVR SSH monitoring is not configured")
     try:
         conn = await asyncio.wait_for(_dvr_ssh_connect(settings), timeout=5.0)
+    except asyncssh.HostKeyNotVerifiable as exc:
+        raise HDHomeRunError(
+            f"{settings.get('dvr_ssh_host')} presented a different SSH host key than before. "
+            "If you reinstalled it, forget the saved host key and try again."
+        ) from exc
     except (OSError, asyncssh.Error, ValueError, TimeoutError) as exc:
         raise HDHomeRunError(f"Could not SSH to {settings.get('dvr_ssh_host')}: {exc}") from exc
     try:
@@ -697,6 +732,10 @@ async def fetch_dvr_ssh_clients(settings: dict[str, Any]) -> list[dict[str, Any]
     result: list[dict[str, Any]] = []
     try:
         conn = await asyncio.wait_for(_dvr_ssh_connect(settings), timeout=2.0)
+    except asyncssh.HostKeyNotVerifiable:
+        logger.warning("DVR host %s presented a different SSH host key than before", settings.get("dvr_ssh_host"))
+        cache.set(cache_key, result, _SSH_CLIENTS_CACHE_TTL_SECONDS)
+        return result
     except (OSError, asyncssh.Error, ValueError, TimeoutError):
         logger.debug("Could not SSH to DVR host for client inspection", exc_info=True)
         cache.set(cache_key, result, _SSH_CLIENTS_CACHE_TTL_SECONDS)
@@ -799,7 +838,7 @@ def _recording_dict(entry: dict[str, Any]) -> dict[str, Any]:
         "category_type": _classify_hdhomerun_category(entry),
         # Marks this as a real DVR file entry (as opposed to the
         # synthesized "currently airing, no file yet" placeholders
-        # HDHomeRunPlugin.get_detail() adds from recording rules) — only
+        # added from recording rules) — only
         # these are seekable, since seeking needs an actual file/URL on the
         # DVR to -ss into, not a bare live tuner stream.
         "is_dvr_file": True,

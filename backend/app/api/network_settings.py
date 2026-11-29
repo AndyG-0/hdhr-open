@@ -3,15 +3,18 @@ the HDHomeRun tuner, its optional companion DVR engine, and the two
 alternative guide providers (Schedules Direct, XMLTV). One row per type in
 the `network_integrations` table (see `app.storage.db`).
 
-Reads are open to any logged-in user; writes require admin.
+Writes require admin. Any logged-in user can read, but members only get the
+few fields their screens use (see `_MEMBER_FIELDS`).
 """
 
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.exceptions import RequestValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
 from app.auth import get_current_admin, get_current_user
 from app.integrations import hdhomerun_client, schedules_direct
@@ -19,14 +22,13 @@ from app.storage.db import (
     NETWORK_INTEGRATION_SECRET_KEYS,
     get_network_integration,
     list_network_integrations,
-    save_network_integration,
+    update_network_integration,
 )
 
 router = APIRouter(prefix="/api/network-settings", tags=["network-settings"], dependencies=[Depends(get_current_user)])
 
 # Display name + starter settings for each known connection type. This app
-# only ever has these four fixed connections, so a static table is enough —
-# no need for a dynamic plugin-class-by-type lookup.
+# only ever has these four fixed connections, so a static table is enough.
 KNOWN_INTEGRATION_TYPES: dict[str, dict[str, Any]] = {
     "hdhomerun": {
         "name": "HDHomeRun",
@@ -78,6 +80,100 @@ KNOWN_INTEGRATION_TYPES: dict[str, dict[str, Any]] = {
 }
 
 
+
+def _http_url_or_blank(value: str) -> str:
+    if value.strip() and not value.strip().lower().startswith(("http://", "https://")):
+        raise ValueError("must be an http:// or https:// URL")
+    return value
+
+
+Text = Annotated[str, Field(max_length=2048)]
+Port = Annotated[int, Field(ge=1, le=65535)]
+HttpUrl = Annotated[Text, AfterValidator(_http_url_or_blank)]
+
+
+class _Update(BaseModel):
+    """`extra="forbid"` is the allow-list: an unknown key is a 422, not
+    something that silently ends up in the stored settings."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class HDHomeRunUpdate(_Update):
+    tuner_host: Text = ""
+    tuner_port: Port | None = None
+    dvr_host: Text = ""
+    dvr_port: Port | None = None
+    dvr_recordings_path: Text = ""
+    dvr_ssh_enabled: bool = False
+    dvr_ssh_host: Text = ""
+    dvr_ssh_port: Port | None = None
+    dvr_ssh_username: Text = ""
+    dvr_ssh_key: Annotated[str, Field(max_length=32768)] = ""
+    dvr_ssh_password: Text = ""
+    # Recorded by the server on first connection; a client can only forget it.
+    dvr_ssh_host_key: Literal[""] = ""
+    playback_mode: Text = ""
+    hwaccel: Text = ""
+    hwaccel_device: Text = ""
+    custom_ffmpeg_args: Annotated[str, Field(max_length=8192)] = ""
+    ffmpeg_debug: bool = False
+    thumbnails_enabled: bool = True
+    max_bitrate_mbps: Annotated[float, Field(gt=0, le=1000)] = 8
+    favorite_channels: Annotated[list[Annotated[str, Field(max_length=32)]], Field(max_length=5000)] = []
+
+
+class SchedulesDirectUpdate(_Update):
+    username: Text = ""
+    password: Text = ""
+
+
+class XmltvUpdate(_Update):
+    url: HttpUrl = ""
+
+
+class TmdbUpdate(_Update):
+    api_key: Text = ""
+
+
+class AIUpdate(_Update):
+    provider: Literal["openai", "ollama", "custom", "anthropic", "gemini"] = "openai"
+    api_key: Text = ""
+    base_url: HttpUrl = ""
+    model: Text = ""
+    system_prompt_custom: Annotated[str, Field(max_length=32768)] = ""
+    temperature: Annotated[float, Field(ge=0, le=2)] | None = None
+    enable_recording_tools: bool = False
+
+
+_UPDATE_MODELS: dict[str, type[_Update]] = {
+    "hdhomerun": HDHomeRunUpdate,
+    "schedules_direct": SchedulesDirectUpdate,
+    "xmltv": XmltvUpdate,
+    "tmdb": TmdbUpdate,
+    "ai": AIUpdate,
+}
+
+assert set(_UPDATE_MODELS) == set(KNOWN_INTEGRATION_TYPES)
+for _type, _info in KNOWN_INTEGRATION_TYPES.items():
+    assert set(_info["defaults"]) <= set(_UPDATE_MODELS[_type].model_fields), f"{_type} defaults outside its schema"
+
+# What the guide, player, recordings and assistant screens read. Everything
+# else (hosts, usernames, feed URLs, prompts) is for admins.
+_MEMBER_FIELDS: dict[str, frozenset[str]] = {
+    "hdhomerun": frozenset({"favorite_channels", "playback_mode", "hwaccel"}),
+    "ai": frozenset({"has_api_key", "model"}),
+}
+
+
+def _visible(type_: str, settings: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
+    masked = _mask(settings)
+    if user["role"] == "admin":
+        return masked
+    allowed = _MEMBER_FIELDS.get(type_, frozenset())
+    return {k: v for k, v in masked.items() if k in allowed}
+
+
 def _mask(settings: dict[str, Any]) -> dict[str, Any]:
     # Secrets are write-only in every API response — callers get a boolean
     # "is it set", never the raw value.
@@ -93,7 +189,10 @@ def _mask(settings: dict[str, Any]) -> dict[str, Any]:
 @router.get("")
 async def list_all_network_settings(user: dict[str, Any] = Depends(get_current_user)):
     rows = await asyncio.to_thread(list_network_integrations)
-    return [{"id": r["id"], "type": r["type"], "name": r["name"], "settings": _mask(r["settings"])} for r in rows]
+    return [
+        {"id": r["id"], "type": r["type"], "name": r["name"], "settings": _visible(r["type"], r["settings"], user)}
+        for r in rows
+    ]
 
 
 @router.get("/{type}")
@@ -103,8 +202,8 @@ async def get_network_settings(type: str, user: dict[str, Any] = Depends(get_cur
         raise HTTPException(status_code=404, detail=f"Unknown network integration type '{type}'")
     row = await asyncio.to_thread(get_network_integration, type)
     if row is None:
-        return {"id": type, "type": type, "name": info["name"], "settings": _mask(dict(info["defaults"]))}
-    return {"id": row["id"], "type": row["type"], "name": row["name"], "settings": _mask(row["settings"])}
+        row = {"id": type, "type": type, "name": info["name"], "settings": dict(info["defaults"])}
+    return {**row, "settings": _visible(row["type"], row["settings"], user)}
 
 
 @router.patch("/{type}")
@@ -114,17 +213,30 @@ async def update_network_settings(
     info = KNOWN_INTEGRATION_TYPES.get(type)
     if info is None:
         raise HTTPException(status_code=404, detail=f"Unknown network integration type '{type}'")
-    existing = await asyncio.to_thread(get_network_integration, type)
-    base = existing["settings"] if existing else dict(info["defaults"])
-    merged = {**base, **payload}
-    await asyncio.to_thread(save_network_integration, type, type, info["name"], merged)
+    try:
+        changes = _UPDATE_MODELS[type].model_validate(payload).model_dump(exclude_unset=True)
+    except ValidationError as exc:
+        # Reported the way FastAPI reports a typed body, without echoing the
+        # submitted values: some of them are credentials.
+        errors = exc.errors(include_input=False, include_url=False, include_context=False)
+        raise RequestValidationError([{**error, "loc": ("body", *error["loc"])} for error in errors]) from exc
+    merged = await asyncio.to_thread(
+        update_network_integration, type, info["name"], changes, defaults=info["defaults"]
+    )
     return {"id": type, "type": type, "name": info["name"], "settings": _mask(merged)}
 
 
-@router.post("/hdhomerun/test-tuner-connection")
-async def test_hdhomerun_tuner_connection(payload: dict[str, Any], admin: dict[str, Any] = Depends(get_current_admin)):
+async def _hdhomerun_candidate(payload: HDHomeRunUpdate) -> dict[str, Any]:
+    """The saved settings with the form's unsaved edits on top."""
     existing = await asyncio.to_thread(get_network_integration, "hdhomerun")
-    candidate = {**(existing["settings"] if existing else {}), **payload}
+    return {**(existing["settings"] if existing else {}), **payload.model_dump(exclude_unset=True)}
+
+
+@router.post("/hdhomerun/test-tuner-connection")
+async def test_hdhomerun_tuner_connection(
+    payload: HDHomeRunUpdate, admin: dict[str, Any] = Depends(get_current_admin)
+):
+    candidate = await _hdhomerun_candidate(payload)
     try:
         name = await hdhomerun_client.test_tuner_connection(candidate)
     except hdhomerun_client.HDHomeRunError as exc:
@@ -133,9 +245,10 @@ async def test_hdhomerun_tuner_connection(payload: dict[str, Any], admin: dict[s
 
 
 @router.post("/hdhomerun/test-dvr-connection")
-async def test_hdhomerun_dvr_connection(payload: dict[str, Any], admin: dict[str, Any] = Depends(get_current_admin)):
-    existing = await asyncio.to_thread(get_network_integration, "hdhomerun")
-    candidate = {**(existing["settings"] if existing else {}), **payload}
+async def test_hdhomerun_dvr_connection(
+    payload: HDHomeRunUpdate, admin: dict[str, Any] = Depends(get_current_admin)
+):
+    candidate = await _hdhomerun_candidate(payload)
     try:
         name = await hdhomerun_client.test_dvr_connection(candidate)
     except hdhomerun_client.HDHomeRunError as exc:
@@ -144,9 +257,10 @@ async def test_hdhomerun_dvr_connection(payload: dict[str, Any], admin: dict[str
 
 
 @router.post("/hdhomerun/test-ssh-connection")
-async def test_hdhomerun_ssh_connection(payload: dict[str, Any], admin: dict[str, Any] = Depends(get_current_admin)):
-    existing = await asyncio.to_thread(get_network_integration, "hdhomerun")
-    candidate = {**(existing["settings"] if existing else {}), **payload}
+async def test_hdhomerun_ssh_connection(
+    payload: HDHomeRunUpdate, admin: dict[str, Any] = Depends(get_current_admin)
+):
+    candidate = await _hdhomerun_candidate(payload)
     try:
         name = await hdhomerun_client.test_dvr_ssh_connection(candidate)
     except hdhomerun_client.HDHomeRunError as exc:
@@ -155,11 +269,12 @@ async def test_hdhomerun_ssh_connection(payload: dict[str, Any], admin: dict[str
 
 
 @router.post("/hdhomerun/test-recordings-mount")
-async def test_hdhomerun_recordings_mount(payload: dict[str, Any], admin: dict[str, Any] = Depends(get_current_admin)):
+async def test_hdhomerun_recordings_mount(
+    payload: HDHomeRunUpdate, admin: dict[str, Any] = Depends(get_current_admin)
+):
     from app.dvr.builtin.comskip import check_hdhomerun_recordings_mount
 
-    existing = await asyncio.to_thread(get_network_integration, "hdhomerun")
-    candidate = {**(existing["settings"] if existing else {}), **payload}
+    candidate = await _hdhomerun_candidate(payload)
     try:
         detail = await check_hdhomerun_recordings_mount(candidate)
     except hdhomerun_client.HDHomeRunError as exc:
@@ -180,10 +295,10 @@ async def _get_schedules_direct_token(candidate_payload: dict[str, Any] | None =
 
 @router.post("/schedules-direct/test-connection")
 async def test_schedules_direct_connection(
-    payload: dict[str, Any], admin: dict[str, Any] = Depends(get_current_admin)
+    payload: SchedulesDirectUpdate, admin: dict[str, Any] = Depends(get_current_admin)
 ):
     try:
-        token = await _get_schedules_direct_token(payload)
+        token = await _get_schedules_direct_token(payload.model_dump(exclude_unset=True))
         status = await schedules_direct.get_status(token)
         account = status.get("account", {})
         lineups = status.get("lineups", [])

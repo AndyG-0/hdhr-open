@@ -15,7 +15,7 @@ import JobsSection from './JobsSection.svelte';
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	user.set({ id: 'u1', name: 'Admin', avatar: null, role: 'admin' });
+	user.set({ id: 'u1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 });
 
 describe('JobsSection', () => {

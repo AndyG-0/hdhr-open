@@ -94,7 +94,9 @@ def _action_cache_key(action_id: str) -> str:
     return f"{_ACTION_CACHE_PREFIX}{action_id}"
 
 
-async def dispatch(name: str, arguments: dict[str, Any], *, ai_settings: dict[str, Any]) -> ToolDispatchResult:
+async def dispatch(
+    name: str, arguments: dict[str, Any], *, ai_settings: dict[str, Any], user_id: str | None = None
+) -> ToolDispatchResult:
     tool = TOOL_REGISTRY.get(name)
     if tool is None:
         return ToolDispatchResult(kind="error", error=f"Unknown tool '{name}'")
@@ -120,21 +122,28 @@ async def dispatch(name: str, arguments: dict[str, Any], *, ai_settings: dict[st
     action_id = uuid.uuid4().hex
     cache.set(
         _action_cache_key(action_id),
-        {"tool": name, "arguments": arguments, "preview": preview},
+        {"tool": name, "arguments": arguments, "preview": preview, "user_id": user_id},
         _ACTION_TTL_SECONDS,
     )
     return ToolDispatchResult(kind="action_preview", action_id=action_id, preview=preview)
 
 
-def get_pending_action(action_id: str) -> dict[str, Any] | None:
-    return cache.get(_action_cache_key(action_id))
+def get_pending_action(action_id: str, *, user_id: str | None = None) -> dict[str, Any] | None:
+    """Only the user whose chat proposed an action can see or act on it."""
+    pending = cache.get(_action_cache_key(action_id))
+    if pending is None or pending["user_id"] != user_id:
+        return None
+    return pending
 
 
-def clear_pending_action(action_id: str) -> None:
-    cache.delete(_action_cache_key(action_id))
+def clear_pending_action(action_id: str, *, user_id: str | None = None) -> None:
+    if get_pending_action(action_id, user_id=user_id) is not None:
+        cache.delete(_action_cache_key(action_id))
 
 
-async def execute_pending_action(action_id: str, *, ai_settings: dict[str, Any]) -> ToolDispatchResult:
+async def execute_pending_action(
+    action_id: str, *, ai_settings: dict[str, Any], user_id: str | None = None
+) -> ToolDispatchResult:
     """Consume-once execution of a previously-previewed mutating tool call.
 
     Only ever called by `app.api.ai`'s confirm endpoint — never by the chat
@@ -144,7 +153,7 @@ async def execute_pending_action(action_id: str, *, ai_settings: dict[str, Any])
     *current* settings, not the settings at propose-time, since they could
     have changed in between.
     """
-    pending = get_pending_action(action_id)
+    pending = get_pending_action(action_id, user_id=user_id)
     if pending is None:
         return ToolDispatchResult(kind="error", error="Action not found or expired")
 
@@ -152,10 +161,10 @@ async def execute_pending_action(action_id: str, *, ai_settings: dict[str, Any])
     if tool is None or not tool.mutating or tool.execute is None:
         return ToolDispatchResult(kind="error", error=f"Unknown or non-mutating tool '{pending['tool']}'")
     if not _tool_enabled(tool, ai_settings):
-        clear_pending_action(action_id)
+        clear_pending_action(action_id, user_id=user_id)
         return ToolDispatchResult(kind="error", error=f"Tool '{tool.name}' is not enabled")
 
-    clear_pending_action(action_id)
+    clear_pending_action(action_id, user_id=user_id)
     try:
         result = await tool.execute(**pending["arguments"])
     except Exception as exc:

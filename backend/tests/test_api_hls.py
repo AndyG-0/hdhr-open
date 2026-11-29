@@ -37,7 +37,9 @@ def unauthenticated_client():
     return TestClient(app)
 
 
-def _register_session(tmp_path, *, cast_token: str | None = None) -> hls_streaming.HLSSession:
+def _register_session(
+    tmp_path, *, cast_token: str | None = None, user_id: str | None = None
+) -> hls_streaming.HLSSession:
     tmp_dir = tmp_path / "sess"
     tmp_dir.mkdir()
     hls_streaming.playlist_path(tmp_dir).write_bytes(b"#EXTM3U\n#EXTINF:2.0,\nsegment00000.ts\n")
@@ -51,6 +53,7 @@ def _register_session(tmp_path, *, cast_token: str | None = None) -> hls_streami
         last_request_at=now,
         label="test",
         cast_token=cast_token,
+        user_id=user_id,
     )
     hls_streaming._sessions[session.session_id] = session
     return session
@@ -171,3 +174,33 @@ def test_heartbeat_for_cast_with_wrong_token_is_404(unauthenticated_client, tmp_
     response = unauthenticated_client.post("/api/hls/sess1/tok-wrong/heartbeat")
     assert response.status_code == 404
 
+
+
+def test_another_members_session_looks_like_it_does_not_exist(client, tmp_path):
+    session = _register_session(tmp_path, user_id="someone-else")
+    before = session.last_request_at
+
+    assert client.get("/api/hls/sess1/playlist.m3u8").status_code == 404
+    assert client.get("/api/hls/sess1/segment00000.ts").status_code == 404
+    assert client.post("/api/hls/sess1/heartbeat").status_code == 404
+    assert client.post("/api/hls/sess1/stop").status_code == 404
+    assert hls_streaming._sessions["sess1"].last_request_at == before
+
+
+def test_own_session_is_served(client, tmp_path):
+    _register_session(tmp_path, user_id="u1")
+
+    assert client.get("/api/hls/sess1/playlist.m3u8").status_code == 200
+
+
+def test_admin_can_use_any_session(client, tmp_path):
+    _register_session(tmp_path, user_id="someone-else")
+    client.app.dependency_overrides[get_current_user] = lambda: {"id": "boss", "role": "admin"}
+
+    assert client.post("/api/hls/sess1/heartbeat").status_code == 204
+
+
+def test_cast_receiver_is_not_affected_by_ownership(unauthenticated_client, tmp_path):
+    _register_session(tmp_path, cast_token="tok", user_id="someone-else")
+
+    assert unauthenticated_client.get("/api/hls/sess1/tok/playlist.m3u8").status_code == 200

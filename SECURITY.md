@@ -20,8 +20,12 @@ self-hosted LAN app, not bugs to report:
 
 - There is no authentication in front of the HTTP server beyond the app's
   own PIN-based profile login.
-- The optional DVR SSH connection does not pin host keys.
+- It is built for a trusted LAN. Traffic is plain HTTP unless you put a TLS
+  reverse proxy in front of it, and it is not meant to face the internet.
+- The optional DVR SSH connection trusts the host key it sees first and
+  refuses a changed one.
+- Responses from the configured HDHomeRun devices are trusted.
 
-If you believe either of these has a concrete exploitable impact beyond
+If you believe any of these has a concrete exploitable impact beyond
 what's described there, or you've found something else, please still report
 it — but read that section first.

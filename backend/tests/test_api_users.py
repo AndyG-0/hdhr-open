@@ -23,7 +23,7 @@ def test_list_profiles_is_empty_on_a_fresh_install(client, tmp_db):
     assert response.json() == []
 
 
-def test_create_profile_logs_the_new_user_in(client, tmp_db):
+def test_create_profile_logs_the_new_user_in(client, open_signup):
     response = client.post("/api/users", json={"name": "Alice", "avatar": "cat.png"})
 
     assert response.status_code == 200
@@ -37,13 +37,13 @@ def test_create_profile_logs_the_new_user_in(client, tmp_db):
     assert me.json()["name"] == "Alice"
 
 
-def test_create_profile_rejects_a_malformed_pin(client, tmp_db):
+def test_create_profile_rejects_a_malformed_pin(client, open_signup):
     response = client.post("/api/users", json={"name": "Alice", "pin": "abc"})
 
     assert response.status_code == 422
 
 
-def test_login_with_no_pin_set_succeeds_without_a_pin(client, tmp_db):
+def test_login_with_no_pin_set_succeeds_without_a_pin(client, open_signup):
     profile = client.post("/api/users", json={"name": "Alice"}).json()
     client.post("/api/users/logout")
 
@@ -53,13 +53,13 @@ def test_login_with_no_pin_set_succeeds_without_a_pin(client, tmp_db):
     assert SESSION_COOKIE_NAME in response.cookies
 
 
-def test_login_for_an_unknown_profile_returns_404(client, tmp_db):
+def test_login_for_an_unknown_profile_returns_404(client, open_signup):
     response = client.post("/api/users/nope/login", json={})
 
     assert response.status_code == 404
 
 
-def test_login_with_a_pin_requires_the_correct_pin(client, tmp_db):
+def test_login_with_a_pin_requires_the_correct_pin(client, open_signup):
     client.post("/api/users", json={"name": "Bob", "pin": "1234"})
     client.post("/api/users/logout")
 
@@ -70,7 +70,7 @@ def test_login_with_a_pin_requires_the_correct_pin(client, tmp_db):
     assert correct.status_code == 200
 
 
-def test_login_locks_out_after_too_many_wrong_pins(client, tmp_db):
+def test_login_locks_out_after_too_many_wrong_pins(client, open_signup):
     client.post("/api/users", json={"name": "Bob", "pin": "1234"})
     client.post("/api/users/logout")
     user_id = db.list_users()[-1]["id"]
@@ -86,7 +86,7 @@ def test_login_locks_out_after_too_many_wrong_pins(client, tmp_db):
     assert still_locked.status_code == 429
 
 
-def test_login_lockout_is_scoped_per_profile(client, tmp_db):
+def test_login_lockout_is_scoped_per_profile(client, open_signup):
     client.post("/api/users", json={"name": "Bob", "pin": "1234"})
     client.post("/api/users", json={"name": "Alice", "pin": "5678"})
     client.post("/api/users/logout")
@@ -100,7 +100,7 @@ def test_login_lockout_is_scoped_per_profile(client, tmp_db):
     assert other.status_code == 200
 
 
-def test_login_success_resets_the_failed_attempt_count(client, tmp_db):
+def test_login_success_resets_the_failed_attempt_count(client, open_signup):
     client.post("/api/users", json={"name": "Bob", "pin": "1234"})
     client.post("/api/users/logout")
     user_id = db.list_users()[-1]["id"]
@@ -114,7 +114,7 @@ def test_login_success_resets_the_failed_attempt_count(client, tmp_db):
         assert response.status_code == 401
 
 
-def test_logout_clears_the_session(client, tmp_db):
+def test_logout_clears_the_session(client, open_signup):
     client.post("/api/users", json={"name": "Alice"})
 
     response = client.post("/api/users/logout")
@@ -123,19 +123,19 @@ def test_logout_clears_the_session(client, tmp_db):
     assert client.get("/api/users/me").status_code == 401
 
 
-def test_logout_without_a_session_still_succeeds(client, tmp_db):
+def test_logout_without_a_session_still_succeeds(client, open_signup):
     response = client.post("/api/users/logout")
 
     assert response.status_code == 200
 
 
-def test_me_requires_a_session(client, tmp_db):
+def test_me_requires_a_session(client, open_signup):
     response = client.get("/api/users/me")
 
     assert response.status_code == 401
 
 
-def test_patch_me_updates_name_and_avatar(client, tmp_db):
+def test_patch_me_updates_name_and_avatar(client, open_signup):
     client.post("/api/users", json={"name": "Alice"})
 
     response = client.patch("/api/users/me", json={"name": "Renamed", "avatar": "dog.png"})
@@ -146,7 +146,7 @@ def test_patch_me_updates_name_and_avatar(client, tmp_db):
     assert body["avatar"] == "dog.png"
 
 
-def test_patch_me_can_set_and_then_clear_a_pin(client, tmp_db):
+def test_patch_me_can_set_and_then_clear_a_pin(client, open_signup):
     profile = client.post("/api/users", json={"name": "Alice"}).json()
 
     client.patch("/api/users/me", json={"pin": "4321"})
@@ -156,15 +156,16 @@ def test_patch_me_can_set_and_then_clear_a_pin(client, tmp_db):
     assert db.get_user(profile["id"])["pin_hash"] is None
 
 
-def test_delete_me_refuses_to_delete_the_only_remaining_profile(client, tmp_db):
+def test_delete_me_refuses_to_delete_the_only_remaining_profile(client, open_signup):
     client.post("/api/users", json={"name": "Alice"})
+    db.delete_user("admin")
 
     response = client.delete("/api/users/me")
 
     assert response.status_code == 400
 
 
-def test_delete_me_succeeds_when_another_profile_exists(client, tmp_db):
+def test_delete_me_succeeds_when_another_profile_exists(client, open_signup):
     client.post("/api/users", json={"name": "Alice"})
     bob = client.post("/api/users", json={"name": "Bob"}).json()
 
@@ -174,7 +175,7 @@ def test_delete_me_succeeds_when_another_profile_exists(client, tmp_db):
     assert db.get_user(bob["id"]) is None
 
 
-def test_get_and_patch_preferences_round_trip(client, tmp_db):
+def test_get_and_patch_preferences_round_trip(client, open_signup):
     client.post("/api/users", json={"name": "Alice"})
 
     defaults = {"theme": "dark", "locale": "en"}
@@ -187,7 +188,7 @@ def test_get_and_patch_preferences_round_trip(client, tmp_db):
     assert client.get("/api/users/me/preferences").json() == {**defaults, "theme": "light"}
 
 
-def test_patch_preferences_round_trips_locale(client, tmp_db):
+def test_patch_preferences_round_trips_locale(client, open_signup):
     client.post("/api/users", json={"name": "Alice"})
 
     response = client.patch("/api/users/me/preferences", json={"locale": "es"})

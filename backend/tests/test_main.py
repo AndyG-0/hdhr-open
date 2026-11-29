@@ -16,6 +16,14 @@ def test_health_endpoint_ok(tmp_db):
     assert response.json() == {"status": "ok"}
 
 
+def test_responses_carry_security_headers(tmp_db):
+    with TestClient(app) as client:
+        response = client.get("/api/health")
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert response.headers["Referrer-Policy"] == "same-origin"
+
+
 def test_lifespan_initializes_db_and_starts_scheduler(tmp_db):
     from app.scheduler import scheduler
 

@@ -21,6 +21,7 @@ class UpdateSettingsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     timezone: str | None = None
+    allow_self_signup: str | None = None
     guide_provider_priority: str | None = None
     dvr_server_priority: str | None = None
     sports_extension_enabled: str | None = None
@@ -30,7 +31,6 @@ class UpdateSettingsRequest(BaseModel):
     poster_backfill_enabled: str | None = None
     sports_autorecord_enabled: str | None = None
     sports_autorecord_top25_enabled: str | None = None
-    sports_autorecord_postseason_enabled: str | None = None
     hdhomerun_free_series_workaround_enabled: str | None = None
 
 
@@ -44,6 +44,7 @@ def _public_shape(current: dict[str, Any]) -> dict[str, Any]:
     # raw value, so the key can't leak back out over the API.
     return {
         "timezone": current["timezone"],
+        "allow_self_signup": current.get("allow_self_signup", "false"),
         "guide_provider_priority": current.get("guide_provider_priority", "xmltv,schedules_direct,hdhomerun_cloud"),
         "dvr_server_priority": current.get("dvr_server_priority", "builtin,hdhomerun"),
         "sports_extension_enabled": current.get("sports_extension_enabled", "false"),
@@ -53,7 +54,6 @@ def _public_shape(current: dict[str, Any]) -> dict[str, Any]:
         "poster_backfill_enabled": current.get("poster_backfill_enabled", "true"),
         "sports_autorecord_enabled": current.get("sports_autorecord_enabled", "false"),
         "sports_autorecord_top25_enabled": current.get("sports_autorecord_top25_enabled", "false"),
-        "sports_autorecord_postseason_enabled": current.get("sports_autorecord_postseason_enabled", "false"),
         "hdhomerun_free_series_workaround_enabled": current.get("hdhomerun_free_series_workaround_enabled", "false"),
         **{f"has_{key}": bool(current.get(key)) for key in SECRET_APP_SETTINGS_KEYS},
     }

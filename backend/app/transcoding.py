@@ -580,9 +580,8 @@ def command_preview(settings: dict[str, Any], stream_placeholder: str = "<channe
 
     Degrades to an inline error message instead of raising when
     custom_ffmpeg_args is unparseable — this is called unconditionally while
-    rendering the widget's summary/detail (see
-    HDHomeRunPlugin._settings_view), so raising here would take down the
-    whole widget over a typo in a field the user hasn't gotten to fix yet.
+    rendering the HDHomeRun settings, so raising here would take down the
+    whole settings page over a typo the user hasn't gotten to fix yet.
     """
     try:
         args = build_ffmpeg_args(settings, stream_placeholder)

@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import os
+import stat
+
 import pytest
+from cryptography.fernet import Fernet
 
 from app import crypto
 
@@ -55,3 +59,24 @@ def test_decrypt_raises_decryption_error_for_ciphertext_from_a_different_key(tmp
 
     with pytest.raises(crypto.DecryptionError):
         crypto.decrypt(ciphertext)
+
+
+def test_key_file_is_private_from_the_moment_it_exists(monkeypatch):
+    # No chmod to fall back on: a chmod after the write leaves a window in
+    # which another local user can read the key.
+    monkeypatch.setattr(crypto.os, "chmod", lambda *a, **k: None)
+    previous = os.umask(0)
+    try:
+        crypto.encrypt("value")
+    finally:
+        os.umask(previous)
+
+    assert stat.S_IMODE(crypto.SECRET_KEY_PATH.stat().st_mode) == 0o600
+
+
+def test_a_key_written_by_another_process_first_is_used():
+    crypto.SECRET_KEY_PATH.write_bytes(Fernet.generate_key())
+    existing = crypto.SECRET_KEY_PATH.read_bytes()
+
+    assert crypto._create_key() == existing
+    assert crypto.SECRET_KEY_PATH.read_bytes() == existing

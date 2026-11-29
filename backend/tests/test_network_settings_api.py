@@ -4,6 +4,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app import crypto
 from app.api import network_settings as network_settings_api
 from app.auth import get_current_user
 from app.integrations import hdhomerun_client
@@ -43,18 +44,47 @@ def test_list_requires_login(unauthenticated_client, tmp_db):
     assert response.status_code == 401
 
 
-def test_list_allows_member_and_masks_secrets(member_client, tmp_db):
+def test_list_masks_secrets(admin_client, tmp_db):
     db.save_network_integration(
         "schedules_direct", "schedules_direct", "Schedules Direct", {"username": "alice", "password": "secret"}
     )
 
-    response = member_client.get("/api/network-settings")
+    response = admin_client.get("/api/network-settings")
 
     assert response.status_code == 200
     row = next(r for r in response.json() if r["id"] == "schedules_direct")
     assert row["settings"]["username"] == "alice"
     assert row["settings"]["has_password"] is True
     assert "password" not in row["settings"]
+
+
+def test_members_see_only_what_their_screens_use(member_client, tmp_db):
+    db.save_network_integration(
+        "hdhomerun",
+        "hdhomerun",
+        "HDHomeRun",
+        {
+            "tuner_host": "hdhr.local",
+            "dvr_ssh_host": "nas.local",
+            "dvr_ssh_username": "root",
+            "dvr_ssh_key": "k",
+            "custom_ffmpeg_args": "-x",
+            "favorite_channels": ["4.1"],
+            "playback_mode": "raw",
+            "hwaccel": "software",
+        },
+    )
+    db.save_network_integration("xmltv", "xmltv", "XMLTV", {"url": "http://user:pw@feed.local/epg.xml"})
+    db.save_network_integration(
+        "ai", "ai", "AI", {"api_key": "k", "model": "m", "base_url": "http://llm.local", "system_prompt_custom": "p"}
+    )
+
+    hdhomerun = {"favorite_channels": ["4.1"], "playback_mode": "raw", "hwaccel": "software"}
+    assert member_client.get("/api/network-settings/hdhomerun").json()["settings"] == hdhomerun
+    assert member_client.get("/api/network-settings/xmltv").json()["settings"] == {}
+    assert member_client.get("/api/network-settings/ai").json()["settings"] == {"has_api_key": True, "model": "m"}
+    rows = {r["id"]: r["settings"] for r in member_client.get("/api/network-settings").json()}
+    assert rows == {"hdhomerun": hdhomerun, "xmltv": {}, "ai": {"has_api_key": True, "model": "m"}}
 
 
 # --- GET /api/network-settings/{type} ---------------------------------------
@@ -174,6 +204,67 @@ def test_patch_ai_stores_and_masks_api_key(admin_client, tmp_db):
     stored = db.get_network_integration("ai")
     assert stored["settings"]["api_key"] == "shh-secret"
     assert stored["settings"]["provider"] == "anthropic"
+
+
+@pytest.mark.parametrize(
+    ("type_", "payload"),
+    [
+        ("hdhomerun", {"made_up": 1}),
+        ("hdhomerun", {"tuner_port": 70000}),
+        ("hdhomerun", {"tuner_host": {"a": 1}}),
+        ("hdhomerun", {"favorite_channels": "4.1"}),
+        ("hdhomerun", {"max_bitrate_mbps": 0}),
+        ("hdhomerun", {"dvr_ssh_host_key": "nas.local:22 ssh-ed25519 AAAA"}),
+        ("schedules_direct", {"tuner_host": "x"}),
+        ("xmltv", {"url": "file:///etc/passwd"}),
+        ("ai", {"provider": "nope"}),
+        ("ai", {"base_url": "ftp://x"}),
+        ("ai", {"temperature": 9}),
+    ],
+)
+def test_patch_rejects_anything_outside_the_schema(admin_client, tmp_db, type_, payload):
+    assert admin_client.patch(f"/api/network-settings/{type_}", json=payload).status_code == 422
+    assert db.get_network_integration(type_) is None
+
+
+def test_patch_accepts_everything_the_clients_send(admin_client, tmp_db):
+    payloads = {
+        "hdhomerun": [
+            {"tuner_host": "h", "tuner_port": None, "dvr_host": "", "dvr_port": 50000, "dvr_recordings_path": "/r"},
+            {"dvr_ssh_enabled": True, "dvr_ssh_host": "n", "dvr_ssh_port": 22, "dvr_ssh_username": "u"},
+            {"dvr_ssh_key": "k", "dvr_ssh_password": "p", "dvr_ssh_host_key": ""},
+            {"playback_mode": "raw", "hwaccel": "vaapi", "custom_ffmpeg_args": "", "hwaccel_device": "/dev/dri/x"},
+            {"ffmpeg_debug": True, "thumbnails_enabled": False, "max_bitrate_mbps": 8.5},
+            {"favorite_channels": ["4.1"]},
+        ],
+        "xmltv": [{"url": ""}, {"url": "https://feed.local/epg.xml"}],
+        "tmdb": [{}],
+        "ai": [
+            {"provider": "custom", "base_url": "http://llm.local/v1", "model": "m", "temperature": 0.7},
+            {"temperature": None},
+        ],
+    }
+    for type_, bodies in payloads.items():
+        for body in bodies:
+            response = admin_client.patch(f"/api/network-settings/{type_}", json=body)
+            assert response.status_code == 200, (type_, body, response.json())
+    assert db.get_network_integration("hdhomerun")["settings"]["favorite_channels"] == ["4.1"]
+
+
+def test_patch_keeps_a_secret_it_cannot_decrypt(admin_client, tmp_db, tmp_path, monkeypatch):
+    db.save_network_integration("tmdb", "tmdb", "TMDB", {"api_key": "secret"})
+    with db._connect() as conn:
+        before = conn.execute("SELECT settings FROM network_integrations WHERE id = 'tmdb'").fetchone()["settings"]
+
+    def unreadable(value):
+        raise crypto.DecryptionError("wrong key")
+
+    monkeypatch.setattr("app.storage.db.settings.decrypt", unreadable)
+    assert admin_client.patch("/api/network-settings/tmdb", json={}).status_code == 200
+
+    with db._connect() as conn:
+        after = conn.execute("SELECT settings FROM network_integrations WHERE id = 'tmdb'").fetchone()["settings"]
+    assert after == before
 
 
 # --- POST /api/network-settings/hdhomerun/test-{tuner,dvr}-connection -------
