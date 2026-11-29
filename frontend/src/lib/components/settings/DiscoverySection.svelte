@@ -4,7 +4,7 @@
 	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 
 	interface Props {
-		initialEnabled: string | null;
+		initialEnabled: boolean | null;
 	}
 
 	let { initialEnabled }: Props = $props();
@@ -15,14 +15,14 @@
 	loadOnceWhen(
 		() => initialEnabled !== null,
 		() => {
-			enabled = initialEnabled === 'true';
+			enabled = initialEnabled ?? false;
 		},
 	);
 
 	async function saveDiscovery() {
 		await discoveryState.run(async () => {
 			await api.updateSettings({
-				discovery_enabled: enabled ? 'true' : 'false',
+				discovery_enabled: enabled,
 			});
 		}, 'Could not save Discovery settings.');
 	}

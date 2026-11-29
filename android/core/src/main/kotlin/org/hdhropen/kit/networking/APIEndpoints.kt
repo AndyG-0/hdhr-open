@@ -16,6 +16,7 @@ object APIEndpoints {
         return if (query.isNotEmpty()) "/api/dvr/recordings?${query.joinToString("&")}" else "/api/dvr/recordings"
     }
     fun deleteRecording(id: String): String = "/api/dvr/recordings/$id"
+    fun updateRecording(id: String): String = "/api/dvr/recordings/$id"
 
     fun recordingDetail(
         url: String,
@@ -64,6 +65,9 @@ object APIEndpoints {
     fun recordingRules(): String = "/api/dvr/recording-rules"
     fun updateRecordingRule(id: String): String = "/api/dvr/recording-rules/$id"
     fun deleteRecordingRule(id: String): String = "/api/dvr/recording-rules/$id"
+    fun scheduledAirings(): String = "/api/dvr/scheduled"
+    fun scheduledAiring(id: String): String =
+        "/api/dvr/scheduled/${URLEncoder.encode(id, "UTF-8").replace("+", "%20")}"
 
     fun hlsChannelSession(
         channelNumber: String,

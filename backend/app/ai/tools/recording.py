@@ -7,10 +7,11 @@ a single settings checkbox controls the whole DVR tool surface, so the
 model either has full guide+DVR read access plus propose-only write access,
 or none of it at all.
 
-Wraps `app.api.dvr`'s route handlers directly rather than duplicating their
-dual-engine (builtin/HDHomeRun) logic — they're plain importable async
-functions with no FastAPI `Depends` parameters, since dvr.py enforces auth
-at the router level, not per-function.
+Calls the route handlers in `app.api.dvr` and `app.api.dvr_rules` on purpose,
+rather than duplicating their dual-engine (builtin/HDHomeRun) logic — they're
+plain async functions with no FastAPI `Depends` parameters, since dvr.py
+enforces auth at the router level, not per-function. Pass every argument
+explicitly: a parameter left out gets its `Query(...)` object, not its default.
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ from app.api import dvr as dvr_api
 from app.api import dvr_rules
 from app.dvr.builtin.poster_lookup import CATEGORY_TYPES
 from app.dvr.builtin.tuner_allocator import tuner_allocator
+from app.dvr.rule_engine import lookup_guide_title
+from app.dvr.rule_models import RecordingRuleCreateRequest
 from app.integrations.hdhomerun_settings import get_hdhomerun_settings_or_empty
 from app.storage import db
 
@@ -144,7 +147,7 @@ async def _preview_schedule_recording(
     title_match_mode: str | None = None,
     keyword_query: str | None = None,
 ) -> dict[str, Any]:
-    resolved_title = title or await asyncio.to_thread(dvr_rules._lookup_guide_title, series_id, channel, date_time)
+    resolved_title = title or await asyncio.to_thread(lookup_guide_title, series_id, channel, date_time)
     channel_row = await asyncio.to_thread(db.get_channel_by_number, channel) if channel else None
     return {
         "title": resolved_title,
@@ -177,7 +180,7 @@ async def _execute_schedule_recording(
     keyword_query: str | None = None,
 ) -> dict[str, Any]:
     # The arguments come from a model: let the request validate them.
-    payload = dvr_rules.RecordingRuleCreateRequest.model_validate(
+    payload = RecordingRuleCreateRequest.model_validate(
         {
             "series_id": series_id,
             "channel": channel,

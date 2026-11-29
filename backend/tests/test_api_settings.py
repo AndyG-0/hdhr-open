@@ -24,17 +24,17 @@ def test_get_settings_returns_env_default(client, tmp_db):
     assert response.status_code == 200
     assert response.json() == {
         "timezone": "UTC",
-        "allow_self_signup": "false",
+        "allow_self_signup": False,
         "guide_provider_priority": "xmltv,schedules_direct,hdhomerun_cloud",
         "dvr_server_priority": "builtin,hdhomerun",
-        "sports_extension_enabled": "false",
+        "sports_extension_enabled": False,
         "sports_extension_max_minutes": "240",
         "comskip_mode": "all",
-        "discovery_enabled": "false",
-        "poster_backfill_enabled": "true",
-        "sports_autorecord_enabled": "false",
-        "sports_autorecord_top25_enabled": "false",
-        "hdhomerun_free_series_workaround_enabled": "false",
+        "discovery_enabled": False,
+        "poster_backfill_enabled": True,
+        "sports_autorecord_enabled": False,
+        "sports_autorecord_top25_enabled": False,
+        "hdhomerun_free_series_workaround_enabled": False,
     }
 
 
@@ -87,7 +87,7 @@ def test_patch_settings_takes_booleans_and_their_string_forms(client, tmp_db, va
     response = client.patch("/api/settings", json={"poster_backfill_enabled": value})
 
     assert response.status_code == 200
-    assert response.json()["poster_backfill_enabled"] == stored
+    assert response.json()["poster_backfill_enabled"] is (stored == "true")
     assert settings_api.effective_settings()["poster_backfill_enabled"] == stored
 
 
@@ -97,7 +97,7 @@ def test_patch_settings_resets_a_switch_to_its_default(client, tmp_db, value):
 
     response = client.patch("/api/settings", json={"poster_backfill_enabled": value})
 
-    assert response.json()["poster_backfill_enabled"] == "true"
+    assert response.json()["poster_backfill_enabled"] is True
 
 
 @pytest.mark.parametrize("value", ["maybe", 2, [True]])
@@ -108,7 +108,7 @@ def test_patch_settings_rejects_a_switch_that_is_neither_on_nor_off(client, tmp_
 def test_get_settings_reports_a_switch_set_in_the_environment(client, tmp_db, monkeypatch):
     monkeypatch.setattr(config.settings, "discovery_enabled", "yes")
 
-    assert client.get("/api/settings").json()["discovery_enabled"] == "true"
+    assert client.get("/api/settings").json()["discovery_enabled"] is True
 
 
 def test_every_switch_has_a_boolean_default():

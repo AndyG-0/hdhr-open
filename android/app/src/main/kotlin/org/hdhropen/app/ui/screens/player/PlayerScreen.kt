@@ -203,160 +203,164 @@ fun PlayerScreen(
         onDismiss()
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .then(
-                if (!isInPipMode) {
-                    Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        showControls = !showControls
-                    }
-                } else Modifier
-            )
-    ) {
-        // Video View (Media3 ExoPlayer)
-        PlayerSurface(
-            player = playerEngine.exoPlayer,
-            onUpdateVideoBounds = onUpdateVideoBounds
-        )
-
-        // Captions Overlay
-        if (!isInPipMode) {
-            CaptionsOverlay(
-                activeCaptionText = activeCaptionText,
-                isCaptionsEnabled = isCaptionsEnabled,
-                showControls = showControls,
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
-        }
-
-        // Loading / Buffering Indicator with Rotating Funny Quips
-        if (state == PlaybackState.Loading || state == PlaybackState.Buffering) {
-            PlayerLoadingOverlay(
-                loadingQuip = loadingQuip,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
-
-        // Error Card
-        if (state is PlaybackState.Failed) {
-            PlayerErrorCard(
-                failedState = state as PlaybackState.Failed,
-                onRetry = { playerViewModel.retry() },
-                onClose = {
-                    playerViewModel.closePlayer()
-                    onDismiss()
-                },
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
-
-        // Overlay Controls
-        AnimatedVisibility(
-            visible = showControls && !isInPipMode,
-            enter = fadeIn(),
-            exit = fadeOut()
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .then(
+                    if (!isInPipMode) {
+                        Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            showControls = !showControls
+                        }
+                    } else Modifier
+                )
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Black.copy(alpha = 0.7f),
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.85f)
-                            )
-                        )
-                    )
-            ) {
-                // Top Bar
-                PlayerTopBar(
-                    title = playerViewModel.mediaTitle,
-                    subtitle = playerViewModel.mediaSubtitle,
-                    isCasting = isCasting,
-                    syncPlayRoom = syncPlayRoom,
-                    syncPlayParticipants = syncPlayParticipants,
+            // Video View (Media3 ExoPlayer)
+            PlayerSurface(
+                player = playerEngine.exoPlayer,
+                onUpdateVideoBounds = onUpdateVideoBounds
+            )
+
+            // Captions Overlay
+            if (!isInPipMode) {
+                CaptionsOverlay(
+                    activeCaptionText = activeCaptionText,
                     isCaptionsEnabled = isCaptionsEnabled,
-                    onToggleCaptions = { captionController.toggleEnabled() },
-                    onOpenSyncPlay = { showSyncPlaySheet = true },
-                    onOpenPlaybackInfo = { showPlaybackInfo = true },
-                    onEnterPip = handleEnterPip,
+                    showControls = showControls,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
+
+            // Loading / Buffering Indicator with Rotating Funny Quips
+            if (state == PlaybackState.Loading || state == PlaybackState.Buffering) {
+                PlayerLoadingOverlay(
+                    loadingQuip = loadingQuip,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+
+            // Error Card
+            if (state is PlaybackState.Failed) {
+                PlayerErrorCard(
+                    failedState = state as PlaybackState.Failed,
+                    onRetry = { playerViewModel.retry() },
                     onClose = {
                         playerViewModel.closePlayer()
                         onDismiss()
                     },
-                    modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
-                )
-
-                // Center Play / Skip Controls
-                PlayerCenterControls(
-                    isPlaying = state == PlaybackState.Playing,
-                    isSeekable = isSeekable,
-                    onPlayPause = { playerViewModel.togglePlayPause() },
-                    onSkipBackward = { playerViewModel.skipBackward(10.0) },
-                    onSkipForward = { playerViewModel.skipForward(10.0) },
                     modifier = Modifier.align(Alignment.Center)
                 )
+            }
 
-                // Bottom Timeline & Actions
-                PlayerBottomBar(
-                    currentTime = currentTime,
-                    duration = duration,
-                    isLive = isLive,
-                    isSeekable = isSeekable,
-                    thumbnailCues = thumbnailCues,
-                    isWatchSession = isWatchSession,
-                    isPromoted = isPromoted,
-                    isPromoting = isPromoting,
-                    existingRule = existingRule,
-                    activeAiring = activeAiring,
-                    availableAudioTracks = availableAudioTracks,
-                    currentAudioTrack = currentAudioTrack,
-                    isSwitchingAudioTrack = isSwitchingAudioTrack,
-                    showQualityPicker = playbackMode != null && playbackMode != PlaybackMode.Direct,
-                    quality = quality,
-                    isSwitchingQuality = isSwitchingQuality,
-                    commercialSegments = commercialSegments,
-                    activeCommercialSegment = activeCommercialSegment,
-                    autoSkipCommercialsEnabled = autoSkipCommercialsEnabled,
-                    autoSkipCommercialPulse = autoSkipCommercialPulse,
-                    onSkipCommercial = { playerViewModel.skipActiveCommercial() },
-                    onSeek = { target -> playerViewModel.seek(target) },
-                    onScrubbingStateChange = { isUserScrubbing = it },
-                    onPromoteToRecording = { playerViewModel.promoteToRecording() },
-                    onRecordEpisode = {
-                        coroutineScope.launch {
-                            guideViewModel.recordEpisode(
-                                seriesId = activeAiring?.seriesId,
-                                channelNumber = activeChannel?.channelNumber,
-                                start = activeAiring?.start
+            // Overlay Controls
+            AnimatedVisibility(
+                visible = showControls && !isInPipMode,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.7f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.85f)
+                                )
                             )
-                        }
-                    },
-                    onRecordSeries = {
-                        coroutineScope.launch {
-                            guideViewModel.recordSeries(
-                                seriesId = activeAiring?.seriesId ?: "",
-                                channelNumber = activeChannel?.channelNumber
-                            )
-                        }
-                    },
-                    onCancelRule = { ruleId ->
-                        coroutineScope.launch { guideViewModel.cancelRule(ruleId) }
-                    },
-                    onOpenRecordingOptions = { showRecordingOptionsSheet = true },
-                    onSelectAudioTrack = { track -> playerViewModel.selectAudioTrack(track) },
-                    onSelectQuality = { preference -> playerViewModel.selectQuality(preference) },
-                    modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)
-                )
+                        )
+                ) {
+                    // Top Bar
+                    PlayerTopBar(
+                        title = playerViewModel.mediaTitle,
+                        subtitle = playerViewModel.mediaSubtitle,
+                        isCasting = isCasting,
+                        syncPlayRoom = syncPlayRoom,
+                        syncPlayParticipants = syncPlayParticipants,
+                        isCaptionsEnabled = isCaptionsEnabled,
+                        onToggleCaptions = { captionController.toggleEnabled() },
+                        onOpenSyncPlay = { showSyncPlaySheet = true },
+                        onOpenPlaybackInfo = { showPlaybackInfo = true },
+                        onEnterPip = handleEnterPip,
+                        onClose = {
+                            playerViewModel.closePlayer()
+                            onDismiss()
+                        },
+                        modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
+                    )
+
+                    // Center Play / Skip Controls
+                    PlayerCenterControls(
+                        isPlaying = state == PlaybackState.Playing,
+                        isSeekable = isSeekable,
+                        onPlayPause = { playerViewModel.togglePlayPause() },
+                        onSkipBackward = { playerViewModel.skipBackward(10.0) },
+                        onSkipForward = { playerViewModel.skipForward(10.0) },
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+
+                    // Bottom Timeline & Actions
+                    PlayerBottomBar(
+                        currentTime = currentTime,
+                        duration = duration,
+                        isLive = isLive,
+                        isSeekable = isSeekable,
+                        thumbnailCues = thumbnailCues,
+                        isWatchSession = isWatchSession,
+                        isPromoted = isPromoted,
+                        isPromoting = isPromoting,
+                        existingRule = existingRule,
+                        activeAiring = activeAiring,
+                        availableAudioTracks = availableAudioTracks,
+                        currentAudioTrack = currentAudioTrack,
+                        isSwitchingAudioTrack = isSwitchingAudioTrack,
+                        showQualityPicker = playbackMode != null && playbackMode != PlaybackMode.Direct,
+                        quality = quality,
+                        isSwitchingQuality = isSwitchingQuality,
+                        commercialSegments = commercialSegments,
+                        activeCommercialSegment = activeCommercialSegment,
+                        autoSkipCommercialsEnabled = autoSkipCommercialsEnabled,
+                        autoSkipCommercialPulse = autoSkipCommercialPulse,
+                        onSkipCommercial = { playerViewModel.skipActiveCommercial() },
+                        onSeek = { target -> playerViewModel.seek(target) },
+                        onScrubbingStateChange = { isUserScrubbing = it },
+                        onPromoteToRecording = { playerViewModel.promoteToRecording() },
+                        onRecordEpisode = {
+                            coroutineScope.launch {
+                                guideViewModel.recordEpisode(
+                                    seriesId = activeAiring?.seriesId,
+                                    channelNumber = activeChannel?.channelNumber,
+                                    start = activeAiring?.start
+                                )
+                            }
+                        },
+                        onRecordSeries = {
+                            coroutineScope.launch {
+                                guideViewModel.recordSeries(
+                                    seriesId = activeAiring?.seriesId ?: "",
+                                    channelNumber = activeChannel?.channelNumber
+                                )
+                            }
+                        },
+                        onCancelRule = { ruleId ->
+                            coroutineScope.launch { guideViewModel.cancelRule(ruleId) }
+                        },
+                        onOpenRecordingOptions = { showRecordingOptionsSheet = true },
+                        onSelectAudioTrack = { track -> playerViewModel.selectAudioTrack(track) },
+                        onSelectQuality = { preference -> playerViewModel.selectQuality(preference) },
+                        modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)
+                    )
+                }
             }
         }
 
+        // Outside the clickable box: that merges its children for screen readers,
+        // and a snackbar cannot be merged.
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier

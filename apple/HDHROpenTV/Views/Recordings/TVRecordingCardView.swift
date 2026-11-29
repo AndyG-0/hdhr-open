@@ -81,6 +81,13 @@ public struct TVRecordingCardView: View {
 
                         Spacer()
 
+                        if recording.isProtected == true {
+                            Image(systemName: "lock.fill")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                                .accessibilityLabel("Protected")
+                        }
+
                         Text(recording.isHDHomeRunNative ? "HDHomeRun DVR" : "Built-in")
                             .font(.caption2)
                             .foregroundColor(.secondary)

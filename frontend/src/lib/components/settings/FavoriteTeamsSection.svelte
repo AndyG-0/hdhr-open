@@ -5,8 +5,8 @@
 	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 
 	interface Props {
-		initialEnabled: string | null;
-		initialTop25Enabled: string | null;
+		initialEnabled: boolean | null;
+		initialTop25Enabled: boolean | null;
 	}
 
 	let { initialEnabled, initialTop25Enabled }: Props = $props();
@@ -34,16 +34,16 @@
 	loadOnceWhen(
 		() => initialEnabled !== null && initialTop25Enabled !== null,
 		() => {
-			enabled = initialEnabled === 'true';
-			top25Enabled = initialTop25Enabled === 'true';
+			enabled = initialEnabled ?? false;
+			top25Enabled = initialTop25Enabled ?? false;
 		},
 	);
 
 	async function saveToggles() {
 		await toggleState.run(async () => {
 			await api.updateSettings({
-				sports_autorecord_enabled: enabled ? 'true' : 'false',
-				sports_autorecord_top25_enabled: top25Enabled ? 'true' : 'false',
+				sports_autorecord_enabled: enabled,
+				sports_autorecord_top25_enabled: top25Enabled,
 			});
 		}, 'Could not save sports auto-recording settings.');
 	}

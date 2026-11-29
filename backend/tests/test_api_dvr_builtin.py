@@ -15,7 +15,17 @@ from app.api import dvr as dvr_api
 from app.api import dvr_streaming
 from app.api._errors import install_error_handlers
 from app.auth import get_current_user
+from app.dvr import rule_engine
+from app.integrations import hdhomerun_client
 from app.storage import db
+
+pytestmark = pytest.mark.usefixtures("no_poster_search", "no_dvr_rules")
+
+
+@pytest.fixture
+def no_dvr_rules(monkeypatch):
+    """A configured HDHomeRun DVR with no rules of its own."""
+    monkeypatch.setattr(hdhomerun_client, "fetch_dvr_recording_rules", AsyncMock(return_value=[]))
 
 
 @pytest.fixture
@@ -773,7 +783,6 @@ def test_create_recording_rule_hdhomerun_fallback_on_client_error(client, tmp_db
 
 @pytest.mark.asyncio
 async def test_reconcile_hdhomerun_fallback_rules_migrates_once_series_id_appears(client, tmp_db, monkeypatch):
-    from app.api import dvr_rules
     from app.integrations import hdhomerun_client
 
     db.save_network_integration("hdhomerun", "hdhomerun", "HDHomeRun", {"dvr_host": "dvr.local", "dvr_port": 50000})
@@ -808,7 +817,7 @@ async def test_reconcile_hdhomerun_fallback_rules_migrates_once_series_id_appear
     # free-tier redirect to hdhomerun_series_watch is covered separately below.
     monkeypatch.setattr(hdhomerun_client, "resolve_account_tier", lambda: "paid")
 
-    await dvr_rules.reconcile_hdhomerun_fallback_rules()
+    await rule_engine.reconcile_hdhomerun_fallback_rules()
 
     assert mock_add.called
     passed_rule_data = mock_add.call_args[0][1]
@@ -822,7 +831,6 @@ async def test_reconcile_hdhomerun_fallback_rules_migrates_once_series_id_appear
 async def test_reconcile_hdhomerun_fallback_rules_redirects_to_series_watch_on_free_account(
     client, tmp_db, monkeypatch
 ):
-    from app.api import dvr_rules
     from app.integrations import hdhomerun_client
 
     db.save_network_integration("hdhomerun", "hdhomerun", "HDHomeRun", {"dvr_host": "dvr.local", "dvr_port": 50000})
@@ -853,7 +861,7 @@ async def test_reconcile_hdhomerun_fallback_rules_redirects_to_series_watch_on_f
 
     monkeypatch.setattr(config.settings, "hdhomerun_free_series_workaround_enabled", "true")
 
-    await dvr_rules.reconcile_hdhomerun_fallback_rules()
+    await rule_engine.reconcile_hdhomerun_fallback_rules()
 
     # A free account's auto-record API would silently accept-but-never-execute
     # this, so reconciliation must not call it directly - it should instead
@@ -870,7 +878,6 @@ async def test_reconcile_hdhomerun_fallback_rules_redirects_to_series_watch_on_f
 async def test_reconcile_hdhomerun_fallback_rules_leaves_rule_in_place_when_still_unresolved(
     client, tmp_db, monkeypatch
 ):
-    from app.api import dvr_rules
     from app.integrations import hdhomerun_client
 
     db.save_network_integration("hdhomerun", "hdhomerun", "HDHomeRun", {"dvr_host": "dvr.local", "dvr_port": 50000})
@@ -881,7 +888,7 @@ async def test_reconcile_hdhomerun_fallback_rules_leaves_rule_in_place_when_stil
     mock_add = AsyncMock()
     monkeypatch.setattr(hdhomerun_client, "add_recording_rule", mock_add)
 
-    await dvr_rules.reconcile_hdhomerun_fallback_rules()
+    await rule_engine.reconcile_hdhomerun_fallback_rules()
 
     assert not mock_add.called
     rules = db.list_recording_rules(provider="builtin")

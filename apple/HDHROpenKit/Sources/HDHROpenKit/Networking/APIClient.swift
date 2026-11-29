@@ -170,6 +170,10 @@ public actor APIClient {
         _ = try await requestRaw(path: APIEndpoints.deleteRecording(id), method: "DELETE")
     }
 
+    public func setRecordingProtected(id: String, isProtected: Bool) async throws -> RecordingProtection {
+        try await request(path: APIEndpoints.updateRecording(id), method: "PATCH", body: ["protected": isProtected])
+    }
+
     public func getRecordingDetail(
         url: String,
         recordingId: String,
@@ -194,6 +198,14 @@ public actor APIClient {
 
     public func deleteRecordingRule(id: String) async throws -> [HDHomeRunRecordingRule] {
         try await request(path: APIEndpoints.deleteRecordingRule(id), method: "DELETE")
+    }
+
+    public func listScheduledAirings() async throws -> [ScheduledAiring] {
+        try await request(path: APIEndpoints.scheduledAirings())
+    }
+
+    public func setAiringCancelled(id: String, cancelled: Bool) async throws -> [ScheduledAiring] {
+        try await request(path: APIEndpoints.scheduledAiring(id), method: "PATCH", body: ["cancelled": cancelled])
     }
 
     // MARK: - Live Watch APIs

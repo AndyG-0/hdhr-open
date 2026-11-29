@@ -3,7 +3,9 @@ import SwiftUI
 
 public struct TVRecordingRulesView: View {
     let rules: [HDHomeRunRecordingRule]
+    let airings: [ScheduledAiring]
     let onDeleteRule: (String) -> Void
+    let onSetAiringCancelled: (String, Bool) async throws -> Void
     let onDismiss: () -> Void
 
     @Namespace private var focusNamespace
@@ -11,11 +13,15 @@ public struct TVRecordingRulesView: View {
 
     public init(
         rules: [HDHomeRunRecordingRule],
+        airings: [ScheduledAiring] = [],
         onDeleteRule: @escaping (String) -> Void,
+        onSetAiringCancelled: @escaping (String, Bool) async throws -> Void = { _, _ in },
         onDismiss: @escaping () -> Void
     ) {
         self.rules = rules
+        self.airings = airings
         self.onDeleteRule = onDeleteRule
+        self.onSetAiringCancelled = onSetAiringCancelled
         self.onDismiss = onDismiss
     }
 
@@ -67,7 +73,7 @@ public struct TVRecordingRulesView: View {
                         .prefersDefaultFocus(true, in: focusNamespace)
                 }
 
-                if rules.isEmpty {
+                if rules.isEmpty, airings.isEmpty {
                     VStack(spacing: 12) {
                         Spacer()
                         Image(systemName: "calendar.badge.clock")
@@ -132,6 +138,20 @@ public struct TVRecordingRulesView: View {
                                 .background(Theme.appSurfaceVariant)
                                 .cornerRadius(12)
                             }
+
+                            if !airings.isEmpty {
+                                Text("Upcoming airings (\(airings.count))")
+                                    .font(.headline)
+                                    .foregroundColor(Theme.textPrimary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.top, 12)
+
+                                ForEach(airings) { airing in
+                                    TVUpcomingAiringRow(airing: airing) { cancelled in
+                                        try await onSetAiringCancelled(airing.id, cancelled)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -145,5 +165,73 @@ public struct TVRecordingRulesView: View {
         .fullScreenCover(isPresented: $showKeywordRuleModal) {
             TVKeywordRuleModal(onCreated: {})
         }
+    }
+}
+
+private struct TVUpcomingAiringRow: View {
+    let airing: ScheduledAiring
+    let onSetCancelled: (Bool) async throws -> Void
+
+    @State private var isSaving = false
+    @State private var error: String?
+
+    private func toggle() {
+        isSaving = true
+        error = nil
+        Task {
+            do {
+                try await onSetCancelled(!airing.isSkipped)
+            } catch {
+                self.error = error.localizedDescription
+            }
+            isSaving = false
+        }
+    }
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(airing.title)
+                    .font(.headline)
+                    .strikethrough(airing.isSkipped)
+                    .foregroundColor(Theme.textPrimary)
+
+                if let episode = airing.episodeDescription {
+                    Text(episode)
+                        .font(.caption)
+                        .foregroundColor(Theme.textSecondary)
+                }
+
+                Text(airing.formattedStart)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                if airing.isSkipped {
+                    Text("This airing won't be recorded. The rule still records the others.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+
+                if let error {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundColor(.red)
+                }
+            }
+
+            Spacer()
+
+            if airing.isInProgress {
+                Text("Recording")
+                    .font(.caption.bold())
+                    .foregroundColor(.red)
+            } else {
+                Button(airing.isSkipped ? "Record after all" : "Skip this airing", action: toggle)
+                    .disabled(isSaving)
+            }
+        }
+        .padding(16)
+        .background(Theme.appSurfaceVariant)
+        .cornerRadius(12)
     }
 }

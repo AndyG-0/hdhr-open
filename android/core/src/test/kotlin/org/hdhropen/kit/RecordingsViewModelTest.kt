@@ -1,5 +1,6 @@
 package org.hdhropen.kit
 
+import org.hdhropen.kit.models.ScheduledAiring
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -151,5 +152,89 @@ class RecordingsViewModelTest {
         val recorded = server.takeRequest(5, TimeUnit.SECONDS)
         assertNotNull(recorded)
         assertTrue(recorded!!.path!!.contains("search=match"))
+    }
+
+    private fun enqueueJson(body: String, code: Int = 200) {
+        server.enqueue(MockResponse().setResponseCode(code).setBody(body))
+    }
+
+    private val airing =
+        """{"id": "sched_r1_7.1_100", "title": "Show", "channel_number": "7.1", "start": 100.0, "status": "scheduled"}"""
+
+    @Test
+    fun testProtectingARecordingUpdatesEveryPart() = testScope.runTest {
+        enqueueRecordings("part1", "part2", "other")
+        viewModel.loadRecordings()
+        enqueueJson("""{"recording_ids": ["part1", "part2"], "protected": true}""")
+
+        viewModel.setRecordingProtected(viewModel.recordings.value.first(), true)
+
+        assertEquals(listOf(true, true, false), viewModel.recordings.value.map { it.isProtected })
+        server.takeRequest()
+        val request = server.takeRequest()
+        assertEquals("PATCH", request.method)
+        assertEquals("/api/dvr/recordings/part1", request.path)
+        assertEquals("""{"protected":true}""", request.body.readUtf8())
+    }
+
+    @Test
+    fun testSkippingAnAiringKeepsItListedAsSkipped() = testScope.runTest {
+        enqueueJson("[$airing]")
+        viewModel.loadScheduledAirings()
+        enqueueJson("[${airing.replace("scheduled", "cancelled")}]")
+
+        viewModel.setAiringCancelled("sched_r1_7.1_100", true)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.scheduledAirings.value.single().isSkipped)
+        server.takeRequest()
+        val request = server.takeRequest()
+        assertEquals("PATCH", request.method)
+        assertEquals("/api/dvr/scheduled/sched_r1_7.1_100", request.path)
+        assertEquals("""{"cancelled":true}""", request.body.readUtf8())
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun testSkippingTheOnlyAiringOfARuleReloadsTheRules() = testScope.runTest {
+        enqueueJson("""[{"RecordingRuleID": "r1", "SeriesID": "s1", "Title": "Show"}]""")
+        viewModel.loadRules()
+        enqueueJson("[]")
+        enqueueJson("[]")
+
+        viewModel.setAiringCancelled("sched_r1_7.1_100", true)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.recordingRules.value.isEmpty())
+    }
+
+    @Test
+    fun testFailedAiringLoadKeepsTheListAndShowsNoError() = testScope.runTest {
+        enqueueJson("[$airing]")
+        viewModel.loadScheduledAirings()
+        enqueueJson("{}", code = 500)
+
+        viewModel.loadScheduledAirings()
+
+        assertEquals(1, viewModel.scheduledAirings.value.size)
+        assertNull(viewModel.error.value)
+    }
+
+    @Test
+    fun testFailedSkipIsReportedToTheCaller() = testScope.runTest {
+        enqueueJson("""{"detail": "This airing is already recording"}""", code = 409)
+
+        val error = runCatching { viewModel.setAiringCancelled("sched/ 1", true) }.exceptionOrNull()
+
+        assertEquals("This airing is already recording", error?.message)
+        assertEquals("/api/dvr/scheduled/sched%2F%201", server.takeRequest().path)
+    }
+
+    @Test
+    fun testEpisodeDesignation() {
+        val base = json.decodeFromString<ScheduledAiring>(airing)
+        assertNull(base.episodeDesignation)
+        assertEquals("Ep 4", base.copy(episodeNumber = 4).episodeDesignation)
+        assertEquals("S2:E4", base.copy(seasonNumber = 2, episodeNumber = 4).episodeDesignation)
     }
 }
