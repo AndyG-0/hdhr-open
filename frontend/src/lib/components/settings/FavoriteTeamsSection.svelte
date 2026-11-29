@@ -7,10 +7,9 @@
 	interface Props {
 		initialEnabled: string | null;
 		initialTop25Enabled: string | null;
-		initialPostseasonEnabled: string | null;
 	}
 
-	let { initialEnabled, initialTop25Enabled, initialPostseasonEnabled }: Props = $props();
+	let { initialEnabled, initialTop25Enabled }: Props = $props();
 
 	const LEAGUE_LABELS: Record<string, string> = {
 		nfl: 'NFL',
@@ -30,15 +29,13 @@
 
 	let enabled = $state(false);
 	let top25Enabled = $state(false);
-	let postseasonEnabled = $state(false);
 	const toggleState = new SaveState();
 
 	loadOnceWhen(
-		() => initialEnabled !== null && initialTop25Enabled !== null && initialPostseasonEnabled !== null,
+		() => initialEnabled !== null && initialTop25Enabled !== null,
 		() => {
 			enabled = initialEnabled === 'true';
 			top25Enabled = initialTop25Enabled === 'true';
-			postseasonEnabled = initialPostseasonEnabled === 'true';
 		},
 	);
 
@@ -47,7 +44,6 @@
 			await api.updateSettings({
 				sports_autorecord_enabled: enabled ? 'true' : 'false',
 				sports_autorecord_top25_enabled: top25Enabled ? 'true' : 'false',
-				sports_autorecord_postseason_enabled: postseasonEnabled ? 'true' : 'false',
 			});
 		}, 'Could not save sports auto-recording settings.');
 	}
@@ -157,12 +153,6 @@
 		<span class="checkbox-row">
 			<input type="checkbox" bind:checked={top25Enabled} disabled={!enabled} />
 			Also record Top 25 college football and college basketball games
-		</span>
-	</label>
-	<label>
-		<span class="checkbox-row">
-			<input type="checkbox" bind:checked={postseasonEnabled} disabled={!enabled} />
-			Widen postseason coverage to non-favorited teams in your favorited leagues
 		</span>
 	</label>
 

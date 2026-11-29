@@ -296,7 +296,6 @@
 			<FavoriteTeamsSection
 				initialEnabled={settings?.sports_autorecord_enabled ?? null}
 				initialTop25Enabled={settings?.sports_autorecord_top25_enabled ?? null}
-				initialPostseasonEnabled={settings?.sports_autorecord_postseason_enabled ?? null}
 			/>
 
 			<UnresolvedNetworksSection />

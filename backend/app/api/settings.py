@@ -31,7 +31,6 @@ class UpdateSettingsRequest(BaseModel):
     poster_backfill_enabled: str | None = None
     sports_autorecord_enabled: str | None = None
     sports_autorecord_top25_enabled: str | None = None
-    sports_autorecord_postseason_enabled: str | None = None
     hdhomerun_free_series_workaround_enabled: str | None = None
 
 
@@ -55,7 +54,6 @@ def _public_shape(current: dict[str, Any]) -> dict[str, Any]:
         "poster_backfill_enabled": current.get("poster_backfill_enabled", "true"),
         "sports_autorecord_enabled": current.get("sports_autorecord_enabled", "false"),
         "sports_autorecord_top25_enabled": current.get("sports_autorecord_top25_enabled", "false"),
-        "sports_autorecord_postseason_enabled": current.get("sports_autorecord_postseason_enabled", "false"),
         "hdhomerun_free_series_workaround_enabled": current.get("hdhomerun_free_series_workaround_enabled", "false"),
         **{f"has_{key}": bool(current.get(key)) for key in SECRET_APP_SETTINGS_KEYS},
     }

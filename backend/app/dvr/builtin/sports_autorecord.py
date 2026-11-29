@@ -42,7 +42,6 @@ from app import jobs
 from app.config import (
     resolve_dvr_server_priority,
     resolve_sports_autorecord_enabled,
-    resolve_sports_autorecord_postseason_enabled,
     resolve_sports_autorecord_top25_enabled,
 )
 from app.dvr.builtin.network_affiliates import normalize_major_network_token
@@ -58,7 +57,6 @@ SYNC_INTERVAL_SECONDS = 6 * 3600  # 4x/day: broadcast assignments and flex
 # unofficial API.
 _TITLE_RESOLUTION_CUTOFF_SECONDS = 24 * 3600  # if the guide still has
 # nothing by 24h out, fall back to the ESPN matchup title + "contains".
-_POSTSEASON_SEASON_TYPE = 3  # ESPN's season.type for postseason/playoffs.
 
 _RANKED_LEAGUES = ("college-football", "mens-college-basketball")
 
@@ -134,7 +132,6 @@ async def sync_sports_autorecord() -> None:
         if token:
             channels_by_affiliate_token.setdefault(token, []).append(channel["id"])
     tracked_by_event_id = {row["espn_event_id"]: row for row in await asyncio.to_thread(db.list_tracked_events)}
-    postseason_widened = resolve_sports_autorecord_postseason_enabled()
     priority = resolve_dvr_server_priority()
 
     now = time.time()
@@ -150,16 +147,6 @@ async def sync_sports_autorecord() -> None:
         for game in schedule:
             if game["start_time"] <= now:
                 continue
-            is_postseason = game.get("season_type") == _POSTSEASON_SEASON_TYPE
-            # A favorited team's own postseason games always record. The
-            # postseason toggle only matters for widening scope to
-            # non-favorited teams, which this module doesn't do (every game
-            # considered here already belongs to an explicitly favorited or
-            # top-25 team) - kept as an explicit no-op branch so the intent
-            # is visible rather than silently absent.
-            if is_postseason and not postseason_widened:
-                pass
-
             seen_event_ids.add(game["event_id"])
             await _sync_one_event(
                 fav,

@@ -17,7 +17,6 @@ export interface AppSettings {
 	allow_self_signup: string;
 	sports_autorecord_enabled: string;
 	sports_autorecord_top25_enabled: string;
-	sports_autorecord_postseason_enabled: string;
 	hdhomerun_free_series_workaround_enabled: string;
 }
 
