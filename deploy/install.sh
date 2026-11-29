@@ -445,24 +445,11 @@ print_completion() {
   printf 'Rerun this installer later to fast-forward, rebuild, and restart HDHR Open.\n'
 }
 
-install_sudoers_restart() {
-  local sudoers_file="/etc/sudoers.d/hdhr-open-restart"
-  local restart_script="$INSTALL_DIR/deploy/restart.sh"
-  # Make the restart wrapper executable.
-  chmod 755 "$restart_script"
-  # Write a targeted sudoers rule granting only this one script, no-password.
-  # visudo -c validates the syntax before it's put in place.
-  local tmp_sudoers
-  tmp_sudoers="$(mktemp)"
-  printf '# HDHR Open: allow the service user to restart hdhr-open services only.\n' >"$tmp_sudoers"
-  printf '%s ALL=(root) NOPASSWD: %s\n' "$INSTALL_USER" "$restart_script" >>"$tmp_sudoers"
-  if visudo -c -f "$tmp_sudoers" >/dev/null 2>&1; then
-    sudo install -m 440 "$tmp_sudoers" "$sudoers_file"
-  else
-    rm -f "$tmp_sudoers"
-    fail "Generated sudoers file failed validation — not installing."
-  fi
-  rm -f "$tmp_sudoers"
+# Earlier versions let the service user run deploy/restart.sh as root without a
+# password. Nothing used it, and the service user can write that file, so it
+# amounted to passwordless root. Upgrades take the rule back out.
+remove_legacy_sudoers_rule() {
+  sudo rm -f /etc/sudoers.d/hdhr-open-restart
 }
 
 main() {
@@ -482,7 +469,7 @@ main() {
     configure_timezone_and_cors
   fi
   render_service_units
-  install_sudoers_restart
+  remove_legacy_sudoers_rule
   wait_for_health
   print_completion
 }
