@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatTime } from '$lib/player-helpers';
 	import { _ } from 'svelte-i18n';
 	import type { CommercialSegment } from '$lib/api';
 	import type { ThumbnailCue } from '$lib/vtt-parser';
@@ -54,18 +55,6 @@
 	const progressPercent = $derived(
 		duration && duration > 0 ? Math.min(100, Math.max(0, (displayPosition / duration) * 100)) : 0,
 	);
-
-	function formatTime(seconds: number): string {
-		if (isNaN(seconds) || seconds < 0) return '0:00';
-		const m = Math.floor(seconds / 60);
-		const s = Math.floor(seconds % 60);
-		const h = Math.floor(m / 60);
-		const remM = m % 60;
-		if (h > 0) {
-			return `${h}:${remM.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-		}
-		return `${m}:${s.toString().padStart(2, '0')}`;
-	}
 
 	const rightTimestampText = $derived.by<string>(() => {
 		if (isInProgress) {
