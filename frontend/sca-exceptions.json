@@ -14,13 +14,6 @@
 		"addedBy": "AndyG-0"
 	},
 	{
-		"id": "GHSA-g3hv-75wg-m249",
-		"package": "minimatch",
-		"reason": "Fixed only in minimatch>=11.0.1. eslint@10.15.0 and @eslint/config-array@0.23.6 have moved to minimatch ^11 (now resolved to 11.x), but @typescript-eslint/typescript-estree@8.72.x (latest) still pins minimatch ^10, so that path can't reach the fix by upgrading the parent. Forcing minimatch@11 under typescript-eslint isn't allowed by this project's policy. Dev-only lint tooling that only matches globs from this repo's own config, so the ReDoS input is never attacker-controlled. Re-evaluate when typescript-eslint moves to minimatch 11.",
-		"addedDate": "2026-11-01",
-		"addedBy": "AndyG-0"
-	},
-	{
 		"id": "GHSA-3r8g-jcqq-3p5j",
 		"package": "@sveltejs/kit",
 		"reason": "Fixed only in @sveltejs/kit 3.x, so the only forward fix is the SvelteKit 2->3 migration described under GHSA-pxg6-pf52-xh8x. Only affects apps that enable the experimental remote functions flag and use form, query or command remote functions. This app does not enable it and has no .remote.ts files.",
