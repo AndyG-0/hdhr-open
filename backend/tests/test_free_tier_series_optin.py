@@ -14,9 +14,9 @@ from fastapi.testclient import TestClient
 
 from app import config
 from app.api import dvr as dvr_api
-from app.api import dvr_rules
 from app.api._errors import install_error_handlers
 from app.auth import get_current_user
+from app.dvr import rule_engine
 from app.integrations import hdhomerun_client, hdhomerun_series_watch
 from app.storage import db
 
@@ -157,7 +157,7 @@ async def test_reconciliation_keeps_builtin_rule_when_disabled(client, hdhr, mon
     client.post("/api/dvr/recording-rules", json=_series_payload())
     assert len(db.list_recording_rules("builtin")) == 1
 
-    await dvr_rules.reconcile_hdhomerun_fallback_rules()
+    await rule_engine.reconcile_hdhomerun_fallback_rules()
 
     assert len(db.list_recording_rules("builtin")) == 1
     assert db.list_recording_rules("hdhomerun_series_watch") == []
@@ -185,7 +185,7 @@ async def test_reconciliation_migrates_free_tier_fallback_once_enabled(client, h
     )
 
     _enable_workaround(monkeypatch)
-    await dvr_rules.reconcile_hdhomerun_fallback_rules()
+    await rule_engine.reconcile_hdhomerun_fallback_rules()
 
     assert db.list_recording_rules("builtin") == []
     assert len(db.list_recording_rules("hdhomerun_series_watch")) == 1
