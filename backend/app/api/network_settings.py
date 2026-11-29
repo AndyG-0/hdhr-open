@@ -28,8 +28,7 @@ from app.storage.db import (
 router = APIRouter(prefix="/api/network-settings", tags=["network-settings"], dependencies=[Depends(get_current_user)])
 
 # Display name + starter settings for each known connection type. This app
-# only ever has these four fixed connections, so a static table is enough —
-# no need for a dynamic plugin-class-by-type lookup.
+# only ever has these four fixed connections, so a static table is enough.
 KNOWN_INTEGRATION_TYPES: dict[str, dict[str, Any]] = {
     "hdhomerun": {
         "name": "HDHomeRun",

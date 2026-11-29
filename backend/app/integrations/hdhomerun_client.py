@@ -1,4 +1,4 @@
-"""HDHomeRun HTTP client for the HDHomeRun plugin.
+"""HDHomeRun tuner and DVR HTTP client.
 
 Two independent, unauthenticated local-network devices are involved: the
 tuner itself (channel lineup, per-tuner signal status) and, optionally, a
@@ -838,7 +838,7 @@ def _recording_dict(entry: dict[str, Any]) -> dict[str, Any]:
         "category_type": _classify_hdhomerun_category(entry),
         # Marks this as a real DVR file entry (as opposed to the
         # synthesized "currently airing, no file yet" placeholders
-        # HDHomeRunPlugin.get_detail() adds from recording rules) — only
+        # added from recording rules) — only
         # these are seekable, since seeking needs an actual file/URL on the
         # DVR to -ss into, not a bare live tuner stream.
         "is_dvr_file": True,

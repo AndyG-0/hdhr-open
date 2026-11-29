@@ -12,7 +12,7 @@ import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from app.api._hdhomerun_settings import get_hdhomerun_settings
 from app.api.dvr import _format_builtin_recording
@@ -90,6 +90,15 @@ class PromoteWatchRequest(BaseModel):
     original_air_date: str | None = None
     category: str | None = None
     end_ts: float | None = None
+
+    @field_validator("image_url")
+    @classmethod
+    def _web_image_only(cls, value: str | None) -> str | None:
+        # Artwork is optional, so an unusable URL is dropped rather than
+        # failing the recording.
+        if value and len(value) <= 2048 and value.startswith(("http://", "https://")):
+            return value
+        return None
 
 
 @router.post("/{session_id}/promote", dependencies=[Depends(_require_own_session)])

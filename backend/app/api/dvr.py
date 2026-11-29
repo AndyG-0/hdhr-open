@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from app.api._dvr_shared import _get_hdhomerun_settings_safe
@@ -119,7 +119,7 @@ def _format_builtin_recording(r: dict[str, Any]) -> dict[str, Any]:
         "record_end": end_ts,
         "duration_seconds": duration,
         "file_size_bytes": r.get("file_size_bytes"),
-        "play_url": r.get("file_path") or f"/recorded/{r['id']}",
+        "play_url": f"/recorded/{r['id']}",
         "image_url": image_url,
         "has_captions": bool(r.get("has_captions")),
         "video_codec": r.get("video_codec"),
@@ -207,7 +207,8 @@ async def _gather_recordings(*, search: str | None, limit: int | None, offset: i
             for rec in official_recs:
                 if search and not _matches_search(rec, search):
                     continue
-                rec_copy = dict(rec)
+                # cmd_url is the device-side delete endpoint; no client needs it.
+                rec_copy = {k: v for k, v in rec.items() if k != "cmd_url"}
                 rec_copy.setdefault("provider", "hdhomerun")
                 results.append(rec_copy)
         except Exception:
@@ -229,9 +230,6 @@ async def _gather_recordings(*, search: str | None, limit: int | None, offset: i
 async def list_duplicate_recordings():
     recordings = await _gather_recordings(search=None, limit=None, offset=0)
     groups = duplicates.find_duplicate_groups(recordings, now=time.time())
-    for group in groups:
-        # cmd_url is the device-side delete endpoint; the UI doesn't need it.
-        group["recordings"] = [{k: v for k, v in r.items() if k != "cmd_url"} for r in group["recordings"]]
     return groups
 
 
@@ -250,9 +248,7 @@ async def get_recording_poster(recording_id: str):
                 return FileResponse(poster, media_type="image/jpeg")
 
     image_url = rec.get("image_url")
-    if image_url:
-        from fastapi.responses import RedirectResponse
-
+    if image_url and image_url.startswith(("http://", "https://")):
         return RedirectResponse(image_url)
 
     raise HTTPException(status_code=404, detail="No poster available for this recording")

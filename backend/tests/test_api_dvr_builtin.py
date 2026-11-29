@@ -2497,3 +2497,74 @@ def test_bulk_delete_official_recording(client, tmp_db, monkeypatch):
 
 def test_bulk_delete_rejects_empty_list(client, tmp_db):
     assert client.post("/api/dvr/recordings/bulk-delete", json={"recording_ids": []}).status_code == 422
+
+
+# --- nothing server-side leaks into responses ---------------------------------
+
+
+def test_recordings_do_not_expose_server_paths(client, tmp_db, tmp_path):
+    video = tmp_path / "hidden.ts"
+    video.write_bytes(b"video")
+    db.create_recording(
+        {
+            "id": "rec_hidden",
+            "title": "Hidden",
+            "channel_id": "4.1",
+            "channel_name_snapshot": "NBC",
+            "file_path": str(video),
+            "start_ts": 1000.0,
+            "end_ts": 2000.0,
+            "status": "completed",
+        }
+    )
+
+    response = client.get("/api/dvr/recordings")
+
+    assert str(tmp_path) not in response.text
+    play_url = response.json()[0]["play_url"]
+    assert play_url == "/recorded/rec_hidden"
+    # Clients send play_url back on its own, without the recording id.
+    settings = {"tuner_host": "hdhomerun.local", "dvr_host": "dvr.local"}
+    assert dvr_streaming._resolve_target_media_url(settings, play_url) == str(video)
+    assert dvr_streaming._resolve_target_media_url(settings, play_url, provider="builtin") == str(video)
+
+
+def test_recordings_do_not_expose_the_device_delete_url(client, tmp_db, monkeypatch):
+    from app.integrations import hdhomerun_client
+
+    db.save_network_integration("hdhomerun", "hdhomerun", "HDHomeRun", {"dvr_host": "dvr.local", "dvr_port": 50000})
+    monkeypatch.setattr(
+        hdhomerun_client,
+        "fetch_dvr_recordings",
+        AsyncMock(return_value=[{"recording_id": "off_1", "title": "T", "cmd_url": "http://dvr/cmd?id=1"}]),
+    )
+
+    recordings = client.get("/api/dvr/recordings").json()
+
+    assert [r["recording_id"] for r in recordings] == ["off_1"]
+    assert "cmd_url" not in recordings[0]
+
+
+@pytest.mark.parametrize("image_url", ["javascript:alert(1)", "//evil.example/x.jpg", "file:///etc/passwd"])
+def test_poster_only_redirects_to_web_urls(client, tmp_db, image_url):
+    db.create_recording(
+        {
+            "id": "rec_img",
+            "title": "T",
+            "channel_id": "4.1",
+            "channel_name_snapshot": "NBC",
+            "start_ts": 1.0,
+            "file_path": "/nonexistent/rec_img.ts",
+            "status": "failed",
+            "image_url": image_url,
+        }
+    )
+    response = client.get("/api/dvr/recordings/rec_img/poster.jpg", follow_redirects=False)
+    assert response.status_code == 404
+
+
+def test_promote_drops_non_web_artwork():
+    from app.api.watch import PromoteWatchRequest
+
+    assert PromoteWatchRequest(image_url="javascript:alert(1)").image_url is None
+    assert PromoteWatchRequest(image_url="https://img.example/x.jpg").image_url == "https://img.example/x.jpg"
