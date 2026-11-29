@@ -111,12 +111,10 @@ public struct TVServerConnectionFields: View {
     /// shared with iOS; this just re-checks that nothing changed out from
     /// under it before committing.
     private func attemptAutoConnect(for input: String) async {
-        guard isEditingServer else { return }
-        guard let url = await settingsViewModel.attemptAutoConnect(
+        guard isEditingServer, let url = await settingsViewModel.attemptAutoConnect(
             for: input,
             currentServerURLString: serverDiscovery.serverURLString
-        ) else { return }
-        guard input == serverURLInput else { return }
+        ), input == serverURLInput else { return }
         await environment.setServerURL(url)
         isEditingServer = false
     }

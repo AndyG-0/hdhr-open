@@ -59,8 +59,8 @@ async def lifespan(app: FastAPI):
     if db_existed and not SECRET_KEY_PATH.exists():
         logger.warning(
             "SECRET_KEY_PATH (%s) does not exist, but DB_PATH (%s) does — a new encryption key is "
-            "about to be generated. Any previously-stored encrypted secrets (API keys, CalDAV/iCloud "
-            "passwords, etc.) will fail to decrypt. If this follows a container/deployment recreation, "
+            "about to be generated. Any previously-stored encrypted secrets (API keys, passwords, "
+            "etc.) will fail to decrypt. If this follows a container/deployment recreation, "
             "check whether SECRET_KEY_PATH is pointed at the same persistent volume as DB_PATH.",
             SECRET_KEY_PATH,
             DB_PATH,

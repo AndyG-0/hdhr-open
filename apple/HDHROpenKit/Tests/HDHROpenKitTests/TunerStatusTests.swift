@@ -5,9 +5,9 @@ final class TunerStatusTests: XCTestCase {
     // MARK: - TunerViewerInfo
 
     func testDecodeTunerViewerInfoAllFields() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"user_name": "andy", "client_ip": "192.168.1.20"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let viewer = try JSONDecoder().decode(TunerViewerInfo.self, from: json)
         XCTAssertEqual(viewer.userName, "andy")
@@ -15,18 +15,18 @@ final class TunerStatusTests: XCTestCase {
     }
 
     func testDecodeTunerViewerInfoMissingClientIp() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"user_name": "andy"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let viewer = try JSONDecoder().decode(TunerViewerInfo.self, from: json)
         XCTAssertNil(viewer.clientIp)
     }
 
     func testEncodeDecodeTunerViewerInfoRoundTrip() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"user_name": "guest", "client_ip": null}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let viewer = try JSONDecoder().decode(TunerViewerInfo.self, from: json)
         let data = try JSONEncoder().encode(viewer)
         let redecoded = try JSONDecoder().decode(TunerViewerInfo.self, from: data)
@@ -37,12 +37,12 @@ final class TunerStatusTests: XCTestCase {
     // MARK: - TunerClientInfo
 
     func testDecodeTunerClientInfoAllFieldsPresent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "type": "browser",
             "name": "Chrome",
             "ip": "192.168.1.20",
-            "hostname": "andys-mac",
+            "hostname": "test-mac",
             "details": "Chrome 120 on macOS",
             "recording_id": "rec_1",
             "scheduled_id": "sched_1",
@@ -51,13 +51,13 @@ final class TunerStatusTests: XCTestCase {
                 {"user_name": "andy", "client_ip": "192.168.1.20"}
             ]
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let client = try JSONDecoder().decode(TunerClientInfo.self, from: json)
         XCTAssertEqual(client.type, "browser")
         XCTAssertEqual(client.name, "Chrome")
         XCTAssertEqual(client.ip, "192.168.1.20")
-        XCTAssertEqual(client.hostname, "andys-mac")
+        XCTAssertEqual(client.hostname, "test-mac")
         XCTAssertEqual(client.details, "Chrome 120 on macOS")
         XCTAssertEqual(client.recordingId, "rec_1")
         XCTAssertEqual(client.scheduledId, "sched_1")
@@ -67,7 +67,7 @@ final class TunerStatusTests: XCTestCase {
     }
 
     func testDecodeTunerClientInfoOptionalFieldsAbsent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "type": "hdhomerun",
             "name": "Native",
@@ -75,7 +75,7 @@ final class TunerStatusTests: XCTestCase {
             "is_recording": false,
             "viewers": []
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let client = try JSONDecoder().decode(TunerClientInfo.self, from: json)
         XCTAssertNil(client.ip)
@@ -87,7 +87,7 @@ final class TunerStatusTests: XCTestCase {
     }
 
     func testEncodeDecodeTunerClientInfoRoundTrip() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "type": "browser",
             "name": "Safari",
@@ -99,7 +99,7 @@ final class TunerStatusTests: XCTestCase {
             "is_recording": true,
             "viewers": []
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let client = try JSONDecoder().decode(TunerClientInfo.self, from: json)
         let data = try JSONEncoder().encode(client)
@@ -112,9 +112,9 @@ final class TunerStatusTests: XCTestCase {
     // MARK: - TunerWarningInfo
 
     func testDecodeTunerWarningInfo() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"severity": "warning", "message": "Weak signal"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let warning = try JSONDecoder().decode(TunerWarningInfo.self, from: json)
         XCTAssertEqual(warning.severity, "warning")
@@ -132,7 +132,7 @@ final class TunerStatusTests: XCTestCase {
     // MARK: - HDHomeRunTuner
 
     func testDecodeHDHomeRunTunerInUseAllFields() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "index": 0,
             "resource": "/tuner0",
@@ -153,7 +153,7 @@ final class TunerStatusTests: XCTestCase {
             "symbol_quality_percent": 95,
             "network_rate_bps": 19200000
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let tuner = try JSONDecoder().decode(HDHomeRunTuner.self, from: json)
         XCTAssertEqual(tuner.id, 0)
@@ -173,13 +173,13 @@ final class TunerStatusTests: XCTestCase {
     }
 
     func testDecodeHDHomeRunTunerIdleAllOptionalFieldsAbsent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "index": 1,
             "resource": null,
             "in_use": false
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let tuner = try JSONDecoder().decode(HDHomeRunTuner.self, from: json)
         XCTAssertEqual(tuner.id, 1)
@@ -197,31 +197,31 @@ final class TunerStatusTests: XCTestCase {
     }
 
     func testHDHomeRunTunerFormattedRateMbpsWithNilBps() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"index": 2, "in_use": false, "network_rate_bps": null}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let tuner = try JSONDecoder().decode(HDHomeRunTuner.self, from: json)
         XCTAssertEqual(tuner.formattedRateMbps, "0.0 Mbps")
     }
 
     func testHDHomeRunTunerFormattedRateMbpsWithZeroBps() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"index": 3, "in_use": false, "network_rate_bps": 0}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let tuner = try JSONDecoder().decode(HDHomeRunTuner.self, from: json)
         XCTAssertEqual(tuner.formattedRateMbps, "0.0 Mbps")
     }
 
     func testHDHomeRunTunerFormattedRateMbpsRounding() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"index": 4, "in_use": true, "network_rate_bps": 1234567}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let tuner = try JSONDecoder().decode(HDHomeRunTuner.self, from: json)
         XCTAssertEqual(tuner.formattedRateMbps, "1.2 Mbps")
     }
 
     func testEncodeDecodeHDHomeRunTunerRoundTrip() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "index": 5,
             "resource": "/tuner5",
@@ -236,7 +236,7 @@ final class TunerStatusTests: XCTestCase {
             "symbol_quality_percent": 90,
             "network_rate_bps": 5000000
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let tuner = try JSONDecoder().decode(HDHomeRunTuner.self, from: json)
         let data = try JSONEncoder().encode(tuner)
@@ -249,14 +249,14 @@ final class TunerStatusTests: XCTestCase {
     // MARK: - HDHomeRunTunerInfo
 
     func testDecodeHDHomeRunTunerInfoAllFields() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "friendly_name": "HDHomeRun Flex 4K",
             "model_number": "HDFX-4K",
             "firmware_version": "20240101",
             "tuner_count": 4
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let info = try JSONDecoder().decode(HDHomeRunTunerInfo.self, from: json)
         XCTAssertEqual(info.friendlyName, "HDHomeRun Flex 4K")
@@ -266,9 +266,9 @@ final class TunerStatusTests: XCTestCase {
     }
 
     func testDecodeHDHomeRunTunerInfoOptionalFieldsAbsent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"friendly_name": "HDHomeRun"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let info = try JSONDecoder().decode(HDHomeRunTunerInfo.self, from: json)
         XCTAssertNil(info.modelNumber)
@@ -277,9 +277,9 @@ final class TunerStatusTests: XCTestCase {
     }
 
     func testEncodeDecodeHDHomeRunTunerInfoRoundTrip() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"friendly_name": "HDHomeRun Prime", "model_number": "HDHR3-CC", "firmware_version": "20230101", "tuner_count": 3}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let info = try JSONDecoder().decode(HDHomeRunTunerInfo.self, from: json)
         let data = try JSONEncoder().encode(info)
         let redecoded = try JSONDecoder().decode(HDHomeRunTunerInfo.self, from: data)
@@ -290,7 +290,7 @@ final class TunerStatusTests: XCTestCase {
     // MARK: - HDHomeRunDvrInfo
 
     func testDecodeHDHomeRunDvrInfoAllFields() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "friendly_name": "HDHomeRun DVR",
             "version": "20240601",
@@ -298,7 +298,7 @@ final class TunerStatusTests: XCTestCase {
             "is_builtin": true,
             "provider": "hdhomerun"
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let dvr = try JSONDecoder().decode(HDHomeRunDvrInfo.self, from: json)
         XCTAssertEqual(dvr.friendlyName, "HDHomeRun DVR")
@@ -309,9 +309,9 @@ final class TunerStatusTests: XCTestCase {
     }
 
     func testDecodeHDHomeRunDvrInfoOptionalFieldsAbsent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"friendly_name": "Unknown DVR"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let dvr = try JSONDecoder().decode(HDHomeRunDvrInfo.self, from: json)
         XCTAssertNil(dvr.version)
@@ -321,25 +321,25 @@ final class TunerStatusTests: XCTestCase {
     }
 
     func testHDHomeRunDvrInfoFormattedFreeSpaceUnknownWhenNil() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"friendly_name": "DVR"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let dvr = try JSONDecoder().decode(HDHomeRunDvrInfo.self, from: json)
         XCTAssertEqual(dvr.formattedFreeSpace, "Unknown")
     }
 
     func testHDHomeRunDvrInfoFormattedFreeSpaceUnknownWhenZero() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"friendly_name": "DVR", "free_space_bytes": 0}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let dvr = try JSONDecoder().decode(HDHomeRunDvrInfo.self, from: json)
         XCTAssertEqual(dvr.formattedFreeSpace, "Unknown")
     }
 
     func testHDHomeRunDvrInfoFormattedFreeSpaceInGB() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"friendly_name": "DVR", "free_space_bytes": 53687091200}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         // 53687091200 bytes = 50 GB
         let dvr = try JSONDecoder().decode(HDHomeRunDvrInfo.self, from: json)
         XCTAssertEqual(dvr.formattedFreeSpace, "50.0 GB free")
@@ -348,18 +348,18 @@ final class TunerStatusTests: XCTestCase {
     func testHDHomeRunDvrInfoFormattedFreeSpaceInTB() throws {
         // 1100 GiB in bytes, which is >= 1000 GB threshold, so formatted in TB.
         let bytes = Int64(1100.0 * 1_073_741_824.0)
-        let json = """
+        let json = try XCTUnwrap("""
         {"friendly_name": "DVR", "free_space_bytes": \(bytes)}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let dvr = try JSONDecoder().decode(HDHomeRunDvrInfo.self, from: json)
         XCTAssertTrue(dvr.formattedFreeSpace.hasSuffix("TB free"))
         XCTAssertEqual(dvr.formattedFreeSpace, "1.07 TB free")
     }
 
     func testEncodeDecodeHDHomeRunDvrInfoRoundTrip() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"friendly_name": "DVR", "version": "1.0", "free_space_bytes": 1000000, "is_builtin": false, "provider": "custom"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let dvr = try JSONDecoder().decode(HDHomeRunDvrInfo.self, from: json)
         let data = try JSONEncoder().encode(dvr)
         let redecoded = try JSONDecoder().decode(HDHomeRunDvrInfo.self, from: data)

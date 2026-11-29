@@ -54,7 +54,7 @@ class LoginRequest(BaseModel):
     # Set by native clients (iOS/tvOS/Android/Android TV) that can't rely on
     # a cookie jar to additionally mint a bearer token for this login, valid
     # until revoked via DELETE /api/users/me/tokens/{id}. The value is a
-    # human-readable label for that token ("Andy's iPhone"), shown back in
+    # human-readable label for that token ("Living Room iPhone"), shown back in
     # GET /api/users/me/tokens.
     token_name: str | None = None
 

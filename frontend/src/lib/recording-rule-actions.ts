@@ -118,3 +118,26 @@ export function findNewFallbackRule(
 	const newlyCreated = updatedRules.filter((r) => !previousIds.has(r.RecordingRuleID));
 	return newlyCreated.find((r) => r.fallback_reason || r.FallbackReason) ?? null;
 }
+
+// Mirrors backend app.integrations.hdhomerun_series_watch.FREE_TIER_SERIES_FALLBACK_REASON:
+// a recurring rule skipped the HDHomeRun DVR because the account is free and
+// the admin hasn't opted in to the series workaround.
+export const FREE_TIER_SERIES_FALLBACK_REASON = 'hdhomerun_free_tier_series';
+
+function isFreeTierSeriesFallback(rule: HDHomeRunRecordingRule): boolean {
+	return (rule.fallback_reason || rule.FallbackReason) === FREE_TIER_SERIES_FALLBACK_REASON;
+}
+
+/** i18n key for the "scheduled on Built-in instead" notice, by fallback reason. */
+export function fallbackNotificationKey(rule: HDHomeRunRecordingRule): string {
+	return isFreeTierSeriesFallback(rule)
+		? 'hdhomerun.detail.fallback_notification_free_tier_series'
+		: 'hdhomerun.detail.fallback_notification';
+}
+
+/** i18n key for the fallback badge tooltip, by fallback reason. */
+export function fallbackTooltipKey(rule: HDHomeRunRecordingRule): string {
+	return isFreeTierSeriesFallback(rule)
+		? 'hdhomerun.detail.fallback_tooltip_free_tier_series'
+		: 'hdhomerun.detail.fallback_tooltip';
+}

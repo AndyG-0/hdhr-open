@@ -1,0 +1,85 @@
+name: Bug report
+description: Report something that's broken
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please search [existing issues](https://github.com/AndyG-0/hdhr-open/issues) first.
+        Questions and setup help go in [Discussions → Q&A](https://github.com/AndyG-0/hdhr-open/discussions/categories/q-a).
+        HDHR Open isn't affiliated with SiliconDust, so please don't send these reports to SiliconDust support.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Web app (frontend)
+        - Backend / API
+        - Built-in DVR
+        - HDHomeRun DVR integration
+        - Guide data (XMLTV / Schedules Direct / HDHomeRun Cloud)
+        - Android app
+        - iOS / tvOS app
+        - Docker / deployment
+        - Docs
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of what's wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to …
+        2. Click …
+        3. See error
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: HDHR Open version
+      description: Release tag or image tag, e.g. v0.12.1. If you're running from source, give the commit SHA.
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How do you run it?
+      options:
+        - Docker (docker-compose.prod.yml / GHCR images)
+        - Docker (built from source)
+        - Barebones install
+        - Local dev (./dev.sh)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: tuner
+    attributes:
+      label: HDHomeRun model and account type
+      description: e.g. HDHR5-4K (FLEX 4K), free account / DVR subscription
+  - type: input
+    id: platform
+    attributes:
+      label: Client platform
+      description: Browser and version, or iOS / tvOS / Android version
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant output from `docker compose logs backend` or the browser console. Remove anything private first.
+      render: shell

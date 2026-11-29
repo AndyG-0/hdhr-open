@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or help with setup
+    url: https://github.com/AndyG-0/hdhr-open/discussions/categories/q-a
+    about: Ask in Discussions → Q&A. Issues are for bugs and concrete feature requests.
+  - name: Documentation
+    url: https://andyg-0.github.io/hdhr-open/
+    about: Install, configuration, DVR, and troubleshooting guides.
+  - name: Security vulnerability
+    url: https://github.com/AndyG-0/hdhr-open/security/advisories/new
+    about: Report security issues privately, not as a public issue.

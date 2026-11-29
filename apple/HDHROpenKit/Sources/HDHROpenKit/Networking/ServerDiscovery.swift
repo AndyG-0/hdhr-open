@@ -66,14 +66,12 @@ public final class ServerDiscovery: ObservableObject {
         browser.browseResultsChangedHandler = { [weak self] results, _ in
             guard let self else { return }
             for result in results {
-                if case let .service(name, _, _, _) = result.endpoint {
-                    if name.lowercased().contains("hdhr") || name.lowercased().contains("homerun") {
-                        Task { @MainActor in
-                            if let url = URL(string: "http://\(name).local:8000") {
-                                let server = DiscoveredServer(name: name, url: url)
-                                if !self.discoveredServers.contains(where: { $0.id == server.id }) {
-                                    self.discoveredServers.append(server)
-                                }
+                if case let .service(name, _, _, _) = result.endpoint, name.lowercased().contains("hdhr") || name.lowercased().contains("homerun") {
+                    Task { @MainActor in
+                        if let url = URL(string: "http://\(name).local:8000") {
+                            let server = DiscoveredServer(name: name, url: url)
+                            if !self.discoveredServers.contains(where: { $0.id == server.id }) {
+                                self.discoveredServers.append(server)
                             }
                         }
                     }

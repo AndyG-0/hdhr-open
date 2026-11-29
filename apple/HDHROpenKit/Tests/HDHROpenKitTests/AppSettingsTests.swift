@@ -5,13 +5,13 @@ final class AppSettingsTests: XCTestCase {
     // MARK: - AppSettings
 
     func testDecodeAppSettingsAllFieldsPresent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "timezone": "America/Los_Angeles",
             "guide_provider_priority": "schedules_direct",
             "dvr_server_priority": "hdhomerun"
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let settings = try JSONDecoder().decode(AppSettings.self, from: json)
         XCTAssertEqual(settings.timezone, "America/Los_Angeles")
@@ -20,7 +20,7 @@ final class AppSettingsTests: XCTestCase {
     }
 
     func testDecodeAppSettingsAllFieldsAbsent() throws {
-        let json = "{}".data(using: .utf8)!
+        let json = try XCTUnwrap("{}".data(using: .utf8))
 
         let settings = try JSONDecoder().decode(AppSettings.self, from: json)
         XCTAssertNil(settings.timezone)
@@ -29,13 +29,13 @@ final class AppSettingsTests: XCTestCase {
     }
 
     func testDecodeAppSettingsExplicitNulls() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "timezone": null,
             "guide_provider_priority": null,
             "dvr_server_priority": null
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let settings = try JSONDecoder().decode(AppSettings.self, from: json)
         XCTAssertNil(settings.timezone)
@@ -70,7 +70,7 @@ final class AppSettingsTests: XCTestCase {
     // MARK: - HDHomeRunTranscodePreset
 
     func testDecodeHDHomeRunTranscodePreset() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "id": "preset_720p",
             "label": "720p",
@@ -79,7 +79,7 @@ final class AppSettingsTests: XCTestCase {
             "output_args": ["-vf", "scale=1280:720"],
             "hardware": true
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let preset = try JSONDecoder().decode(HDHomeRunTranscodePreset.self, from: json)
         XCTAssertEqual(preset.id, "preset_720p")
@@ -91,7 +91,7 @@ final class AppSettingsTests: XCTestCase {
     }
 
     func testEncodeDecodeHDHomeRunTranscodePresetRoundTrip() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "id": "preset_cpu",
             "label": "Software",
@@ -100,7 +100,7 @@ final class AppSettingsTests: XCTestCase {
             "output_args": ["-c:v", "libx264"],
             "hardware": false
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let preset = try JSONDecoder().decode(HDHomeRunTranscodePreset.self, from: json)
         let data = try JSONEncoder().encode(preset)
@@ -114,13 +114,13 @@ final class AppSettingsTests: XCTestCase {
     // MARK: - HWAccelDiagnostics
 
     func testDecodeHWAccelDiagnosticsWithSampleError() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "device": "videotoolbox",
             "summary": ["Hardware acceleration available", "Encoder: h264_videotoolbox"],
             "sample_error": "Failed to open encoder"
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let diagnostics = try JSONDecoder().decode(HWAccelDiagnostics.self, from: json)
         XCTAssertEqual(diagnostics.device, "videotoolbox")
@@ -129,12 +129,12 @@ final class AppSettingsTests: XCTestCase {
     }
 
     func testDecodeHWAccelDiagnosticsWithoutSampleError() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "device": "none",
             "summary": []
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let diagnostics = try JSONDecoder().decode(HWAccelDiagnostics.self, from: json)
         XCTAssertEqual(diagnostics.device, "none")
@@ -145,7 +145,7 @@ final class AppSettingsTests: XCTestCase {
     // MARK: - NetworkIntegration / AnyCodable
 
     func testDecodeNetworkIntegrationWithMixedSettingsTypes() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "id": "int_1",
             "type": "webhook",
@@ -160,7 +160,7 @@ final class AppSettingsTests: XCTestCase {
                 "extra": null
             }
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let integration = try JSONDecoder().decode(NetworkIntegration.self, from: json)
         XCTAssertEqual(integration.id, "int_1")
@@ -177,9 +177,9 @@ final class AppSettingsTests: XCTestCase {
     }
 
     func testNetworkIntegrationIdentifiable() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"id": "int_2", "type": "syslog", "name": "Syslog", "settings": {}}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let integration = try JSONDecoder().decode(NetworkIntegration.self, from: json)
         XCTAssertEqual(integration.id, "int_2")
@@ -188,9 +188,9 @@ final class AppSettingsTests: XCTestCase {
     // MARK: - NetworkTestConnectionResult
 
     func testDecodeNetworkTestConnectionResultSuccess() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"ok": true, "detail": "Connected in 42ms", "error": null}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let result = try JSONDecoder().decode(NetworkTestConnectionResult.self, from: json)
         XCTAssertTrue(result.ok)
@@ -199,9 +199,9 @@ final class AppSettingsTests: XCTestCase {
     }
 
     func testDecodeNetworkTestConnectionResultFailureMinimal() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"ok": false, "error": "Connection refused"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let result = try JSONDecoder().decode(NetworkTestConnectionResult.self, from: json)
         XCTAssertFalse(result.ok)

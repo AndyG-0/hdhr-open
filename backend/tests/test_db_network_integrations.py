@@ -81,9 +81,8 @@ def test_list_network_integrations_returns_all_by_default(tmp_db):
 
 
 def test_list_network_integrations_filters_by_type(tmp_db):
-    # dashboard.yaml (read by migration 007, which runs as part of tmp_db's
-    # db.init_db()) may already define its own container widgets — this only
-    # asserts that "pihole" is excluded and our own rows are present.
+    # Only asserts that "pihole" is excluded and our own rows are present, so
+    # it stays correct if other rows of the same type already exist.
     db.save_network_integration("pihole", "pihole", "Pi-hole", {"host": "pi.local"})
     db.save_network_integration("container-abc12345", "container", "Docker Test Host", {"engine": "docker"})
     db.save_network_integration("container-def67890", "container", "Podman Test Host", {"engine": "podman"})

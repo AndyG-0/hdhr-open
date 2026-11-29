@@ -23,7 +23,7 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 
-/** CC-6: seeking (scrub bar, skip forward/back) previously bypassed
+/** Seeking (scrub bar, skip forward/back) previously bypassed
  * PlayerViewModel entirely by calling PlayerEngine directly, so live-cue
  * alignment went stale until the next 1.5s poll tick. These tests exercise
  * PlayerViewModel's seek/skipForward/skipBackward wrappers, which must
@@ -154,7 +154,7 @@ class PlayerViewModelSeekResyncTest {
 
     @Test
     fun `stretch cursor re-anchors to now each call instead of drifting across separate polls`() {
-        // CC-11 regression test, mirroring web's CC-13 fix/test: without
+        // Regression test, mirroring web's equivalent fix/test: without
         // resetting nextStretchSlotAbsolute to "now" at the top of every
         // alignLiveCues call, the cursor advances by LIVE_CUE_STRETCH_SECONDS
         // per newly-stretched cue and never resets between separate polls, so
@@ -186,9 +186,9 @@ class PlayerViewModelSeekResyncTest {
 
     @Test
     fun `stale cues beyond the max-catchup cap are left unstretched instead of queued forever`() {
-        // CC-11: a huge backlog (e.g. first poll after enabling captions
+        // A huge backlog (e.g. first poll after enabling captions
         // mid-show) must not hand out ever-later slots without bound -
-        // mirrors web's LIVE_CUE_MAX_CATCHUP_SECONDS cap from CC-13.
+        // mirrors web's LIVE_CUE_MAX_CATCHUP_SECONDS cap.
         val vm = newViewModel()
         vm.playerEngine.loadMedia(url = "http://example.com/live.m3u8", isLive = true, isSeekable = true)
 

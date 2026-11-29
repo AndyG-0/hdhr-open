@@ -5,7 +5,7 @@ final class ChannelTests: XCTestCase {
     // MARK: - HDHomeRunChannel
 
     func testDecodeHDHomeRunChannelAllFieldsPresent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "channel_number": "7.1",
             "name": "KIRO-DT",
@@ -24,7 +24,7 @@ final class ChannelTests: XCTestCase {
                 "end": 1700005400
             }
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let channel = try JSONDecoder().decode(HDHomeRunChannel.self, from: json)
         XCTAssertEqual(channel.channelNumber, "7.1")
@@ -38,7 +38,7 @@ final class ChannelTests: XCTestCase {
     }
 
     func testDecodeHDHomeRunChannelOptionalFieldsAbsent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "channel_number": "9.1",
             "name": "KCTS",
@@ -46,7 +46,7 @@ final class ChannelTests: XCTestCase {
             "is_drm": true,
             "stream_url": "http://192.168.1.50:5004/auto/v9.1"
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let channel = try JSONDecoder().decode(HDHomeRunChannel.self, from: json)
         XCTAssertNil(channel.playbackUrl)
@@ -110,7 +110,7 @@ final class ChannelTests: XCTestCase {
     // MARK: - HDHomeRunChannelsResponse
 
     func testDecodeHDHomeRunChannelsResponse() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "channels": [
                 {"channel_number": "5.1", "name": "KING-DT", "is_hd": true, "is_drm": false, "stream_url": "http://x/1"},
@@ -118,7 +118,7 @@ final class ChannelTests: XCTestCase {
             ],
             "guide_available": true
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let response = try JSONDecoder().decode(HDHomeRunChannelsResponse.self, from: json)
         XCTAssertEqual(response.channels.count, 2)
@@ -126,9 +126,9 @@ final class ChannelTests: XCTestCase {
     }
 
     func testHDHomeRunChannelsResponseEmptyChannelsAndUnavailableGuide() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"channels": [], "guide_available": false}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let response = try JSONDecoder().decode(HDHomeRunChannelsResponse.self, from: json)
         XCTAssertTrue(response.channels.isEmpty)
@@ -149,7 +149,7 @@ final class ChannelTests: XCTestCase {
     // MARK: - HDHomeRunFullGuideChannel
 
     func testDecodeHDHomeRunFullGuideChannel() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "channel_number": "5.1",
             "channel_name": "KING-DT",
@@ -158,7 +158,7 @@ final class ChannelTests: XCTestCase {
                 {"title": "Midday News", "start": 1700003600, "end": 1700007200}
             ]
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let channel = try JSONDecoder().decode(HDHomeRunFullGuideChannel.self, from: json)
         XCTAssertEqual(channel.id, "5.1")
@@ -169,9 +169,9 @@ final class ChannelTests: XCTestCase {
     }
 
     func testDecodeHDHomeRunFullGuideChannelEmptyAirings() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"channel_number": "9.1", "channel_name": "KCTS", "airings": []}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let channel = try JSONDecoder().decode(HDHomeRunFullGuideChannel.self, from: json)
         XCTAssertTrue(channel.airings.isEmpty)
@@ -192,7 +192,7 @@ final class ChannelTests: XCTestCase {
     // MARK: - HDHomeRunChannelSetting
 
     func testDecodeHDHomeRunChannelSettingAllFieldsPresent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "id": "cs_1",
             "channel_number": "5.1",
@@ -206,7 +206,7 @@ final class ChannelTests: XCTestCase {
             "sd_station_id": "12345",
             "sd_lineup_id": "USA-OTA-98005"
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let setting = try JSONDecoder().decode(HDHomeRunChannelSetting.self, from: json)
         XCTAssertEqual(setting.id, "cs_1")
@@ -221,7 +221,7 @@ final class ChannelTests: XCTestCase {
     }
 
     func testDecodeHDHomeRunChannelSettingOptionalFieldsAbsent() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "id": "cs_2",
             "channel_number": "9.1",
@@ -230,7 +230,7 @@ final class ChannelTests: XCTestCase {
             "is_favorite": false,
             "hidden": true
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let setting = try JSONDecoder().decode(HDHomeRunChannelSetting.self, from: json)
         XCTAssertNil(setting.guideProvider)
@@ -242,7 +242,7 @@ final class ChannelTests: XCTestCase {
     }
 
     func testEncodeDecodeHDHomeRunChannelSettingRoundTrip() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "id": "cs_3",
             "channel_number": "5.1",
@@ -256,7 +256,7 @@ final class ChannelTests: XCTestCase {
             "sd_station_id": null,
             "sd_lineup_id": null
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let setting = try JSONDecoder().decode(HDHomeRunChannelSetting.self, from: json)
         let data = try JSONEncoder().encode(setting)

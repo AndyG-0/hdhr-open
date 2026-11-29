@@ -19,3 +19,4 @@ android/*.keystore
 backend/hls_sessions/
 *.xcuserstate
 xcuserdata/
+android/local.properties

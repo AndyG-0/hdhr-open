@@ -20,7 +20,7 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 
-/** CC-2: the busy-tuner direct-HLS fallback now backs the stream with a
+/** The busy-tuner direct-HLS fallback now backs the stream with a
  * real (temporary) capture when the backend can arrange one, so this
  * exercises `playChannel`'s fallback branch (case 2) with a mocked
  * `APIClient` to confirm it picks up the returned recording metadata

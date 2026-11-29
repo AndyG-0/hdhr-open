@@ -17,6 +17,7 @@ export interface AppSettings {
 	sports_autorecord_enabled: string;
 	sports_autorecord_top25_enabled: string;
 	sports_autorecord_postseason_enabled: string;
+	hdhomerun_free_series_workaround_enabled: string;
 }
 
 // GET /api/discovery — see backend/app/api/discovery.py and
@@ -172,6 +173,10 @@ export interface HDHomeRunRecordingRule {
 	provider?: 'builtin' | 'hdhomerun' | 'hdhomerun_series_watch';
 	FallbackReason?: string | null;
 	fallback_reason?: string | null;
+	// Set on hdhomerun_series_watch rules while the admin's free-account series
+	// workaround opt-in is off: the watch is kept but no airings get scheduled.
+	Paused?: boolean;
+	paused?: boolean;
 }
 
 export interface RecordingRuleOptions {
@@ -473,7 +478,7 @@ export interface HDHomeRunRecordingDetail {
 	audio: HDHomeRunRecordingAudioInfo[];
 	has_captions: boolean;
 	transcode: HDHomeRunTranscodeInfo;
-	/** CC-14 secondary (CEA-608 channel 2) caption track status - "unknown"
+	/** Secondary (CEA-608 channel 2) caption track status - "unknown"
 	 * while still checking, "available"/"unavailable" once resolved, or null
 	 * for a finished recording (only live recordings run the channel-2
 	 * pipeline) or one where track 2 has never been requested. */

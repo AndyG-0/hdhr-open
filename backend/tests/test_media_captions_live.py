@@ -541,7 +541,7 @@ async def test_stop_live_captions_cancellation_terminates_process(monkeypatch, t
 
 
 async def test_run_live_caption_process_once_uses_channel_flag_and_output_path(monkeypatch, tmp_path):
-    # CC-14: channel 2 must decode CEA-608 field/channel 2 (`-2`), not the
+    # Channel 2 must decode CEA-608 field/channel 2 (`-2`), not the
     # default channel 1 (`-1`), and its cues land in the channel-2 sidecar.
     monkeypatch.setattr(shared, "HDHOMERUN_MEDIA_CACHE_DIR", tmp_path)
     output_path = tmp_path / "rec1.cc2.live.vtt"
@@ -580,7 +580,7 @@ async def test_run_live_caption_process_once_uses_channel_flag_and_output_path(m
 
 
 async def test_channel1_and_channel2_loops_run_independently(monkeypatch, tmp_path):
-    # CC-14: the two channels' supervision loops for the same recording_id
+    # The two channels' supervision loops for the same recording_id
     # must not collide on task/disabled-set bookkeeping.
     monkeypatch.setattr(shared, "HDHOMERUN_MEDIA_CACHE_DIR", tmp_path)
     monkeypatch.setattr(captions_live, "_LIVE_CAPTION_MIN_START_BYTES", 0)
@@ -611,7 +611,7 @@ async def test_channel1_and_channel2_loops_run_independently(monkeypatch, tmp_pa
 
 
 async def test_channel2_with_no_cues_reports_unavailable_after_grace_period(monkeypatch, tmp_path):
-    # CC-14: an absent channel-2 track isn't a crash - ccextractor stays
+    # An absent channel-2 track isn't a crash - ccextractor stays
     # alive and just never completes a cue - so this must resolve to
     # "unavailable" via the grace period rather than restarting forever.
     monkeypatch.setattr(shared, "HDHOMERUN_MEDIA_CACHE_DIR", tmp_path)

@@ -3,9 +3,8 @@ name: Android Release
 # Manual only - this builds and publishes a signed release APK, so it should
 # never fire on an ordinary push/PR. Requires ANDROID_KEYSTORE_BASE64,
 # ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD
-# repo secrets (a base64-encoded release keystore + its passwords) - none of
-# which have not been provisioned yet - no release keystore has been
-# generated for this project. Generate one and add it as these four repo
+# repo secrets (a base64-encoded release keystore + its passwords). None are
+# provisioned yet: generate a release keystore and add it as these four repo
 # secrets before running this workflow.
 on:
   workflow_dispatch:

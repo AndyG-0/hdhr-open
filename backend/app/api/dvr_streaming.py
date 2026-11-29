@@ -652,7 +652,7 @@ async def recording_detail(
             "transcode": transcode_info,
             # None until a client has actually requested the secondary
             # track (recording-captions.vtt?track=2), since starting its
-            # extraction loop just to answer this field would defeat CC-14's
+            # extraction loop just to answer this field would defeat its
             # on-demand/lazy design.
             "secondary_captions": captions_live.live_caption_track2_status(recording_id),
             # comskip never runs on an in-progress file, so skip the

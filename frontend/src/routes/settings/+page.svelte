@@ -17,6 +17,7 @@
 	import TimezoneSection from '$lib/components/settings/TimezoneSection.svelte';
 	import SportsExtensionSection from '$lib/components/settings/SportsExtensionSection.svelte';
 	import ComskipSection from '$lib/components/settings/ComskipSection.svelte';
+	import FreeSeriesWorkaroundSection from '$lib/components/settings/FreeSeriesWorkaroundSection.svelte';
 	import DiscoverySection from '$lib/components/settings/DiscoverySection.svelte';
 	import PosterBackfillSection from '$lib/components/settings/PosterBackfillSection.svelte';
 	import FavoriteTeamsSection from '$lib/components/settings/FavoriteTeamsSection.svelte';
@@ -315,6 +316,10 @@
 				savingLabel={$_('network_settings.dvr_priority_saving')}
 				onSave={saveDvrPriority}
 			/>
+
+			<FreeSeriesWorkaroundSection
+				initialEnabled={settings?.hdhomerun_free_series_workaround_enabled ?? null}
+			/>
 		</div>
 
 		<div class="settings-group" role="tabpanel" id="panel-integrations" hidden={activeTab !== 'integrations'}>
@@ -327,6 +332,8 @@
 			<JobsSection />
 		</div>
 	{/if}
+
+	<p class="disclaimer">{$_('settings.page.disclaimer')}</p>
 </div>
 
 <style>
@@ -337,6 +344,12 @@
 		min-height: 100vh;
 		max-width: 90rem;
 		margin: 0 auto;
+	}
+
+	.disclaimer {
+		margin-top: 2rem;
+		color: var(--color-text-muted);
+		font-size: 0.8rem;
 	}
 
 	h1 {

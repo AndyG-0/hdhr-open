@@ -45,12 +45,12 @@ def test_build_ffmpeg_args_unknown_hwaccel_falls_back_to_software():
 
 def test_build_ffmpeg_args_adds_re_for_recorded_streams():
     # If the URL is not a live tuner stream, we insert -re to pace the read rate.
-    args = transcoding.build_ffmpeg_args({}, "http://192.168.50.197:50000/recorded/play?id=123")
+    args = transcoding.build_ffmpeg_args({}, "http://192.168.1.197:50000/recorded/play?id=123")
     assert "-re" in args
     assert args.index("-re") < args.index("-i")
 
     # If it is a live tuner stream, -re must be omitted.
-    args_tuner = transcoding.build_ffmpeg_args({}, "http://192.168.50.33:5004/auto/v11.7")
+    args_tuner = transcoding.build_ffmpeg_args({}, "http://192.168.1.33:5004/auto/v11.7")
     assert "-re" not in args_tuner
 
 
@@ -297,7 +297,7 @@ def test_build_ffmpeg_args_hls_vod_mode_sets_full_list_size_without_playlist_typ
     playlist = Path("/tmp/hls-session/stream.m3u8")
     args = transcoding.build_ffmpeg_args(
         {},
-        "http://192.168.50.197:50000/recorded/play?id=123",
+        "http://192.168.1.197:50000/recorded/play?id=123",
         output_format="hls",
         hls_playlist_path=playlist,
         hls_segment_pattern="/tmp/hls-session/segment%05d.ts",
@@ -319,7 +319,7 @@ def test_build_ffmpeg_args_hls_vod_mode_omits_re():
     # packaging transcodes ahead of time rather than pacing to real time.
     args = transcoding.build_ffmpeg_args(
         {},
-        "http://192.168.50.197:50000/recorded/play?id=123",
+        "http://192.168.1.197:50000/recorded/play?id=123",
         output_format="hls",
         hls_playlist_path=Path("/tmp/hls-session/stream.m3u8"),
         hls_segment_pattern="/tmp/hls-session/segment%05d.ts",
@@ -507,7 +507,7 @@ def test_build_ffmpeg_args_remux_ignores_quality_and_audio_index():
 
 def test_build_ffmpeg_args_remux_respects_seek_and_re():
     args = transcoding.build_ffmpeg_args(
-        {}, "http://192.168.50.197:50000/recorded/play?id=123", seek_seconds=12.5, remux=True
+        {}, "http://192.168.1.197:50000/recorded/play?id=123", seek_seconds=12.5, remux=True
     )
 
     assert "-re" in args

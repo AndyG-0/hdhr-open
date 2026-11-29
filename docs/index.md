@@ -11,6 +11,11 @@ guide, playback, and recording.
 
 New here? Start with **[Installation](installation.md)**.
 
+!!! note "Not affiliated with SiliconDust"
+    HDHR Open is an independent project and is not affiliated with or endorsed
+    by SiliconDust USA, Inc. HDHomeRun is a registered trademark of SiliconDust
+    USA, Inc.
+
 ## Features
 
 - **Live guide + player** — channel lineup with program info, tune in with

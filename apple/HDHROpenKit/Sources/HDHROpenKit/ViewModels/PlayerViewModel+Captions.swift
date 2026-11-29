@@ -1,6 +1,6 @@
 import Foundation
 
-/// Live caption polling/alignment subsystem (CC-7/CC-13), split out of
+/// Live caption polling/alignment subsystem, split out of
 /// `PlayerViewModel.swift` the same way auto-quality was split into
 /// `PlayerViewModel+AutoQuality.swift` - mostly to keep that file under
 /// SwiftLint's file-length cap. `lastRawCues`, `stretchedCueDisplay`,
@@ -72,7 +72,7 @@ extension PlayerViewModel {
         // ahead of real time on every poll and never catches back up, pinning
         // near the cap below and queuing every cue after that behind an
         // unreachable backlog: a permanent freeze, not a bounded lag. Same
-        // bug and fix as web's caption-controller.ts (CC-13).
+        // bug and fix as web's caption-controller.ts.
         nextStretchSlotAbsolute = elapsedCaptureSeconds
 
         return cues.compactMap { cue in

@@ -56,7 +56,7 @@ final class RecordingModelTests: XCTestCase {
     }
 
     func testRecordingDetailAndTranscodeInfoDecode() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "is_in_progress": true,
             "duration_seconds": 1800.0,
@@ -65,7 +65,7 @@ final class RecordingModelTests: XCTestCase {
             "has_captions": true,
             "transcode": {"transcoding": true, "preset": "mobile", "preset_label": "Mobile", "hardware": true}
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let detail = try JSONDecoder().decode(HDHomeRunRecordingDetail.self, from: json)
         XCTAssertTrue(detail.isInProgress)

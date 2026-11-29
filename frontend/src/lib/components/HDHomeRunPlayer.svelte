@@ -1835,7 +1835,7 @@
 		cursor: none;
 	}
 
-	/* Docked mini box (CAST-4): playback keeps running elsewhere in the app,
+	/* Docked mini box: playback keeps running elsewhere in the app,
 	   so this must not blanket-cover the viewport like the full overlay does. */
 	.overlay.mini {
 		position: fixed;

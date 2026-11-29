@@ -32,7 +32,8 @@
 			"save": "Enregistrer l'apparence"
 		},
 		"page": {
-			"title": "Paramètres"
+			"title": "Paramètres",
+			"disclaimer": "HDHR Open est un projet indépendant, non affilié à SiliconDust USA, Inc. ni approuvé par celle-ci. HDHomeRun est une marque déposée de SiliconDust USA, Inc."
 		},
 		"your_settings": {
 			"title": "Vos paramètres",
@@ -177,20 +178,24 @@
 			"recording_options_section": "Options d'enregistrement",
 			"server_label": "Serveur d'enregistrement",
 			"server_default": "Par défaut (Ordre de priorité)",
-			"server_builtin": "HDHomeRun Open DVR intégré",
+			"server_builtin": "HDHR Open DVR intégré",
 			"server_hdhomerun": "Serveur HDHomeRun DVR",
 			"server_badge_builtin": "Intégré",
 			"server_badge_hdhomerun": "HDHomeRun",
-			"server_badge_series_watch": "HDHomeRun (compte gratuit)",
-			"server_badge_series_watch_tooltip": "Votre compte HDHomeRun ne prend pas en charge les règles d'enregistrement automatique de séries. Cette série est donc suivie localement et programmée diffusion par diffusion sur le DVR officiel à mesure que chaque épisode approche.",
+			"server_badge_series_watch": "HDHomeRun (contournement séries)",
+			"server_badge_series_watch_tooltip": "Votre compte HDHomeRun n'inclut pas l'enregistrement de séries de SiliconDust : HDHR Open suit donc cette série lui-même et ajoute une règle ponctuelle sur le DVR HDHomeRun pour chaque diffusion à venir. Ce contournement n'est pas officiel et n'est pas pris en charge par SiliconDust.",
+			"series_watch_paused_badge": "En pause",
+			"series_watch_paused_tooltip": "Le contournement séries pour comptes gratuits est désactivé : aucune nouvelle diffusion de cette série ne sera programmée. Un administrateur peut le réactiver dans Paramètres → Enregistrement, ou vous pouvez déplacer cette règle vers le DVR intégré.",
 			"server_fallback_hint": "HDHomeRun DVR nécessite un Series ID de SiliconDust. Si aucune correspondance n'est trouvée, cet enregistrement basculera automatiquement vers le DVR intégré.",
 			"fallback_notification": "Programmé sur le DVR intégré : \"{title}\" n'a pas de Series ID SiliconDust pour HDHomeRun DVR.",
+			"fallback_notification_free_tier_series": "Programmé sur le DVR intégré : les enregistrements récurrents de « {title} » sur le DVR HDHomeRun nécessitent un abonnement DVR SiliconDust.",
 			"comskip_override_label": "Détection des publicités",
 			"comskip_override_default": "Utiliser le réglage global",
 			"comskip_override_always": "Toujours détecter les publicités",
 			"comskip_override_never": "Ne jamais détecter les publicités",
 			"fallback_badge": "Intégré (Secours)",
 			"fallback_tooltip": "Bascule vers le DVR intégré car ce programme n'a pas d'identifiant Series ID SiliconDust dans le guide.",
+			"fallback_tooltip_free_tier_series": "Basculé vers le DVR intégré car les enregistrements récurrents sur le DVR HDHomeRun nécessitent un abonnement DVR SiliconDust.",
 			"fallback_confirm_title": "Programmer sur le DVR intégré ?",
 			"fallback_confirm_message": "\"{title}\" est en dehors de la fenêtre du guide HDHomeRun et n'a pas de Series ID SiliconDust. Elle sera programmée sur le DVR intégré à la place.",
 			"fallback_confirm_dont_ask": "Ne plus me demander",
@@ -546,10 +551,18 @@
 		"dvr_priority_error": "Impossible d'enregistrer la priorité des serveurs d'enregistrement.",
 		"dvr_priority_move_up": "Monter",
 		"dvr_priority_move_down": "Descendre",
-		"dvr_provider_builtin": "HDHomeRun Open DVR intégré (Notre serveur)",
+		"dvr_provider_builtin": "HDHR Open DVR intégré (Notre serveur)",
 		"dvr_provider_builtin_desc": "Enregistre directement sur le stockage local via les flux du tuner avec gestion de rétention personnalisée.",
 		"dvr_provider_hdhomerun": "Serveur HDHomeRun DVR",
-		"dvr_provider_hdhomerun_desc": "Moteur officiel SiliconDust DVR sur le réseau local."
+		"dvr_provider_hdhomerun_desc": "Moteur officiel SiliconDust DVR sur le réseau local.",
+		"free_series_workaround_heading": "Contournement séries pour comptes HDHomeRun gratuits",
+		"free_series_workaround_hint": "Les règles de séries (enregistrement automatique) de SiliconDust nécessitent un abonnement DVR payant. Lorsqu'il est activé, HDHR Open suit lui-même les enregistrements récurrents et ajoute une règle ponctuelle sur le DVR HDHomeRun pour chaque diffusion à venir. Lorsqu'il est désactivé, les enregistrements récurrents utilisent le DVR intégré et les séries existantes sont mises en pause. Les enregistrements uniques fonctionnent dans les deux cas, et les comptes payants utilisent toujours les règles de séries natives.",
+		"free_series_workaround_disclaimer": "Non officiel : ce contournement n'est ni pris en charge ni approuvé par SiliconDust et peut cesser de fonctionner à tout moment. Si vous dépendez de l'enregistrement de séries HDHomeRun, envisagez un abonnement DVR SiliconDust.",
+		"free_series_workaround_label": "Programmer les enregistrements récurrents sur le DVR HDHomeRun pour les comptes gratuits",
+		"free_series_workaround_save": "Enregistrer le contournement séries",
+		"free_series_workaround_saving": "Enregistrement…",
+		"free_series_workaround_saved": "Enregistré.",
+		"free_series_workaround_error": "Impossible d'enregistrer le paramètre du contournement séries."
 	},
 	"ai_assistant": {
 		"title": "Demander à l'IA",

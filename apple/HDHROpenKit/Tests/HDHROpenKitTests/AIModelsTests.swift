@@ -29,39 +29,39 @@ final class AIModelsTests: XCTestCase {
     }
 
     func testDecodeStreamEvents() throws {
-        let tokenJSON = """
+        let tokenJSON = try XCTUnwrap("""
         {"type": "token", "text": "Hello world"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let tokenEvent = try JSONDecoder().decode(AIStreamEvent.self, from: tokenJSON)
         XCTAssertEqual(tokenEvent.type, "token")
         XCTAssertEqual(tokenEvent.text, "Hello world")
 
-        let toolCallJSON = """
+        let toolCallJSON = try XCTUnwrap("""
         {"type": "tool_call", "id": "call_abc", "tool": "search_guide", "arguments": {"query": "news"}}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let toolCallEvent = try JSONDecoder().decode(AIStreamEvent.self, from: toolCallJSON)
         XCTAssertEqual(toolCallEvent.type, "tool_call")
         XCTAssertEqual(toolCallEvent.id, "call_abc")
         XCTAssertEqual(toolCallEvent.tool, "search_guide")
         XCTAssertEqual(toolCallEvent.arguments?["query"]?.value as? String, "news")
 
-        let actionPreviewJSON = """
+        let actionPreviewJSON = try XCTUnwrap("""
         {
             "type": "action_preview",
             "action_id": "act_999",
             "tool": "schedule_recording",
             "preview": {"title": "Star Trek", "channel": "7.1"}
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let actionPreviewEvent = try JSONDecoder().decode(AIStreamEvent.self, from: actionPreviewJSON)
         XCTAssertEqual(actionPreviewEvent.type, "action_preview")
         XCTAssertEqual(actionPreviewEvent.actionId, "act_999")
         XCTAssertEqual(actionPreviewEvent.tool, "schedule_recording")
         XCTAssertEqual(actionPreviewEvent.preview?["title"]?.value as? String, "Star Trek")
 
-        let doneJSON = """
+        let doneJSON = try XCTUnwrap("""
         {"type": "done"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let doneEvent = try JSONDecoder().decode(AIStreamEvent.self, from: doneJSON)
         XCTAssertEqual(doneEvent.type, "done")
     }

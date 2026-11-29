@@ -25,6 +25,8 @@
 		buildEpisodeRulePayload,
 		buildSeriesRulePayload,
 		buildUpdateRulePayload,
+		fallbackNotificationKey,
+		fallbackTooltipKey,
 		findNewFallbackRule,
 	} from '$lib/recording-rule-actions';
 	import { _ } from 'svelte-i18n';
@@ -389,7 +391,7 @@
 			recordingRules = updated;
 			const fallbackRule = findNewFallbackRule(previousIds, updated);
 			if (fallbackRule) {
-				fallbackNotice = get(_)('hdhomerun.detail.fallback_notification', {
+				fallbackNotice = get(_)(fallbackNotificationKey(fallbackRule), {
 					values: { title: fallbackRule.Title || '' },
 				});
 			}
@@ -411,7 +413,7 @@
 			recordingRules = updated;
 			const fallbackRule = findNewFallbackRule(previousIds, updated);
 			if (fallbackRule) {
-				fallbackNotice = get(_)('hdhomerun.detail.fallback_notification', {
+				fallbackNotice = get(_)(fallbackNotificationKey(fallbackRule), {
 					values: { title: fallbackRule.Title || '' },
 				});
 			}
@@ -742,10 +744,15 @@
 										? $_('hdhomerun.detail.server_badge_series_watch')
 										: $_('hdhomerun.detail.server_badge_builtin')}
 							</span>
+							{#if rule.paused || rule.Paused}
+								<span class="rule-badge paused" title={$_('hdhomerun.detail.series_watch_paused_tooltip')}>
+									{$_('hdhomerun.detail.series_watch_paused_badge')}
+								</span>
+							{/if}
 							{#if rule.fallback_reason || rule.FallbackReason}
 								<span
 									class="rule-badge fallback"
-									title={rule.fallback_reason || rule.FallbackReason || $_('hdhomerun.detail.fallback_tooltip')}
+									title={$_(fallbackTooltipKey(rule))}
 								>
 									{$_('hdhomerun.detail.fallback_badge')}
 								</span>
@@ -1136,6 +1143,12 @@
 		background: rgba(224, 160, 90, 0.15);
 		color: var(--color-warning, #e0a05a);
 		border-color: rgba(224, 160, 90, 0.4);
+		font-weight: 600;
+	}
+
+	.rule-badge.paused {
+		color: var(--color-text-muted);
+		border-style: dashed;
 		font-weight: 600;
 	}
 

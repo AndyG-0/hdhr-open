@@ -32,7 +32,8 @@
 			"save": "Erscheinungsbild speichern"
 		},
 		"page": {
-			"title": "Einstellungen"
+			"title": "Einstellungen",
+			"disclaimer": "HDHR Open ist ein unabhängiges Projekt und steht in keiner Verbindung zu SiliconDust USA, Inc. und wird nicht von SiliconDust unterstützt. HDHomeRun ist eine eingetragene Marke von SiliconDust USA, Inc."
 		},
 		"your_settings": {
 			"title": "Deine Einstellungen",
@@ -177,20 +178,24 @@
 			"recording_options_section": "Aufnahmeoptionen",
 			"server_label": "Aufnahmeserver",
 			"server_default": "Standard (Server-Prioritätsreihenfolge)",
-			"server_builtin": "HDHomeRun Open Integrierter DVR",
+			"server_builtin": "HDHR Open Integrierter DVR",
 			"server_hdhomerun": "HDHomeRun DVR-Server",
 			"server_badge_builtin": "Integriert",
 			"server_badge_hdhomerun": "HDHomeRun",
-			"server_badge_series_watch": "HDHomeRun (kostenloses Konto)",
-			"server_badge_series_watch_tooltip": "Ihr HDHomeRun-Konto unterstützt keine automatischen Serienaufnahmen. Diese Serie wird daher lokal verfolgt und jeweils eine Folge nach der anderen auf dem offiziellen DVR geplant, sobald sie bevorsteht.",
+			"server_badge_series_watch": "HDHomeRun (Serien-Workaround)",
+			"server_badge_series_watch_tooltip": "Ihr HDHomeRun-Konto enthält keine Serienaufnahme von SiliconDust. HDHR Open verfolgt diese Serie daher selbst und legt für jede anstehende Ausstrahlung eine einmalige Regel auf dem HDHomeRun-DVR an. Dieser Workaround ist inoffiziell und wird von SiliconDust nicht unterstützt.",
+			"series_watch_paused_badge": "Pausiert",
+			"series_watch_paused_tooltip": "Der Serien-Workaround für kostenlose Konten ist deaktiviert, daher werden keine neuen Ausstrahlungen dieser Serie geplant. Ein Admin kann ihn unter Einstellungen → Aufnahme wieder aktivieren, oder Sie verschieben diese Regel auf den integrierten DVR.",
 			"server_fallback_hint": "HDHomeRun DVR erfordert eine SiliconDust Series-ID. Wenn keine Übereinstimmung gefunden wird, wechselt diese Aufnahme automatisch zum integrierten DVR.",
 			"fallback_notification": "Auf integriertem DVR geplant: \"{title}\" besitzt keine SiliconDust Series-ID für HDHomeRun DVR.",
+			"fallback_notification_free_tier_series": "Auf dem integrierten DVR geplant: Wiederkehrende Aufnahmen von „{title}“ auf dem HDHomeRun-DVR erfordern ein SiliconDust-DVR-Abo.",
 			"comskip_override_label": "Werbeerkennung",
 			"comskip_override_default": "Globale Standardeinstellung verwenden",
 			"comskip_override_always": "Werbung immer erkennen",
 			"comskip_override_never": "Werbung nie erkennen",
 			"fallback_badge": "Integriert (Fallback)",
 			"fallback_tooltip": "Auf integrierten DVR zurückgegriffen, da dieser Sendung eine SiliconDust Series-ID im Programmführer fehlt.",
+			"fallback_tooltip_free_tier_series": "Auf den integrierten DVR ausgewichen, da wiederkehrende Aufnahmen auf dem HDHomeRun-DVR ein SiliconDust-DVR-Abo erfordern.",
 			"fallback_confirm_title": "Auf integriertem DVR planen?",
 			"fallback_confirm_message": "\"{title}\" liegt außerhalb des HDHomeRun-Programmführers und besitzt keine SiliconDust Series-ID. Die Sendung wird stattdessen auf dem integrierten DVR geplant.",
 			"fallback_confirm_dont_ask": "Nicht mehr nachfragen",
@@ -546,10 +551,18 @@
 		"dvr_priority_error": "Aufnahmeserver-Priorität konnte nicht gespeichert werden.",
 		"dvr_priority_move_up": "Nach oben",
 		"dvr_priority_move_down": "Nach unten",
-		"dvr_provider_builtin": "HDHomeRun Open Integrierter DVR (Unser Server)",
+		"dvr_provider_builtin": "HDHR Open Integrierter DVR (Unser Server)",
 		"dvr_provider_builtin_desc": "Nimmt direkt auf lokalen Speicher mit Tuner-Streams und individueller Aufbewahrung auf.",
 		"dvr_provider_hdhomerun": "HDHomeRun DVR-Server",
-		"dvr_provider_hdhomerun_desc": "Offizielle SiliconDust-DVR-Engine im lokalen Netzwerk."
+		"dvr_provider_hdhomerun_desc": "Offizielle SiliconDust-DVR-Engine im lokalen Netzwerk.",
+		"free_series_workaround_heading": "Serien-Workaround für kostenlose HDHomeRun-Konten",
+		"free_series_workaround_hint": "Die Serienregeln (automatische Aufnahme) von SiliconDust erfordern ein kostenpflichtiges DVR-Abo. Wenn aktiviert, verfolgt HDHR Open wiederkehrende Aufnahmen selbst und legt für jede anstehende Ausstrahlung eine einmalige Regel auf dem HDHomeRun-DVR an. Wenn deaktiviert, nutzen wiederkehrende Aufnahmen den integrierten DVR und bestehende Workaround-Serien werden pausiert. Einzelaufnahmen funktionieren in beiden Fällen, und kostenpflichtige Konten nutzen immer native Serienregeln.",
+		"free_series_workaround_disclaimer": "Inoffiziell: Dies wird von SiliconDust weder unterstützt noch empfohlen und kann jederzeit aufhören zu funktionieren. Wenn Sie auf HDHomeRun-Serienaufnahmen angewiesen sind, ziehen Sie ein SiliconDust-DVR-Abo in Betracht.",
+		"free_series_workaround_label": "Wiederkehrende Aufnahmen für kostenlose Konten auf dem HDHomeRun-DVR planen",
+		"free_series_workaround_save": "Serien-Workaround speichern",
+		"free_series_workaround_saving": "Speichern…",
+		"free_series_workaround_saved": "Gespeichert.",
+		"free_series_workaround_error": "Die Einstellung für den Serien-Workaround konnte nicht gespeichert werden."
 	},
 	"ai_assistant": {
 		"title": "KI fragen",

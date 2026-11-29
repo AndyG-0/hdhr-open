@@ -6,7 +6,7 @@
     /// Wraps `GroupActivitySharingController`'s system SharePlay sheet.
     /// iOS/Mac Catalyst only - confirmed `@available(tvOS, unavailable)` in the
     /// SDK, so tvOS starts a session via `SharePlayCoordinator.activateOnTV(_:)`
-    /// instead (see SHARE-1 plan).
+    /// instead.
     ///
     /// On the Simulator this sheet reliably shows blank and closes itself almost
     /// immediately - there's no FaceTime/iCloud sign-in for it to offer

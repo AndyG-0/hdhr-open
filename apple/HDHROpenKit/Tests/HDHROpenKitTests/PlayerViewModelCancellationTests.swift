@@ -1,9 +1,9 @@
 import XCTest
 @testable import HDHROpenKit
 
-/// REV-APL-10: regression coverage for the negotiation-generation guard added to
-/// `StreamSessionCoordinator` (REV-APL-3's `PlayerViewModel` half) and the
-/// cancellable `metadataTask` in `loadRecordingMetadata` (REV-APL-7). Mirrors the
+/// Regression coverage for the negotiation-generation guard added to
+/// `StreamSessionCoordinator` (the `PlayerViewModel` half) and the
+/// cancellable `metadataTask` in `loadRecordingMetadata`. Mirrors the
 /// gate-based race tests already covering the equivalent `MultiPlayerViewModel`
 /// guards in `MultiPlayerViewModelTests.swift`.
 @MainActor

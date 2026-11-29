@@ -108,7 +108,7 @@ private func bestTierForSpeed(_ avgMbps: Double, ladder: [AutoTier], downgradeMa
 /// itself (extensions can't add stored instance properties); `switchToQuality`
 /// also remains there (shared with the manual quality picker).
 extension PlayerViewModel {
-    // Auto-quality constants (CC-12 parity fix) - must stay numerically
+    // Auto-quality constants (cross-platform parity fix) - must stay numerically
     // identical to HDHomeRunPlayer.svelte and Android's PlayerViewModel.kt.
     private static let throughputSampleIntervalNanos: UInt64 = 5_000_000_000
     private static let downgradeSampleCount = 3
@@ -132,8 +132,7 @@ extension PlayerViewModel {
     }
 
     func startAutoQualityPolling() {
-        guard playbackMode == .serverTranscodedHls else { return }
-        guard autoQualityPollTask == nil else { return }
+        guard playbackMode == .serverTranscodedHls, autoQualityPollTask == nil else { return }
         resetAutoQualitySamples()
         autoQualityPollTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -208,11 +207,9 @@ extension PlayerViewModel {
                         return
                     }
                 }
-            } else if recentAvg < baselineAvg * Self.baselineDropRatio {
-                if let target = stepDown(tier, ladder: ladder) {
-                    await applyAutoAdjustment(target)
-                    return
-                }
+            } else if recentAvg < baselineAvg * Self.baselineDropRatio, let target = stepDown(tier, ladder: ladder) {
+                await applyAutoAdjustment(target)
+                return
             }
         }
 

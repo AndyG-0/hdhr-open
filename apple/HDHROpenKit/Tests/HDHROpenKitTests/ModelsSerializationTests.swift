@@ -3,7 +3,7 @@ import XCTest
 
 final class ModelsSerializationTests: XCTestCase {
     func testDecodeChannel() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "channel_number": "5.1",
             "name": "KING-DT",
@@ -18,7 +18,7 @@ final class ModelsSerializationTests: XCTestCase {
             },
             "next": null
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let channel = try JSONDecoder().decode(HDHomeRunChannel.self, from: json)
         XCTAssertEqual(channel.channelNumber, "5.1")
@@ -28,7 +28,7 @@ final class ModelsSerializationTests: XCTestCase {
     }
 
     func testDecodeGuideEntry() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "series_id": "SH123",
             "title": "Cosmos: A Spacetime Odyssey",
@@ -46,7 +46,7 @@ final class ModelsSerializationTests: XCTestCase {
             "has_cc": true,
             "audio": "stereo"
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let entry = try JSONDecoder().decode(HDHomeRunGuideEntry.self, from: json)
         XCTAssertEqual(entry.title, "Cosmos: A Spacetime Odyssey")
@@ -60,7 +60,7 @@ final class ModelsSerializationTests: XCTestCase {
     }
 
     func testDecodeRecording() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "recording_id": "rec_999",
             "title": "Cosmos: A Spacetime Odyssey",
@@ -73,7 +73,7 @@ final class ModelsSerializationTests: XCTestCase {
             "duration_seconds": 3600.0,
             "file_size_bytes": 4500000000
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let rec = try JSONDecoder().decode(HDHomeRunRecording.self, from: json)
         XCTAssertEqual(rec.recordingId, "rec_999")
@@ -85,7 +85,7 @@ final class ModelsSerializationTests: XCTestCase {
     }
 
     func testDecodeHDHomeRunNativeRecording() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "recording_id": "EP012345670001",
             "title": "Local News",
@@ -99,7 +99,7 @@ final class ModelsSerializationTests: XCTestCase {
             "provider": "hdhomerun",
             "is_dvr_file": true
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let rec = try JSONDecoder().decode(HDHomeRunRecording.self, from: json)
         XCTAssertEqual(rec.recordingId, "EP012345670001")
@@ -110,7 +110,7 @@ final class ModelsSerializationTests: XCTestCase {
     }
 
     func testDecodeRecordingRuleWithKeywords() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "RecordingRuleID": "rule_kw_123",
             "SeriesID": "auto",
@@ -124,7 +124,7 @@ final class ModelsSerializationTests: XCTestCase {
             "KeywordQuery": "Ohio State, Michigan",
             "Provider": "builtin"
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let rule = try JSONDecoder().decode(HDHomeRunRecordingRule.self, from: json)
         XCTAssertEqual(rule.recordingRuleId, "rule_kw_123")
@@ -137,7 +137,7 @@ final class ModelsSerializationTests: XCTestCase {
     }
 
     func testDecodeRecordingDetailWithCommercialSegments() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "is_in_progress": false,
             "duration_seconds": 1800.0,
@@ -150,7 +150,7 @@ final class ModelsSerializationTests: XCTestCase {
                 { "start_seconds": 900.0, "end_seconds": 960.0 }
             ]
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let detail = try JSONDecoder().decode(HDHomeRunRecordingDetail.self, from: json)
         XCTAssertEqual(detail.commercialSegments.count, 2)
@@ -160,7 +160,7 @@ final class ModelsSerializationTests: XCTestCase {
     }
 
     func testDecodeRecordingDetailWithoutCommercialSegmentsDefaultsToEmpty() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {
             "is_in_progress": true,
             "duration_seconds": null,
@@ -169,7 +169,7 @@ final class ModelsSerializationTests: XCTestCase {
             "has_captions": false,
             "transcode": { "transcoding": false, "hardware": false }
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let detail = try JSONDecoder().decode(HDHomeRunRecordingDetail.self, from: json)
         XCTAssertTrue(detail.commercialSegments.isEmpty)

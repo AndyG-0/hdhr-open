@@ -39,11 +39,11 @@ final class AppEnvironmentTests: XCTestCase {
     // MARK: - Wiring: ServerDiscovery -> APIClient
 
     func testInitWiresApiClientBaseURLFromDefaultURLStringWhenNothingStored() async {
-        let env = AppEnvironment(defaultURLString: "http://192.168.50.10:9200")
+        let env = AppEnvironment(defaultURLString: "http://192.168.1.10:9200")
 
         let baseURL = await env.apiClient.baseURL
 
-        XCTAssertEqual(baseURL, URL(string: "http://192.168.50.10:9200"))
+        XCTAssertEqual(baseURL, URL(string: "http://192.168.1.10:9200"))
         XCTAssertEqual(env.serverDiscovery.currentServerURL, baseURL)
     }
 

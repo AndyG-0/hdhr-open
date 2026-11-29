@@ -300,7 +300,7 @@ final class MultiPlayerViewModelTests: XCTestCase {
         XCTAssertFalse(vm.slots[1].playerEngine.isMuted)
         XCTAssertTrue(vm.slots[2].isMuted)
 
-        // REV-APL-15: the audio-focused slot's decode bitrate is uncapped;
+        // The audio-focused slot's decode bitrate is uncapped;
         // every other slot is capped rather than paused, since multi-view's
         // whole premise is every tile staying visibly live.
         XCTAssertGreaterThan(vm.slots[0].playerEngine.preferredPeakBitRate, 0)

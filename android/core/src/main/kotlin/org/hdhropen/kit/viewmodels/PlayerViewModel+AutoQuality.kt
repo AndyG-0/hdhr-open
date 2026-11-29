@@ -7,7 +7,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.hdhropen.kit.playback.QualityPreference
 
-// Auto-quality constants (CC-12 parity fix) - must stay numerically
+// Auto-quality constants (cross-platform parity fix) - must stay numerically
 // identical to HDHomeRunPlayer.svelte and Apple's
 // PlayerViewModel+AutoQuality.swift.
 private const val THROUGHPUT_SAMPLE_INTERVAL_MS = 5_000L

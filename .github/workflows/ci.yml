@@ -105,7 +105,22 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: brew install swiftlint swiftformat
+      - run: brew install swiftlint
+      # Pinned (and checksum-verified) so a new SwiftFormat release can't
+      # start failing CI with rules the code predates. Bump deliberately:
+      # update both values, run `swiftformat apple` locally, commit the result.
+      - name: Install SwiftFormat
+        env:
+          SWIFTFORMAT_VERSION: 0.64.7
+          SWIFTFORMAT_SHA256: e82e224325cbd3403fc7b68caf6c917926dc106de3af875fca4b87e3c4634038
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/swiftformat.zip" \
+            "https://github.com/nicklockwood/SwiftFormat/releases/download/${SWIFTFORMAT_VERSION}/swiftformat.zip"
+          echo "${SWIFTFORMAT_SHA256}  $RUNNER_TEMP/swiftformat.zip" | shasum -a 256 -c -
+          unzip -q -o "$RUNNER_TEMP/swiftformat.zip" -d "$RUNNER_TEMP/swiftformat"
+          chmod +x "$RUNNER_TEMP/swiftformat/swiftformat"
+          echo "$RUNNER_TEMP/swiftformat" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/swiftformat/swiftformat" --version
       - run: bash apple/scripts/lint.sh
 
   apple-kit-tests:

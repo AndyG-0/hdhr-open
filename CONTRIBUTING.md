@@ -56,8 +56,8 @@ bash scripts/test-app.sh tv
 - PRs are squash-merged, so write a clear PR title/description — it becomes
   the commit message.
 - Keep PRs scoped to one component/change where possible; see
-  [`ROADMAP.md`](ROADMAP.md) and [`TODO.md`](TODO.md) for planned work if
-  you're looking for something to pick up.
+  [`ROADMAP.md`](ROADMAP.md) for planned work if you're looking for
+  something to pick up, and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Reporting bugs / requesting features
 

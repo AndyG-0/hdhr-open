@@ -2,7 +2,7 @@ import Foundation
 import GroupActivities
 
 /// The shared "what are we watching" activity broadcast over FaceTime for
-/// native SharePlay (SHARE-1). Mirrors `SyncPlayContent`'s selector-only
+/// native SharePlay. Mirrors `SyncPlayContent`'s selector-only
 /// shape - only `channelNumber`/`recordingId`/`title` cross the wire, never
 /// a stream URL, since each participant negotiates its own HLS session
 /// against its own server (see `PlayerViewModel.handleRemoteContentChange`).

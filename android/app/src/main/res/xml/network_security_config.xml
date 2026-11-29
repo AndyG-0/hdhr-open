@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  This app talks to a user-configured HDHomeRun Open server on the local
+  This app talks to a user-configured HDHR Open server on the local
   network, entered as an arbitrary host/IP at runtime - there's no
   build-time-known domain to pin, and Android's Network Security Config has
   no primitive to scope cleartext permission to "private/LAN IP ranges"

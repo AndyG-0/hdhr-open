@@ -426,10 +426,8 @@ public struct iOSAIAssistantSheet: View {
                 }
             }
         case "tool_result":
-            if let id = event.id, let content = event.content {
-                if let recIdx = turns[index].toolCalls.firstIndex(where: { $0.id == id }) {
-                    turns[index].toolCalls[recIdx].result = content
-                }
+            if let id = event.id, let content = event.content, let recIdx = turns[index].toolCalls.firstIndex(where: { $0.id == id }) {
+                turns[index].toolCalls[recIdx].result = content
             }
         case "action_preview":
             if let actionId = event.actionId, let tool = event.tool, let preview = event.preview {

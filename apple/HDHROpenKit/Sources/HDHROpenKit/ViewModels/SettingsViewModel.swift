@@ -135,10 +135,8 @@ public final class SettingsViewModel: ObservableObject {
     /// committing the URL (e.g. via `AppEnvironment.setServerURL`).
     public func attemptAutoConnect(for input: String, currentServerURLString: String) async -> URL? {
         try? await Task.sleep(nanoseconds: 800_000_000)
-        guard !Task.isCancelled else { return nil }
-        guard let url = parsedServerURL(from: input) else { return nil }
-        guard input != currentServerURLString else { return nil }
-        guard await testServerConnection(url: url) else { return nil }
+        guard !Task.isCancelled, let url = parsedServerURL(from: input), input != currentServerURLString,
+              await testServerConnection(url: url) else { return nil }
         return url
     }
 }

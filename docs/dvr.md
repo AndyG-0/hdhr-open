@@ -8,7 +8,7 @@ HDHR Open supports a flexible, dual-engine DVR architecture allowing you to reco
 
 HDHR Open integrates two distinct recording backends:
 
-1. **HDHomeRun Open Built-in DVR (Self-Hosted)**:
+1. **HDHR Open Built-in DVR (Self-Hosted)**:
    - Records directly to your local server storage.
    - Supports title matching, custom start/end padding, episode retention limits, and keyword/regex rules.
    - Does **not** require an active SiliconDust DVR subscription.
@@ -16,8 +16,33 @@ HDHR Open integrates two distinct recording backends:
 
 2. **HDHomeRun Official DVR (SiliconDust Service)**:
    - Coordinated via SiliconDust's cloud API (`api.hdhomerun.com`) and recorded by your local HDHomeRun record engine device or NAS.
-   - Requires an active HDHomeRun DVR subscription.
+   - Recurring (series) rules require an active SiliconDust DVR subscription. See [Free HDHomeRun Accounts](#free-hdhomerun-accounts) for what works without one.
    - Relies on SiliconDust's proprietary cloud catalog to track airings and deduplicate episodes across broadcasts.
+
+---
+
+## Free HDHomeRun Accounts
+
+HDHR Open works out how your SiliconDust account behaves from the HDHomeRun Cloud guide: a free account only gets a short guide window, while a paid DVR subscription gets a longer one.
+
+| Recording type | Paid DVR subscription | Free account |
+|---|---|---|
+| Single airing (with a SiliconDust Series ID) | HDHomeRun DVR | HDHomeRun DVR |
+| Recurring series rule | HDHomeRun DVR (native series rule) | Built-in DVR, or the opt-in workaround below |
+
+When the account is free and you create a recurring rule:
+
+- If you **explicitly pick the HDHomeRun DVR**, the request is rejected with a message explaining that recurring recordings there need a SiliconDust DVR subscription.
+- If the server is chosen by **priority order**, HDHomeRun is skipped and the rule goes to the next engine, usually the Built-in DVR. The rule gets a `Built-in (Fallback)` badge. If an admin later enables the workaround, or the account becomes paid, the rule moves over automatically after the next guide refresh.
+
+### Free-Account Series Workaround (Admin Opt-In)
+
+**Settings → Recording → Free HDHomeRun Account Series Workaround** is off by default. When it's on, HDHR Open keeps a "series watch" for each recurring rule on the HDHomeRun DVR and, every hour, adds a one-time HDHomeRun DVR rule for each upcoming airing it finds in the guide.
+
+!!! warning "Unofficial"
+    This workaround isn't supported or endorsed by SiliconDust and may stop working at any time. If you rely on HDHomeRun series recording, consider a [SiliconDust DVR subscription](https://www.silicondust.com/dvr-service/).
+
+Turning the setting off again **pauses** existing series watches: they stay in your rule list with a `Paused` badge, but no new airings are scheduled. One-time rules that were already added stay on the HDHomeRun DVR. Turning it back on resumes them.
 
 ---
 
@@ -53,7 +78,7 @@ To provide the best of both worlds, HDHR Open features an automatic **Cross-Prov
 When a program cannot be matched to a SiliconDust Series ID (for example, airings beyond HDHomeRun Cloud's ~2.5-day window, local community programming, or guide feed mismatches), HDHR Open ensures your recording is never lost:
 
 ### 1. Smart UI Defaults
-- When opening the **Recording Options Dialog** for an airing without a Series ID, the server selection automatically defaults to **HDHomeRun Open Built-in DVR**.
+- When opening the **Recording Options Dialog** for an airing without a Series ID, the server selection automatically defaults to **HDHR Open Built-in DVR**.
 - If you select the HDHomeRun DVR server for an airing lacking a Series ID, an informational hint appears:
   > *"HDHomeRun DVR requires a SiliconDust Series ID. If no match is found, this recording will automatically use the Built-in DVR."*
 

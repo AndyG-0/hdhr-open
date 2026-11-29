@@ -91,7 +91,7 @@ public final class PlayerViewModel: ObservableObject {
     let apiClient: APIClient
     private var cancellables = Set<AnyCancellable>()
 
-    // Live caption polling/alignment state (CC-7). Declared without
+    // Live caption polling/alignment state. Declared without
     // `private` (rather than Android's reflection-based test access) so
     // `@testable import` test code can seed and inspect it directly, and so
     // PlayerViewModel+Captions.swift's methods (a separate file) can
@@ -101,7 +101,7 @@ public final class PlayerViewModel: ObservableObject {
     // Caps how far behind "now" a stretched cue's slot can be pushed by a
     // burst of backlog (see alignLiveCues's cursor-reset comment for why
     // this exists - mirrors web's caption-controller.ts LIVE_CUE_MAX_
-    // CATCHUP_SECONDS from the CC-13 freeze fix). Past this cap, further
+    // CATCHUP_SECONDS from the caption-freeze fix). Past this cap, further
     // backlog cues are left unstretched (naturally expired, dropped from
     // display) instead of extending the queue arbitrarily far forward.
     static let liveCueMaxCatchupSeconds = 20.0
@@ -110,7 +110,7 @@ public final class PlayerViewModel: ObservableObject {
     var nextStretchSlotAbsolute = 0.0
     var captionPollTask: Task<Void, Never>?
 
-    // Stall-window constants (CC-12 parity fix) - must stay numerically
+    // Stall-window constants (cross-platform parity fix) - must stay numerically
     // identical to HDHomeRunPlayer.svelte and Android's PlayerViewModel.kt.
     // The remaining auto-quality constants live alongside the rest of that
     // subsystem in PlayerViewModel+AutoQuality.swift.
@@ -178,7 +178,7 @@ public final class PlayerViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
-        // Reactive stall path (CC-12 parity fix): 2 stalls within a rolling
+        // Reactive stall path (cross-platform parity fix): 2 stalls within a rolling
         // 20s window triggers an immediate one-tier downgrade, independent
         // of the proactive buffer-drain poll below. Mirrors Android's
         // collection of PlayerEngine.stallPulse and the web player's
@@ -202,9 +202,8 @@ public final class PlayerViewModel: ObservableObject {
         // own, so it's re-derived here from its two inputs.
         Publishers.CombineLatest(playerEngine.$currentTime, playerEngine.$commercialSegments)
             .sink { [weak self] time, segments in
-                guard let self else { return }
-                guard let segment = segments.first(where: { time >= $0.startSeconds && time < $0.endSeconds }) else { return }
-                guard self.playbackPreferences.autoSkipCommercialsEnabled,
+                guard let self, let segment = segments.first(where: { time >= $0.startSeconds && time < $0.endSeconds }),
+                      self.playbackPreferences.autoSkipCommercialsEnabled,
                       lastAutoSkippedSegmentStart != segment.startSeconds
                 else { return }
                 lastAutoSkippedSegmentStart = segment.startSeconds

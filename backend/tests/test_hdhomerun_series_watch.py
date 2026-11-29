@@ -6,8 +6,16 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from app import config
 from app.integrations import hdhomerun_client, hdhomerun_series_watch
 from app.storage import db
+
+
+@pytest.fixture(autouse=True)
+def _workaround_enabled(monkeypatch):
+    """These tests exercise the workaround itself, so opt in by default;
+    tests of the disabled (paused) path flip it back off."""
+    monkeypatch.setattr(config.settings, "hdhomerun_free_series_workaround_enabled", "true")
 
 
 def _make_watch(
@@ -212,3 +220,28 @@ async def test_sync_series_watches_continues_after_one_failure(monkeypatch):
 
     # Should not raise despite one watch's add_recording_rule failing.
     await hdhomerun_series_watch.sync_series_watches()
+
+
+def test_is_enabled_defaults_off(monkeypatch):
+    monkeypatch.setattr(config.settings, "hdhomerun_free_series_workaround_enabled", "false")
+    assert hdhomerun_series_watch.is_enabled() is False
+
+
+@pytest.mark.asyncio
+async def test_sync_series_watches_paused_when_workaround_disabled(monkeypatch):
+    monkeypatch.setattr(config.settings, "hdhomerun_free_series_workaround_enabled", "false")
+    db.save_network_integration("hdhomerun", "hdhomerun", "HDHomeRun", {"dvr_host": "dvr.local", "dvr_port": 50000})
+    _make_watch()
+    _make_airing(start_ts=time.time() + 6 * 3600)
+
+    mock_fetch = AsyncMock(return_value=[])
+    mock_add = AsyncMock()
+    monkeypatch.setattr(hdhomerun_client, "fetch_dvr_recording_rules", mock_fetch)
+    monkeypatch.setattr(hdhomerun_client, "add_recording_rule", mock_add)
+
+    await hdhomerun_series_watch.sync_series_watches()
+
+    assert not mock_fetch.called
+    assert not mock_add.called
+    # Paused, not deleted: the watch survives so re-enabling resumes it.
+    assert len(db.list_recording_rules("hdhomerun_series_watch")) == 1

@@ -3,7 +3,7 @@
 	import HDHomeRunPlayer from '$lib/components/HDHomeRunPlayer.svelte';
 	import { playback, stopPlayback } from '$lib/stores/playback';
 
-	// Mirrors the player-rendering block in routes/+layout.svelte (CAST-4):
+	// Mirrors the player-rendering block in routes/+layout.svelte:
 	// the real player is mounted at the layout root, not by each page, so
 	// route-component tests need this stand-in to see it render.
 	interface Props {

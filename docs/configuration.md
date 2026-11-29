@@ -59,8 +59,8 @@ file (or whatever reverse proxy you put in front of it) as the real
 security perimeter. Don't expose this directly to the internet without a
 reverse proxy and TLS in front of it.
 
-The optional DVR SSH connection (for retention/cleanup on a HDHomeRun DVR
-box) likewise does not pin host keys (`known_hosts=None`) — same LAN-trust
+The optional DVR SSH connection (used to list which clients are watching
+from a HDHomeRun DVR box) likewise does not pin host keys (`known_hosts=None`) — same LAN-trust
 assumption as the HTTP calls above.
 
 The backend is a single-SQLite-writer design — only run one instance of

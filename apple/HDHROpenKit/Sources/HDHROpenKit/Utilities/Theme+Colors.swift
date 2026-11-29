@@ -23,7 +23,7 @@ public enum Theme {
 
     private static func dynamicColor(light: (UInt8, UInt8, UInt8), dark: (UInt8, UInt8, UInt8)) -> Color {
         #if canImport(UIKit)
-            return Color(uiColor: UIColor(dynamicProvider: { traits in
+            Color(uiColor: UIColor(dynamicProvider: { traits in
                 let rgb = traits.userInterfaceStyle == .dark ? dark : light
                 return UIColor(
                     red: CGFloat(rgb.0) / 255,
@@ -33,7 +33,7 @@ public enum Theme {
                 )
             }))
         #else
-            return Color(red: Double(light.0) / 255, green: Double(light.1) / 255, blue: Double(light.2) / 255)
+            Color(red: Double(light.0) / 255, green: Double(light.1) / 255, blue: Double(light.2) / 255)
         #endif
     }
 }
