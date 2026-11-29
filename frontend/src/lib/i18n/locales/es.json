@@ -142,6 +142,8 @@
 			"ssh_username_label": "Nombre de usuario",
 			"ssh_key_label": "Clave privada",
 			"ssh_password_label": "Contraseña",
+			"ssh_host_key_hint": "La clave de host SSH de {host} está guardada. Se rechaza cualquier otra hasta que olvides esta.",
+			"ssh_forget_host_key": "Olvidar clave de host",
 			"tuner_count": "{count} sintonizadores",
 			"tuner_label": "Sintonizador {index}",
 			"tuner_signal": "Señal {percent}%",

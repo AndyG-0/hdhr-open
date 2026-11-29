@@ -142,6 +142,8 @@
 			"ssh_username_label": "Username",
 			"ssh_key_label": "Private key",
 			"ssh_password_label": "Password",
+			"ssh_host_key_hint": "The SSH host key of {host} is saved. A different key is refused until you forget this one.",
+			"ssh_forget_host_key": "Forget host key",
 			"tuner_count": "{count} tuners",
 			"tuner_label": "Tuner {index}",
 			"tuner_signal": "Signal {percent}%",

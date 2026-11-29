@@ -85,6 +85,31 @@ def save_network_integration(id: str, type_: str, name: str, settings: dict[str,
         )
 
 
+def update_network_integration(
+    id: str, name: str, changes: dict[str, Any], *, defaults: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Merge `changes` into a network integration (creating it from `defaults`
+    if needed) and return its decrypted settings.
+
+    Merges the stored form inside one transaction, so two writers can't drop
+    each other's keys and a secret that can't be decrypted right now is kept
+    as it is rather than erased."""
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT settings FROM network_integrations WHERE id = ?", (id,)).fetchone()
+        stored = (
+            json.loads(row["settings"]) if row is not None else _encrypt_network_integration_settings(defaults or {})
+        )
+        stored.update(_encrypt_network_integration_settings(changes))
+        _upsert(
+            conn,
+            "network_integrations",
+            {"id": id, "type": id, "name": name, "settings": json.dumps(stored)},
+            ("id",),
+        )
+    return _decrypt_network_integration_settings(stored)
+
+
 def get_network_integration(id: str) -> dict[str, Any] | None:
     with _connect() as conn:
         row = conn.execute("SELECT id, type, name, settings FROM network_integrations WHERE id = ?", (id,)).fetchone()

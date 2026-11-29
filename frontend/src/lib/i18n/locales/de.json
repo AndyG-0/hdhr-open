@@ -142,6 +142,8 @@
 			"ssh_username_label": "Benutzername",
 			"ssh_key_label": "Privater Schlüssel",
 			"ssh_password_label": "Passwort",
+			"ssh_host_key_hint": "Der SSH-Hostschlüssel von {host} ist gespeichert. Ein anderer Schlüssel wird abgelehnt, bis du diesen verwirfst.",
+			"ssh_forget_host_key": "Hostschlüssel verwerfen",
 			"tuner_count": "{count} Tuner",
 			"tuner_label": "Tuner {index}",
 			"tuner_signal": "Signal {percent}%",

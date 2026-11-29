@@ -104,6 +104,7 @@ from .settings import (
     list_network_integrations,
     save_app_settings,
     save_network_integration,
+    update_network_integration,
 )
 from .sports import (
     auto_assign_network_channel_map_entry,
@@ -166,6 +167,7 @@ __all__ = [
     "get_app_settings",
     "save_app_settings",
     "save_network_integration",
+    "update_network_integration",
     "get_network_integration",
     "list_network_integrations",
     "delete_network_integration",

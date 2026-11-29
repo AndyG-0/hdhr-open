@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 # and pass those through unchanged instead of raising.
 _ENCRYPTED_PREFIX = "enc:v1:"
 
+
 class DecryptionError(Exception):
     """Raised by `decrypt()` when a stored value can't be decrypted with the
     current key — see the `InvalidToken` handling below for why."""
@@ -43,11 +44,21 @@ def _load_key() -> bytes:
         _key_cache = SECRET_KEY_PATH.read_bytes()
         return _key_cache
 
+    _key_cache = _create_key()
+    return _key_cache
+
+
+def _create_key() -> bytes:
+    """Write a new key file, readable only by this user from the moment it
+    exists. If another process got there first, its key is the one to use."""
     SECRET_KEY_PATH.parent.mkdir(parents=True, exist_ok=True)
     key = Fernet.generate_key()
-    SECRET_KEY_PATH.write_bytes(key)
-    os.chmod(SECRET_KEY_PATH, 0o600)
-    _key_cache = key
+    try:
+        fd = os.open(SECRET_KEY_PATH, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return SECRET_KEY_PATH.read_bytes()
+    with os.fdopen(fd, "wb") as f:
+        f.write(key)
     return key
 
 

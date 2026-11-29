@@ -142,6 +142,8 @@
 			"ssh_username_label": "Nom d'utilisateur",
 			"ssh_key_label": "Clé privée",
 			"ssh_password_label": "Mot de passe",
+			"ssh_host_key_hint": "La clé d'hôte SSH de {host} est enregistrée. Toute autre clé est refusée tant que vous n'oubliez pas celle-ci.",
+			"ssh_forget_host_key": "Oublier la clé d'hôte",
 			"tuner_count": "{count} tuners",
 			"tuner_label": "Tuner {index}",
 			"tuner_signal": "Signal {percent}%",

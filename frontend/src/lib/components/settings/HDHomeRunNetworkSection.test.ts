@@ -86,6 +86,17 @@ describe('HDHomeRunNetworkSection', () => {
 		);
 	});
 
+	it('forgets the saved SSH host key', async () => {
+		render(HDHomeRunNetworkSection, {
+			initialSettings: { dvr_ssh_enabled: true, dvr_ssh_host_key: 'nas.local:22 ssh-ed25519 AAAA' },
+		});
+
+		await fireEvent.click(await screen.findByRole('button', { name: 'Forget host key' }));
+
+		expect(updateNetworkIntegration).toHaveBeenCalledWith('hdhomerun', { dvr_ssh_host_key: '' });
+		await waitFor(() => expect(screen.queryByRole('button', { name: 'Forget host key' })).toBeNull());
+	});
+
 	it('shows an error message when saving fails', async () => {
 		updateNetworkIntegration.mockRejectedValue(new Error('boom'));
 		render(HDHomeRunNetworkSection, { initialSettings: {} });

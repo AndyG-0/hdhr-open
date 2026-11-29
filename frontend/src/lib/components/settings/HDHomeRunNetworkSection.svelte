@@ -24,6 +24,9 @@
 	let hdhomerunSshPasswordInput = $state('');
 	let hdhomerunSshHasKey = $state(false);
 	let hdhomerunSshHasPassword = $state(false);
+	// "host:port algorithm key", recorded by the server the first time it connects.
+	let hdhomerunSshHostKey = $state('');
+	const forgetHostKeyState = new SaveState();
 	// Guards saveHdhomerun(): until the real settings have loaded, the
 	// $state fields above still hold their blank defaults, and saving then
 	// would overwrite genuinely-configured values (e.g. dvr_recordings_path)
@@ -53,6 +56,7 @@
 			hdhomerunSshUsernameInput = (initialSettings!.dvr_ssh_username as string) ?? '';
 			hdhomerunSshHasKey = Boolean(initialSettings!.has_dvr_ssh_key);
 			hdhomerunSshHasPassword = Boolean(initialSettings!.has_dvr_ssh_password);
+			hdhomerunSshHostKey = (initialSettings!.dvr_ssh_host_key as string) ?? '';
 			hdhomerunLoaded = true;
 		},
 	);
@@ -122,6 +126,18 @@
 		} finally {
 			hdhomerunTestingSsh = false;
 		}
+	}
+
+	async function forgetHostKey() {
+		await forgetHostKeyState.run(
+			async () => {
+				await api.updateNetworkIntegration('hdhomerun', { dvr_ssh_host_key: '' });
+				hdhomerunSshHostKey = '';
+				hdhomerunSshTestResult = null;
+			},
+			get(_)('network_settings.save_error'),
+			{ setSaved: false },
+		);
 	}
 
 	async function saveHdhomerun() {
@@ -269,6 +285,19 @@
 				{/if}
 			{/if}
 		</div>
+		{#if hdhomerunSshHostKey}
+			<p class="hint">
+				{$_('hdhomerun.detail.ssh_host_key_hint', { values: { host: hdhomerunSshHostKey.split(' ')[0] } })}
+			</p>
+			<div class="test-row">
+				<button class="test" disabled={forgetHostKeyState.saving} onclick={forgetHostKey}>
+					{$_('hdhomerun.detail.ssh_forget_host_key')}
+				</button>
+				{#if forgetHostKeyState.error}
+					<span class="test-result fail">{forgetHostKeyState.error}</span>
+				{/if}
+			</div>
+		{/if}
 	{/if}
 
 	{#if hdhomerunState.error}
