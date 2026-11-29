@@ -31,15 +31,22 @@ RUN apt-get update \
         libxml2-dev libcurl4-gnutls-dev clang libclang-dev \
     && rm -rf /var/lib/apt/lists/*
 
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.1
 ENV PATH="/root/.cargo/bin:${PATH}"
 
 WORKDIR /root
-RUN git clone --depth 1 --branch v0.96.6 https://github.com/CCExtractor/ccextractor.git
+# The commits behind upstream's v0.96.6 / v2.4.0 tags (see comskip below for why).
+RUN git init -q ccextractor \
+    && git -C ccextractor fetch --depth 1 https://github.com/CCExtractor/ccextractor.git 185631dcb0217b4ad09d43009cb69f0593996a5d \
+    && git -C ccextractor checkout --detach FETCH_HEAD \
+    && test "$(git -C ccextractor rev-parse HEAD)" = "185631dcb0217b4ad09d43009cb69f0593996a5d"
 
 # GPAC v2.4.0, built as a shared lib only — ccextractor links against
 # libgpac for container demuxing.
-RUN git clone --depth 1 --branch v2.4.0 https://github.com/gpac/gpac
+RUN git init -q gpac \
+    && git -C gpac fetch --depth 1 https://github.com/gpac/gpac 5d70253ac94e5840be7b86054131dd753af63cc7 \
+    && git -C gpac checkout --detach FETCH_HEAD \
+    && test "$(git -C gpac rev-parse HEAD)" = "5d70253ac94e5840be7b86054131dd753af63cc7"
 WORKDIR /root/gpac
 RUN ./configure && make -j"$(nproc)" lib && make install-lib && ldconfig
 # Keep GPAC's license before the source tree is deleted (LGPL-2.1 notice
@@ -243,7 +250,7 @@ COPY --from=comskip-builder /root/Comskip/LICENSE /usr/share/doc/hdhr-open/third
 COPY --from=comskip-builder /root/Comskip/comskip-ffmpeg-ticks-compat.h /usr/share/doc/hdhr-open/third-party/comskip/comskip-ffmpeg-ticks-compat.h
 COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/doc/hdhr-open/
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f /uv /usr/local/bin/uv
 
 WORKDIR /app
 
