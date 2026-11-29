@@ -25,8 +25,7 @@ import ProfileSection from './ProfileSection.svelte';
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	listUsers.mockResolvedValue([{ id: 'u1', has_pin: false }]);
-	user.set({ id: 'u1', name: 'Alice', avatar: '🐱', role: 'member' });
+	user.set({ id: 'u1', name: 'Alice', avatar: '🐱', role: 'member', has_pin: false });
 });
 
 describe('ProfileSection', () => {
@@ -37,7 +36,7 @@ describe('ProfileSection', () => {
 	});
 
 	it('saves profile changes', async () => {
-		updateUser.mockResolvedValue({ id: 'u1', name: 'Bob', avatar: '🐱', role: 'member' });
+		updateUser.mockResolvedValue({ id: 'u1', name: 'Bob', avatar: '🐱', role: 'member', has_pin: false });
 		render(ProfileSection);
 
 		const nameInput = await screen.findByDisplayValue('Alice');
@@ -55,6 +54,24 @@ describe('ProfileSection', () => {
 
 		expect(await screen.findByText('PIN must be 4-8 digits.')).toBeInTheDocument();
 		expect(updateUser).not.toHaveBeenCalled();
+	});
+
+	it('offers to clear a PIN only to members', async () => {
+		user.set({ id: 'u1', name: 'Alice', avatar: null, role: 'member', has_pin: true });
+		const { unmount } = render(ProfileSection);
+		expect(screen.getByRole('button', { name: 'Clear PIN' })).toBeInTheDocument();
+		unmount();
+
+		user.set({ id: 'u1', name: 'Alice', avatar: null, role: 'admin', has_pin: true });
+		render(ProfileSection);
+		expect(screen.queryByRole('button', { name: 'Clear PIN' })).not.toBeInTheDocument();
+	});
+
+	it('prompts an admin without a PIN to set one', async () => {
+		user.set({ id: 'u1', name: 'Alice', avatar: null, role: 'admin', has_pin: false });
+		render(ProfileSection);
+
+		expect(screen.getByText(/Admins need a PIN/)).toBeInTheDocument();
 	});
 
 	it('deletes the profile after confirming', async () => {

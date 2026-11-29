@@ -63,7 +63,8 @@
 			"deleting": "Eliminando…",
 			"delete": "Eliminar perfil",
 			"delete_link": "Eliminar este perfil",
-			"delete_error": "No se pudo eliminar el perfil — puede ser el único que queda."
+			"delete_error": "No se pudo eliminar el perfil — puede ser el único que queda.",
+			"admin_pin_required": "Los administradores necesitan un PIN. Establece uno para proteger este hogar."
 		},
 		"household_members": {
 			"heading": "Miembros del hogar",
@@ -95,7 +96,17 @@
 			"create_error": "No se pudo crear el miembro.",
 			"save_error": "No se pudo actualizar el miembro.",
 			"remove_error": "No se pudo eliminar este miembro.",
-			"pin_invalid": "El PIN debe tener entre 4 y 8 dígitos."
+			"pin_invalid": "El PIN debe tener entre 4 y 8 dígitos.",
+			"admin_pin_required": "Un administrador necesita un PIN."
+		},
+		"self_signup": {
+			"heading": "Registro libre",
+			"hint": "Si está activado, cualquiera que pueda abrir la página de inicio de sesión puede añadirse un perfil de miembro. Si está desactivado, solo los administradores pueden añadir perfiles.",
+			"label": "Permitir que cada persona añada su propio perfil",
+			"save": "Guardar registro libre",
+			"saving": "Guardando…",
+			"saved": "Guardado.",
+			"error": "No se pudo guardar el ajuste de registro libre."
 		}
 	},
 	"common": {
@@ -425,7 +436,7 @@
 	"setup": {
 		"title": "Bienvenido a HDHR Open",
 		"intro": "Vamos a crear tu cuenta. Como primer perfil, serás el administrador del hogar.",
-		"pin_label": "PIN (opcional)",
+		"pin_label": "PIN",
 		"pin_placeholder": "4-8 dígitos",
 		"creating": "Creando…",
 		"create_account": "Crear cuenta",
@@ -441,7 +452,9 @@
 		"submit_pin_aria": "Enviar PIN",
 		"create": "Crear",
 		"add_error": "No se pudo crear el perfil.",
-		"add_profile": "Añadir perfil"
+		"add_profile": "Añadir perfil",
+		"too_many_attempts": "Demasiados intentos. Inténtalo de nuevo en unos minutos.",
+		"pin_label": "PIN (opcional)"
 	},
 	"network_settings": {
 		"section_hdhomerun": "HDHomeRun",

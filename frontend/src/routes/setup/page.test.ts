@@ -24,16 +24,17 @@ describe('/setup +page.svelte', () => {
 	});
 
 	it('creates the admin account, updates stores, and redirects home', async () => {
-		createSetupAdmin.mockResolvedValue({ id: 'u1', name: 'Alice', avatar: null, role: 'admin' });
+		createSetupAdmin.mockResolvedValue({ id: 'u1', name: 'Alice', avatar: null, role: 'admin', has_pin: true });
 		render(Page);
 
 		await fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Alice' } });
+		await fireEvent.input(screen.getByLabelText('PIN'), { target: { value: '1234' } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 		await Promise.resolve();
 		await Promise.resolve();
 
-		expect(createSetupAdmin).toHaveBeenCalledWith('Alice', undefined, undefined);
-		expect(get(user)).toEqual({ id: 'u1', name: 'Alice', avatar: null, role: 'admin' });
+		expect(createSetupAdmin).toHaveBeenCalledWith('Alice', undefined, '1234');
+		expect(get(user)).toEqual({ id: 'u1', name: 'Alice', avatar: null, role: 'admin', has_pin: true });
 		expect(get(needsSetup)).toBe(false);
 		expect(goto).toHaveBeenCalledWith('/');
 	});
@@ -42,7 +43,17 @@ describe('/setup +page.svelte', () => {
 		render(Page);
 
 		await fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Alice' } });
-		await fireEvent.input(screen.getByLabelText('PIN (optional)'), { target: { value: 'abc' } });
+		await fireEvent.input(screen.getByLabelText('PIN'), { target: { value: 'abc' } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+		expect(screen.getByText('PIN must be 4-8 digits.')).toBeInTheDocument();
+		expect(createSetupAdmin).not.toHaveBeenCalled();
+	});
+
+	it('requires a pin', async () => {
+		render(Page);
+
+		await fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Alice' } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
 		expect(screen.getByText('PIN must be 4-8 digits.')).toBeInTheDocument();
@@ -54,6 +65,7 @@ describe('/setup +page.svelte', () => {
 		render(Page);
 
 		await fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Alice' } });
+		await fireEvent.input(screen.getByLabelText('PIN'), { target: { value: '1234' } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 		await Promise.resolve();
 		await Promise.resolve();

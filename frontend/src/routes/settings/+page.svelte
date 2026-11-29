@@ -17,6 +17,7 @@
 	import TimezoneSection from '$lib/components/settings/TimezoneSection.svelte';
 	import SportsExtensionSection from '$lib/components/settings/SportsExtensionSection.svelte';
 	import ComskipSection from '$lib/components/settings/ComskipSection.svelte';
+	import SelfSignupSection from '$lib/components/settings/SelfSignupSection.svelte';
 	import FreeSeriesWorkaroundSection from '$lib/components/settings/FreeSeriesWorkaroundSection.svelte';
 	import DiscoverySection from '$lib/components/settings/DiscoverySection.svelte';
 	import PosterBackfillSection from '$lib/components/settings/PosterBackfillSection.svelte';
@@ -234,6 +235,7 @@
 			{#if !settings}
 				<p class="hint">{error ?? 'Loading…'}</p>
 			{:else}
+				<SelfSignupSection initialEnabled={settings.allow_self_signup} />
 				<TimezoneSection initialTimezone={settings.timezone} />
 			{/if}
 		</div>

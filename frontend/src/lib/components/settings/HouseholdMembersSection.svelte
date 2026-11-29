@@ -50,6 +50,12 @@
 
 	async function toggleRole(member: HouseholdUser) {
 		const nextRole: UserRole = member.role === 'admin' ? 'member' : 'admin';
+		if (nextRole === 'admin' && !member.has_pin) {
+			startEditing(member);
+			editRole = 'admin';
+			editError = get(_)('settings.household_members.admin_pin_required');
+			return;
+		}
 		updatingRoleId = member.id;
 		householdError = null;
 		try {
@@ -88,6 +94,11 @@
 
 		if (addPin && !/^\d{4,8}$/.test(addPin)) {
 			addError = get(_)('settings.household_members.pin_invalid');
+			return;
+		}
+
+		if (addRole === 'admin' && !addPin) {
+			addError = get(_)('settings.household_members.admin_pin_required');
 			return;
 		}
 
@@ -148,6 +159,12 @@
 			return;
 		}
 
+		// An admin from before PINs were required may still edit everything else.
+		if (editRole === 'admin' && member.role !== 'admin' && !editPin && !member.has_pin) {
+			editError = get(_)('settings.household_members.admin_pin_required');
+			return;
+		}
+
 		const adminCount = householdUsers.filter((u) => u.role === 'admin').length;
 		if (member.role === 'admin' && editRole !== 'admin' && adminCount <= 1) {
 			editError = get(_)('settings.household_members.last_admin_demote_error');
@@ -168,7 +185,7 @@
 				role: editRole,
 			};
 
-			if (editClearPin) {
+			if (editClearPin && editRole !== 'admin') {
 				payload.pin = '';
 			} else if (editPin) {
 				payload.pin = editPin;
@@ -178,7 +195,7 @@
 			householdUsers = householdUsers.map((existing) => (existing.id === member.id ? updated : existing));
 
 			if ($user && member.id === $user.id) {
-				user.update((u) => (u ? { ...u, name: updated.name, avatar: updated.avatar, role: updated.role } : null));
+				user.update((u) => (u ? { ...u, name: updated.name, avatar: updated.avatar, role: updated.role, has_pin: updated.has_pin } : null));
 			}
 
 			cancelEditing();
@@ -343,7 +360,7 @@
 										? $_('settings.household_members.pin_set')
 										: $_('settings.household_members.pin_not_set')}
 								</span>
-								{#if member.has_pin}
+								{#if member.has_pin && editRole !== 'admin'}
 									<label class="checkbox-label">
 										<input
 											type="checkbox"
@@ -355,7 +372,7 @@
 										{$_('settings.household_members.clear_pin')}
 									</label>
 								{/if}
-								{#if !editClearPin}
+								{#if !editClearPin || editRole === 'admin'}
 									<label>
 										{$_('settings.household_members.pin_label')}
 										<input

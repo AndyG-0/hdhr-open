@@ -6,7 +6,7 @@ const {
 	goto,
 	settings,
 	updateSettings,
-	listUsers,
+	updateUser,
 	listHouseholdUsers,
 	getPreferences,
 	updatePreferences,
@@ -31,7 +31,7 @@ const {
 	goto: vi.fn(),
 	settings: vi.fn(),
 	updateSettings: vi.fn(),
-	listUsers: vi.fn(),
+	updateUser: vi.fn(),
 	listHouseholdUsers: vi.fn(),
 	getPreferences: vi.fn(),
 	updatePreferences: vi.fn(),
@@ -59,7 +59,7 @@ vi.mock('$lib/api', () => ({
 	api: {
 		settings,
 		updateSettings,
-		listUsers,
+		updateUser,
 		listHouseholdUsers,
 		getPreferences,
 		updatePreferences,
@@ -103,7 +103,6 @@ beforeEach(() => {
 	user.set(null);
 	settings.mockResolvedValue({ ...BASE_SETTINGS });
 	updateSettings.mockResolvedValue({ ...BASE_SETTINGS });
-	listUsers.mockResolvedValue([]);
 	listHouseholdUsers.mockResolvedValue([]);
 	getPreferences.mockResolvedValue({ ...DEFAULT_PREFERENCES });
 	updatePreferences.mockResolvedValue({ ...DEFAULT_PREFERENCES });
@@ -113,10 +112,10 @@ beforeEach(() => {
 
 describe('settings +page.svelte — admin sections', () => {
 	it('does not show admin settings to a non-admin member', async () => {
-		user.set({ id: 'u1', name: 'Member', avatar: null, role: 'member' });
+		user.set({ id: 'u1', name: 'Member', avatar: null, role: 'member', has_pin: true });
 		render(Page);
 
-		await waitFor(() => expect(listUsers).toHaveBeenCalled());
+		await screen.findByLabelText('Name');
 
 		expect(screen.queryByText('Household members')).not.toBeInTheDocument();
 		expect(screen.queryByText('Timezone')).not.toBeInTheDocument();
@@ -125,7 +124,7 @@ describe('settings +page.svelte — admin sections', () => {
 	});
 
 	it('loads and saves the timezone for an admin', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		render(Page);
 		await selectTab('Household');
 
@@ -139,7 +138,7 @@ describe('settings +page.svelte — admin sections', () => {
 	});
 
 	it('lists household members and lets an admin promote a member', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		listHouseholdUsers.mockResolvedValue([
 			{ id: 'admin1', name: 'Admin', avatar: null, has_pin: false, role: 'admin', created_at: '2026-01-01' },
 			{ id: 'u2', name: 'Bob', avatar: null, has_pin: false, role: 'member', created_at: '2026-01-01' },
@@ -154,7 +153,7 @@ describe('settings +page.svelte — admin sections', () => {
 	});
 
 	it('loads HDHomeRun network settings and saves them', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		listNetworkIntegrations.mockResolvedValue([
 			{
 				id: 'hdhomerun',
@@ -180,7 +179,7 @@ describe('settings +page.svelte — admin sections', () => {
 	});
 
 	it('loads and saves the XMLTV guide URL', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		listNetworkIntegrations.mockResolvedValue([
 			{ id: 'xmltv', type: 'xmltv', name: 'XMLTV', settings: { url: 'http://example.com/guide.xml' } },
 		]);
@@ -203,7 +202,7 @@ describe('settings +page.svelte — admin sections', () => {
 	});
 
 	it('displays XMLTV statistics and handles reload', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		listNetworkIntegrations.mockResolvedValue([
 			{ id: 'xmltv', type: 'xmltv', name: 'XMLTV', settings: { url: 'http://example.com/guide.xml' } },
 		]);
@@ -251,7 +250,7 @@ describe('settings +page.svelte — admin sections', () => {
 	});
 
 	it('displays error when XMLTV reload fails', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		listNetworkIntegrations.mockResolvedValue([
 			{ id: 'xmltv', type: 'xmltv', name: 'XMLTV', settings: { url: 'http://example.com/guide.xml' } },
 		]);
@@ -270,7 +269,7 @@ describe('settings +page.svelte — admin sections', () => {
 	});
 
 	it('loads channel lineup and lets an admin update XMLTV channel mapping', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		getChannelSettings.mockResolvedValue([
 			{
 				id: 'ch1',
@@ -317,7 +316,7 @@ describe('settings +page.svelte — admin sections', () => {
 	});
 
 	it('allows an admin to trigger guide refresh', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		refreshGuide.mockResolvedValue({ status: 'ok', message: 'Started' });
 		render(Page);
 		await selectTab('Guide');
@@ -330,7 +329,7 @@ describe('settings +page.svelte — admin sections', () => {
 	});
 
 	it('configures and tests Schedules Direct credentials', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		listNetworkIntegrations.mockResolvedValue([
 			{
 				id: 'schedules_direct',
@@ -366,7 +365,7 @@ describe('settings +page.svelte — admin sections', () => {
 	});
 
 	it('allows an admin to reorder and save guide provider priority', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		updateSettings.mockResolvedValue({
 			...BASE_SETTINGS,
 			guide_provider_priority: 'schedules_direct,xmltv,hdhomerun_cloud',
@@ -394,7 +393,7 @@ describe('settings +page.svelte — admin sections', () => {
 	});
 
 	it('allows an admin to reorder and save recording server priority', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		updateSettings.mockResolvedValue({
 			...BASE_SETTINGS,
 			dvr_server_priority: 'hdhomerun,builtin',
@@ -421,7 +420,7 @@ describe('settings +page.svelte — admin sections', () => {
 	});
 
 	it('maps channel to Schedules Direct station', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		getChannelSettings.mockResolvedValue([
 			{
 				id: 'ch2',
@@ -472,21 +471,21 @@ describe('settings +page.svelte — admin sections', () => {
 
 describe('settings +page.svelte — profile', () => {
 	it('lets a member save their profile name', async () => {
-		user.set({ id: 'u1', name: 'Member', avatar: null, role: 'member' });
-		updateSettings.mockResolvedValue({ ...BASE_SETTINGS });
+		user.set({ id: 'u1', name: 'Member', avatar: null, role: 'member', has_pin: true });
+		updateUser.mockResolvedValue({ id: 'u1', name: 'New Name', avatar: null, role: 'member', has_pin: true });
 		render(Page);
 
 		const nameInput = await screen.findByLabelText('Name');
 		await fireEvent.input(nameInput, { target: { value: 'New Name' } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
 
-		await waitFor(() => expect(listUsers).toHaveBeenCalled());
+		await waitFor(() => expect(updateUser).toHaveBeenCalledWith({ name: 'New Name', avatar: '' }));
 	});
 });
 
 describe('settings +page.svelte — language section', () => {
 	it('persists a locale change and translates the page', async () => {
-		user.set({ id: 'u1', name: 'Member', avatar: null, role: 'member' });
+		user.set({ id: 'u1', name: 'Member', avatar: null, role: 'member', has_pin: true });
 		render(Page);
 
 		const select = await screen.findByLabelText('Language');
@@ -506,7 +505,7 @@ describe('settings +page.svelte — language section', () => {
 
 describe('settings +page.svelte — appearance section', () => {
 	it('persists a theme change', async () => {
-		user.set({ id: 'u1', name: 'Member', avatar: null, role: 'member' });
+		user.set({ id: 'u1', name: 'Member', avatar: null, role: 'member', has_pin: true });
 		render(Page);
 
 		const select = await screen.findByLabelText('Appearance');
@@ -519,7 +518,7 @@ describe('settings +page.svelte — appearance section', () => {
 
 describe('settings +page.svelte — tab ordering', () => {
 	it('renders tabs in the expected order for an admin', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		render(Page);
 
 		const tabs = await screen.findAllByRole('tab');
@@ -535,7 +534,7 @@ describe('settings +page.svelte — tab ordering', () => {
 	});
 
 	it('renders only the Your Settings tab for a non-admin member', async () => {
-		user.set({ id: 'u1', name: 'Member', avatar: null, role: 'member' });
+		user.set({ id: 'u1', name: 'Member', avatar: null, role: 'member', has_pin: true });
 		render(Page);
 
 		const tabs = await screen.findAllByRole('tab');
@@ -543,7 +542,7 @@ describe('settings +page.svelte — tab ordering', () => {
 	});
 
 	it('renders Guide tab sections in XMLTV, then Channel Lineup order', async () => {
-		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin' });
+		user.set({ id: 'admin1', name: 'Admin', avatar: null, role: 'admin', has_pin: true });
 		render(Page);
 		await selectTab('Guide');
 

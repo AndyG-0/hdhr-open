@@ -14,6 +14,7 @@ export interface AppSettings {
 	comskip_mode: string;
 	discovery_enabled: string;
 	poster_backfill_enabled: string;
+	allow_self_signup: string;
 	sports_autorecord_enabled: string;
 	sports_autorecord_top25_enabled: string;
 	sports_autorecord_postseason_enabled: string;
@@ -636,6 +637,7 @@ export interface CurrentUser {
 	name: string;
 	avatar: string | null;
 	role: UserRole;
+	has_pin: boolean;
 }
 
 export interface UserPreferences {
@@ -648,6 +650,7 @@ export interface UserPreferences {
 
 export interface SetupStatus {
 	needs_setup: boolean;
+	allow_self_signup: boolean;
 }
 
 export interface HouseholdUser {
@@ -687,6 +690,15 @@ export function describeFetchError(error: unknown): FetchErrorKind {
 	return error instanceof TypeError ? 'network' : 'server';
 }
 
+export class ApiError extends Error {
+	constructor(
+		message: string,
+		readonly status: number,
+	) {
+		super(message);
+	}
+}
+
 export const DEFAULT_FETCH_TIMEOUT_MS = 30_000;
 
 export interface RequestOptions {
@@ -715,7 +727,7 @@ async function getJSON<T>(path: string, options?: RequestOptions): Promise<T> {
 	if (!response.ok) {
 		const message = await _errorMessage(path, response);
 		logger.warn(`Request to ${path} failed: ${response.status}`);
-		throw new Error(message);
+		throw new ApiError(message, response.status);
 	}
 	return _parseJsonBody<T>(response);
 }
@@ -732,7 +744,7 @@ async function patchJSON<T>(path: string, body: Record<string, unknown>, options
 	if (!response.ok) {
 		const message = await _errorMessage(path, response);
 		logger.warn(`Request to ${path} failed: ${response.status}`);
-		throw new Error(message);
+		throw new ApiError(message, response.status);
 	}
 	return _parseJsonBody<T>(response);
 }
@@ -751,7 +763,7 @@ async function putJSON<T>(path: string, body?: Record<string, unknown>, options?
 	if (!response.ok) {
 		const message = await _errorMessage(path, response);
 		logger.warn(`Request to ${path} failed: ${response.status}`);
-		throw new Error(message);
+		throw new ApiError(message, response.status);
 	}
 	return _parseJsonBody<T>(response);
 }
@@ -802,7 +814,7 @@ async function postJSON<T>(path: string, body?: Record<string, unknown>, options
 	if (!response.ok) {
 		const message = await _errorMessage(path, response);
 		logger.warn(`Request to ${path} failed: ${response.status}`);
-		throw new Error(message);
+		throw new ApiError(message, response.status);
 	}
 	return _parseJsonBody<T>(response);
 }
@@ -817,7 +829,7 @@ async function deleteJSON<T>(path: string, options?: RequestOptions): Promise<T>
 	if (!response.ok) {
 		const message = await _errorMessage(path, response);
 		logger.warn(`Request to ${path} failed: ${response.status}`);
-		throw new Error(message);
+		throw new ApiError(message, response.status);
 	}
 	return _parseJsonBody<T>(response);
 }

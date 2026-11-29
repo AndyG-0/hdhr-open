@@ -10,7 +10,7 @@
 	let profileNameInput = $state('');
 	let profileAvatarInput = $state('');
 	let profilePinInput = $state('');
-	let profileHasPin = $state(false);
+	const profileHasPin = $derived($user?.has_pin ?? false);
 	const profileState = new SaveState();
 	let confirmingDeleteProfile = $state(false);
 	let deletingProfile = $state(false);
@@ -22,15 +22,6 @@
 		() => {
 			profileNameInput = $user!.name;
 			profileAvatarInput = $user!.avatar ?? '';
-			const currentUserId = $user!.id;
-			api
-				.listUsers()
-				.then((profiles) => {
-					profileHasPin = profiles.find((p) => p.id === currentUserId)?.has_pin ?? false;
-				})
-				.catch(() => {
-					// leave the PIN section assuming no PIN is set
-				});
 		},
 	);
 
@@ -47,7 +38,6 @@
 			if (profilePinInput) partial.pin = profilePinInput;
 			const updated = await api.updateUser(partial);
 			user.set(updated);
-			if (profilePinInput) profileHasPin = true;
 			profilePinInput = '';
 		}, get(_)('settings.profile.save_error'));
 	}
@@ -57,7 +47,6 @@
 		try {
 			const updated = await api.updateUser({ pin: '' });
 			user.set(updated);
-			profileHasPin = false;
 		} catch {
 			profileState.error = get(_)('settings.profile.clear_pin_error');
 		}
@@ -98,7 +87,9 @@
 			maxlength="8"
 		/>
 	</label>
-	{#if profileHasPin}
+	{#if $user?.role === 'admin' && !profileHasPin}
+		<p class="hint error">{$_('settings.profile.admin_pin_required')}</p>
+	{:else if profileHasPin && $user?.role !== 'admin'}
 		<button class="clear" onclick={clearPin}>{$_('settings.profile.clear_pin')}</button>
 	{/if}
 	{#if profileState.error}

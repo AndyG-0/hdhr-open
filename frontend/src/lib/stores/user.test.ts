@@ -48,7 +48,7 @@ describe('user store', () => {
 		logoutUser.mockResolvedValue({ status: 'ok' });
 
 		const { user, logout } = await import('./user');
-		user.set({ id: 'u1', name: 'Alice', avatar: null, role: 'member' });
+		user.set({ id: 'u1', name: 'Alice', avatar: null, role: 'member', has_pin: true });
 		await logout();
 
 		expect(get(user)).toBeNull();
@@ -58,7 +58,7 @@ describe('user store', () => {
 		logoutUser.mockRejectedValue(new Error('network error'));
 
 		const { user, logout } = await import('./user');
-		user.set({ id: 'u1', name: 'Alice', avatar: null, role: 'member' });
+		user.set({ id: 'u1', name: 'Alice', avatar: null, role: 'member', has_pin: true });
 
 		// The store is cleared via `.finally()` regardless of outcome, but
 		// the rejection itself still propagates to the caller.

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { api, describeFetchError, type UserProfile } from '$lib/api';
+	import { api, ApiError, describeFetchError, type UserProfile } from '$lib/api';
 	import { user } from '$lib/stores/user';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
@@ -17,6 +17,8 @@
 	let pinError = $state<string | null>(null);
 	let loggingIn = $state(false);
 
+	// Only offered when an admin has opened self-signup in Settings.
+	let canAdd = $state(false);
 	let adding = $state(false);
 	let newName = $state('');
 	let newAvatar = $state('');
@@ -45,7 +47,17 @@
 		}
 	}
 
-	onMount(loadProfiles);
+	onMount(() => {
+		loadProfiles();
+		api
+			.setupStatus()
+			.then((status) => {
+				canAdd = status.allow_self_signup;
+			})
+			.catch(() => {
+				// leave self-signup hidden
+			});
+	});
 
 	async function selectProfile(profile: UserProfile) {
 		if (profile.has_pin) {
@@ -64,8 +76,11 @@
 			const me = await api.loginUser(profile.id, submittedPin);
 			user.set(me);
 			goto('/');
-		} catch {
-			pinError = get(_)('login.pin_incorrect');
+		} catch (err) {
+			pinError =
+				err instanceof ApiError && err.status === 429
+					? get(_)('login.too_many_attempts')
+					: get(_)('login.pin_incorrect');
 			pin = '';
 		} finally {
 			loggingIn = false;
@@ -173,7 +188,7 @@
 				<input type="text" bind:value={newAvatar} placeholder="🐱" maxlength="8" />
 			</label>
 			<label>
-				{$_('setup.pin_label')}
+				{$_('login.pin_label')}
 				<input
 					type="password"
 					inputmode="numeric"
@@ -203,10 +218,12 @@
 					{/if}
 				</button>
 			{/each}
-			<button class="profile add" onclick={openAdd}>
-				<span class="avatar">+</span>
-				<span class="name">{$_('login.add_profile')}</span>
-			</button>
+			{#if canAdd}
+				<button class="profile add" onclick={openAdd}>
+					<span class="avatar">+</span>
+					<span class="name">{$_('login.add_profile')}</span>
+				</button>
+			{/if}
 		</div>
 	{/if}
 </div>

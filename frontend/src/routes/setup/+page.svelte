@@ -14,14 +14,14 @@
 
 	async function createAdmin() {
 		if (!name.trim()) return;
-		if (pin && !/^\d{4,8}$/.test(pin)) {
+		if (!/^\d{4,8}$/.test(pin)) {
 			error = get(_)('settings.profile.pin_invalid');
 			return;
 		}
 		creating = true;
 		error = null;
 		try {
-			const me = await api.createSetupAdmin(name.trim(), avatar.trim() || undefined, pin || undefined);
+			const me = await api.createSetupAdmin(name.trim(), avatar.trim() || undefined, pin);
 			user.set(me);
 			needsSetup.set(false);
 			goto('/');

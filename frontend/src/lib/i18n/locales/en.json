@@ -63,7 +63,8 @@
 			"deleting": "Deleting…",
 			"delete": "Delete profile",
 			"delete_link": "Delete this profile",
-			"delete_error": "Could not delete profile — it may be the only one left."
+			"delete_error": "Could not delete profile — it may be the only one left.",
+			"admin_pin_required": "Admins need a PIN. Set one to protect this household."
 		},
 		"household_members": {
 			"heading": "Household members",
@@ -95,7 +96,17 @@
 			"create_error": "Could not create member.",
 			"save_error": "Could not update member.",
 			"remove_error": "Could not remove this member.",
-			"pin_invalid": "PIN must be 4-8 digits."
+			"pin_invalid": "PIN must be 4-8 digits.",
+			"admin_pin_required": "An admin needs a PIN."
+		},
+		"self_signup": {
+			"heading": "Self-signup",
+			"hint": "When this is on, anyone who can open the login page can add a member profile for themselves. When it's off, only admins can add profiles.",
+			"label": "Let people add their own profile",
+			"save": "Save self-signup",
+			"saving": "Saving…",
+			"saved": "Saved.",
+			"error": "Could not save the self-signup setting."
 		}
 	},
 	"common": {
@@ -425,7 +436,7 @@
 	"setup": {
 		"title": "Welcome to HDHR Open",
 		"intro": "Let's create your account. As the first profile, you'll be the household admin.",
-		"pin_label": "PIN (optional)",
+		"pin_label": "PIN",
 		"pin_placeholder": "4-8 digits",
 		"creating": "Creating…",
 		"create_account": "Create account",
@@ -441,7 +452,9 @@
 		"submit_pin_aria": "Submit PIN",
 		"create": "Create",
 		"add_error": "Could not create profile.",
-		"add_profile": "Add profile"
+		"add_profile": "Add profile",
+		"too_many_attempts": "Too many attempts. Try again in a few minutes.",
+		"pin_label": "PIN (optional)"
 	},
 	"network_settings": {
 		"section_hdhomerun": "HDHomeRun",
