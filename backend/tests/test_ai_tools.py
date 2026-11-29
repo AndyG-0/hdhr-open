@@ -9,6 +9,8 @@ from app.ai.tools import guide as ai_guide
 from app.ai.tools import registry
 from app.storage import db
 
+pytestmark = pytest.mark.usefixtures("no_poster_search")
+
 ENABLED = {"enable_recording_tools": True}
 DISABLED = {"enable_recording_tools": False}
 

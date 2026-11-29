@@ -16,7 +16,16 @@ from app.api import dvr_streaming
 from app.api._errors import install_error_handlers
 from app.auth import get_current_user
 from app.dvr import rule_engine
+from app.integrations import hdhomerun_client
 from app.storage import db
+
+pytestmark = pytest.mark.usefixtures("no_poster_search", "no_dvr_rules")
+
+
+@pytest.fixture
+def no_dvr_rules(monkeypatch):
+    """A configured HDHomeRun DVR with no rules of its own."""
+    monkeypatch.setattr(hdhomerun_client, "fetch_dvr_recording_rules", AsyncMock(return_value=[]))
 
 
 @pytest.fixture

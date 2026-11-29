@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import os
+import socket
 import tempfile
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -10,8 +12,55 @@ _log_dir = tempfile.TemporaryDirectory(prefix="hdhr-open-test-logs-", ignore_cle
 os.environ["LOG_DIR"] = _log_dir.name
 
 from app import auth, config, crypto, hls_streaming, subprocess_streaming
+from app.integrations import thesportsdb
 from app.storage import db
 from app.storage.cache import cache
+
+_LOCAL_HOSTS = {None, "", "localhost", "127.0.0.1", "::1", "0.0.0.0", "testserver"}  # noqa: S104
+_network_attempts: list[str] = []
+
+
+def _refuse_network(host: object) -> None:
+    if isinstance(host, bytes):
+        host = host.decode()
+    if host not in _LOCAL_HOSTS:
+        _network_attempts.append(str(host))
+        raise OSError(f"Tests must not use the network (tried to reach {host})")
+
+
+def _block_network() -> None:
+    real_getaddrinfo, real_connect = socket.getaddrinfo, socket.socket.connect
+
+    def getaddrinfo(host, *args, **kwargs):
+        _refuse_network(host)
+        return real_getaddrinfo(host, *args, **kwargs)
+
+    def connect(self, address):
+        if isinstance(address, tuple):
+            _refuse_network(address[0])
+        return real_connect(self, address)
+
+    socket.getaddrinfo = getaddrinfo
+    socket.socket.connect = connect
+
+
+_block_network()
+
+
+@pytest.fixture(autouse=True)
+def _fail_on_network_use():
+    """The app treats a failed lookup as "nothing found", so a test that forgets
+    to stub one would still pass. Not a patch per test: a background task may
+    outlive the one that started it."""
+    _network_attempts.clear()
+    yield
+    assert not _network_attempts, f"Not stubbed: {', '.join(_network_attempts)}"
+
+
+@pytest.fixture
+def no_poster_search(monkeypatch):
+    """Finds no poster online, for tests that aren't about posters."""
+    monkeypatch.setattr(thesportsdb, "search_sports_poster", AsyncMock(return_value=None))
 
 
 @pytest.fixture(autouse=True)
