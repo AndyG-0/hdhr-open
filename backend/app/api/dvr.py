@@ -280,8 +280,9 @@ async def _delete_one(recording_id: str, load_official_recs: OfficialRecordingsL
     official_recs = await load_official_recs()
     match = next((r for r in official_recs if r.get("recording_id") == recording_id), None)
     if match and match.get("cmd_url"):
+        settings = await _get_hdhomerun_settings_safe()
         try:
-            await hdhomerun_client.delete_dvr_recording(match["cmd_url"])
+            await hdhomerun_client.delete_dvr_recording(settings, match["cmd_url"])
         except hdhomerun_client.HDHomeRunError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         dvr_streaming.invalidate_recording_cache(recording_id)

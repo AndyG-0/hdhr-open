@@ -29,7 +29,7 @@ import struct
 import time
 import zlib
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit, urlunsplit
 
 import asyncssh
 import httpx
@@ -191,6 +191,27 @@ def _dvr_base_url(settings: dict[str, Any]) -> str:
     host = settings.get("dvr_host") or settings.get("tuner_host", "")
     port = settings.get("dvr_port") or 59090
     return f"http://{_normalize_host(host)}:{port}"
+
+
+def _on_dvr_host(settings: dict[str, Any], url: str) -> str:
+    """A URL the DVR reported about itself, on the host it is configured as.
+
+    Devices answer over plain HTTP, so what they report is not a reason to
+    contact some other host. The configured name also stays right when the
+    device reports an address it can't be reached on from here.
+    """
+    base = _dvr_base_url(settings)
+    try:
+        parts = urlsplit(urljoin(f"{base}/", url))
+        port = parts.port
+    except ValueError as exc:
+        raise HDHomeRunError(f"The DVR reported an invalid URL: {url}") from exc
+    if parts.scheme not in ("http", "https"):
+        raise HDHomeRunError(f"The DVR reported a URL that isn't HTTP: {url}")
+    host = urlsplit(base).hostname or ""
+    if ":" in host:
+        host = f"[{host}]"
+    return urlunsplit((parts.scheme, f"{host}:{port}" if port else host, parts.path, parts.query, ""))
 
 
 def resolve_recording_url(settings: dict[str, Any], url: str) -> str:
@@ -861,14 +882,11 @@ def _classify_hdhomerun_category(entry: dict[str, Any]) -> str:
 
 async def fetch_dvr_recordings(settings: dict[str, Any]) -> list[dict[str, Any]]:
     try:
-        dvr_base = _dvr_base_url(settings)
-        discover = await _get_json(f"{dvr_base}/discover.json")
+        discover = await _get_json(f"{_dvr_base_url(settings)}/discover.json")
         storage_url = discover.get("StorageURL")
         if not storage_url:
             return []
-        if not storage_url.startswith("http"):
-            storage_url = f"{dvr_base}/{storage_url.lstrip('/')}"
-        data = await _get_json(storage_url)
+        data = await _get_json(_on_dvr_host(settings, storage_url))
     except HDHomeRunError as exc:
         logger.warning("Could not fetch DVR recordings: %s", exc)
         return []
@@ -881,8 +899,11 @@ async def fetch_dvr_recordings(settings: dict[str, Any]) -> list[dict[str, Any]]
             for entry in data:
                 episodes_url = entry.get("EpisodesURL")
                 if episodes_url:
-                    if not episodes_url.startswith("http"):
-                        episodes_url = f"{dvr_base}/{episodes_url.lstrip('/')}"
+                    try:
+                        episodes_url = _on_dvr_host(settings, episodes_url)
+                    except HDHomeRunError as exc:
+                        logger.warning("Skipping DVR recordings: %s", exc)
+                        continue
                     resp = await client.get(episodes_url)
                     if resp.status_code < 400:
                         episodes.extend(resp.json())
@@ -937,7 +958,7 @@ async def trigger_dvr_sync(settings: dict[str, Any]) -> None:
         storage_url = discover.get("StorageURL")
         if storage_url:
             async with httpx.AsyncClient(timeout=5, headers={"User-Agent": USER_AGENT}) as client:
-                await client.get(storage_url)
+                await client.get(_on_dvr_host(settings, storage_url))
     except (HDHomeRunError, httpx.HTTPError) as exc:
         logger.warning("Could not send sync trigger to DVR StorageURL: %s", exc)
 
@@ -1035,7 +1056,7 @@ async def add_recording_rule(settings: dict[str, Any], rule_data: dict[str, Any]
     return rules
 
 
-async def delete_dvr_recording(cmd_url: str) -> None:
+async def delete_dvr_recording(settings: dict[str, Any], cmd_url: str) -> None:
     """Delete a single recording from the official HDHomeRun DVR.
 
     Unlike delete_recording_rule above (which talks to SiliconDust's cloud
@@ -1052,7 +1073,7 @@ async def delete_dvr_recording(cmd_url: str) -> None:
     with it, dropping `id` and making every delete target nothing. A POST
     with cmd/rerecord in the body gets the same generic 400 as a GET.
     """
-    url = httpx.URL(cmd_url).copy_merge_params({"cmd": "delete", "rerecord": "0"})
+    url = httpx.URL(_on_dvr_host(settings, cmd_url)).copy_merge_params({"cmd": "delete", "rerecord": "0"})
     try:
         async with httpx.AsyncClient(timeout=10, headers={"User-Agent": USER_AGENT}) as client:
             response = await client.post(url)

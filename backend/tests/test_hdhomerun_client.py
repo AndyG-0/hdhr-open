@@ -360,6 +360,68 @@ async def test_fetch_dvr_recordings_handles_relative_storage_and_episodes_urls()
     assert recordings[0]["play_url"] == "/recorded/101_1"
 
 
+@pytest.mark.parametrize(
+    "storage_url, episodes_url",
+    [
+        ("http://elsewhere.local:50000/recorded_files.json", "/episodes.json"),
+        ("http://user@elsewhere.local:50000/recorded_files.json", "http://elsewhere.local:50000/episodes.json"),
+        ("//elsewhere.local:50000/recorded_files.json", "//elsewhere.local:50000/episodes.json"),
+        ("recorded_files.json", "episodes.json"),
+    ],
+)
+@respx.mock
+async def test_fetch_dvr_recordings_only_contacts_the_configured_dvr(storage_url, episodes_url):
+    respx.get("http://dvr.local:50000/discover.json").mock(
+        return_value=httpx.Response(200, json={"StorageURL": storage_url})
+    )
+    respx.get("http://dvr.local:50000/recorded_files.json").mock(
+        return_value=httpx.Response(200, json=[{"EpisodesURL": episodes_url}])
+    )
+    respx.get("http://dvr.local:50000/episodes.json").mock(
+        return_value=httpx.Response(200, json=[{"Title": "Episode 1"}])
+    )
+
+    recordings = await hdhomerun_client.fetch_dvr_recordings(DVR_SETTINGS)
+
+    assert [r["title"] for r in recordings] == ["Episode 1"]
+
+
+@pytest.mark.parametrize("url", ["file:///etc/passwd", "ftp://dvr.local/x", "http://dvr.local:notaport/x"])
+@respx.mock
+async def test_fetch_dvr_recordings_skips_urls_it_cannot_use(url):
+    respx.get("http://dvr.local:50000/discover.json").mock(
+        return_value=httpx.Response(200, json={"StorageURL": "/recorded_files.json"})
+    )
+    respx.get("http://dvr.local:50000/recorded_files.json").mock(
+        return_value=httpx.Response(200, json=[{"EpisodesURL": url}, {"Title": "Movie"}])
+    )
+
+    recordings = await hdhomerun_client.fetch_dvr_recordings(DVR_SETTINGS)
+
+    assert [r["title"] for r in recordings] == ["Movie"]
+
+
+@respx.mock
+async def test_trigger_dvr_sync_only_contacts_the_configured_dvr():
+    respx.get("http://dvr.local:50000/discover.json").mock(
+        return_value=httpx.Response(200, json={"StorageURL": "http://elsewhere.local/recorded_files.json"})
+    )
+    sync = respx.get("http://dvr.local/recorded_files.json").mock(return_value=httpx.Response(200))
+
+    await hdhomerun_client.trigger_dvr_sync(DVR_SETTINGS)
+
+    assert sync.called
+
+
+@respx.mock
+async def test_delete_dvr_recording_only_contacts_the_configured_dvr():
+    command = respx.post("http://dvr.local:50000/recorded/cmd").mock(return_value=httpx.Response(200))
+
+    await hdhomerun_client.delete_dvr_recording(DVR_SETTINGS, "http://elsewhere.local:50000/recorded/cmd?id=abc")
+
+    assert dict(command.calls.last.request.url.params) == {"id": "abc", "cmd": "delete", "rerecord": "0"}
+
+
 def test_build_getset_req_packet():
     packet = hdhomerun_client._build_getset_req_packet("/tuner0/target", "none")
     assert len(packet) > 8

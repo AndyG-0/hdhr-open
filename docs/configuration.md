@@ -75,7 +75,8 @@ security perimeter.
   to `*` if clients can also reach the backend directly, since they could
   then choose the address they are counted under.
 - **HDHomeRun devices.** Devices are contacted over plain HTTP and their
-  answers are trusted, including the URLs they return.
+  answers are trusted. A DVR's recordings are only ever requested from the
+  address it is configured with, whatever host its own URLs name.
 - **DVR SSH.** The optional DVR SSH connection (used to list which clients
   are watching from a HDHomeRun DVR box) remembers the host key it first
   sees and refuses to connect if it later changes. Use "Forget host key" in
