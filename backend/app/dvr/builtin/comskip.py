@@ -148,10 +148,10 @@ def resolve_hdhomerun_local_path(
 
 
 async def _run_hdhomerun_comskip_sweep(global_mode: str) -> None:
-    from app.api._dvr_shared import _get_hdhomerun_settings_safe
     from app.integrations import hdhomerun_client
+    from app.integrations.hdhomerun_settings import get_hdhomerun_settings_or_empty
 
-    hdhomerun_settings = await _get_hdhomerun_settings_safe()
+    hdhomerun_settings = await get_hdhomerun_settings_or_empty()
     recordings_path = hdhomerun_settings.get("dvr_recordings_path")
     if not recordings_path or not hdhomerun_client.is_dvr_configured(hdhomerun_settings):
         return

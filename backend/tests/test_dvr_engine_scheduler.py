@@ -336,3 +336,24 @@ def test_register_scheduler_jobs():
     assert "builtin_dvr_engine_tick" in job_ids
     assert "builtin_dvr_rule_expansion" in job_ids
     assert "builtin_dvr_retention_pass" in job_ids
+
+
+async def test_start_scheduled_leaves_an_airing_cancelled_since_it_was_listed(tmp_db, monkeypatch):
+    now = time.time()
+    with db._connect() as conn:
+        conn.execute(
+            "INSERT INTO scheduled_recordings (id, channel_id, title, start_ts, end_ts, status) "
+            "VALUES ('sched_1', '4.1', 'Show', ?, ?, 'scheduled')",
+            (now - 5, now + 3600),
+        )
+    listed = db.get_scheduled_recording("sched_1")
+    assert listed is not None
+    assert db.cancel_scheduled_recording("sched_1")
+    start = AsyncMock()
+    monkeypatch.setattr(capture_pipeline, "start_capture", start)
+    monkeypatch.setattr(capture_pipeline, "get_or_start_capture", start)
+
+    await DVREngine()._start_scheduled(listed, "4.1", "WNBC", {}, now)
+
+    start.assert_not_called()
+    assert db.get_scheduled_recording("sched_1")["status"] == "cancelled"

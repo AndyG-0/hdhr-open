@@ -8,12 +8,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from typing import Annotated, Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel, Field
 
-from app.api._dvr_shared import _get_hdhomerun_settings_safe
 from app.async_utils import run_in_background
 from app.config import resolve_dvr_server_priority
 from app.dvr import rule_engine
@@ -39,7 +37,9 @@ from app.dvr.rule_engine import (
 from app.dvr.rule_engine import (
     resolve_hdhomerun_series_id as _resolve_hdhomerun_series_id,
 )
+from app.dvr.rule_models import RecordingRuleCreateRequest
 from app.integrations import hdhomerun_client, hdhomerun_series_watch
+from app.integrations.hdhomerun_settings import get_hdhomerun_settings_or_empty
 from app.storage import db
 
 # _lookup_guide_title/_lookup_hdhomerun_series_id/reconcile_hdhomerun_fallback_rules
@@ -57,35 +57,6 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-
-MAX_PADDING_SECONDS = 6 * 60 * 60
-
-Padding = Annotated[int, Field(ge=0, le=MAX_PADDING_SECONDS)]
-ShortText = Annotated[str, Field(max_length=300)]
-
-
-class RecordingRuleCreateRequest(BaseModel):
-    series_id: ShortText | None = None
-    date_time: int | None = None
-    channel: ShortText | None = None
-    recent_only: bool | None = None
-    start_padding: Padding | None = None
-    end_padding: Padding | None = None
-    max_episodes_to_keep: int | None = Field(default=None, ge=1)
-    # "default" (or unset) follows the configured server priority.
-    server: Literal["builtin", "hdhomerun", "default"] | None = None
-    # Builtin-DVR-only: a caller-supplied title (bypasses guide lookup, so a
-    # rule can be created with no backing airing yet), an alternate title
-    # match mode, and an inclusion keyword filter checked against episode
-    # description/subtitle/category. Not supported by the official
-    # HDHomeRun DVR API.
-    title: ShortText | None = None
-    title_match_mode: Literal["exact", "contains"] | None = None
-    keyword_query: str | None = Field(default=None, max_length=1000)
-    # 'default' (follow the global comskip_mode setting), 'always', or
-    # 'never' — see app.dvr.builtin.comskip.resolve_comskip_enabled.
-    comskip_override: Literal["default", "always", "never"] | None = None
 
 
 class RecordingRuleUpdateRequest(RecordingRuleCreateRequest):
@@ -172,7 +143,7 @@ def _format_local_rule(rule: dict[str, Any]) -> dict[str, Any]:
 
 @router.get("/recording-rules")
 async def list_recording_rules():
-    settings = await _get_hdhomerun_settings_safe()
+    settings = await get_hdhomerun_settings_or_empty()
     results: list[dict[str, Any]] = []
 
     # 1. Builtin recording rules from SQLite
@@ -213,7 +184,7 @@ async def create_recording_rule(
     response: Response = None,  # type: ignore[assignment]  # FastAPI injects a real Response when
     # routed normally; the default lets app.ai.tools.recording call this directly as a plain function.
 ):
-    settings = await _get_hdhomerun_settings_safe()
+    settings = await get_hdhomerun_settings_or_empty()
     priority = resolve_dvr_server_priority()
     fallback_reason = await rule_engine.create_rule_with_fallback(payload, settings, priority)
     if fallback_reason and response is not None:
@@ -224,7 +195,7 @@ async def create_recording_rule(
 
 @router.put("/recording-rules/{rule_id}")
 async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateRequest):
-    settings = await _get_hdhomerun_settings_safe()
+    settings = await get_hdhomerun_settings_or_empty()
     set_fields = payload.model_fields_set
 
     # Check if it's a builtin rule
@@ -433,7 +404,7 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
 
 @router.delete("/recording-rules/{rule_id}")
 async def delete_recording_rule(rule_id: str):
-    settings = await _get_hdhomerun_settings_safe()
+    settings = await get_hdhomerun_settings_or_empty()
 
     # Check if it's a builtin rule
     rule = await asyncio.to_thread(db.get_recording_rule, rule_id)

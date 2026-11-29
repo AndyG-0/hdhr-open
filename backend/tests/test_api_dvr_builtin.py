@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from app.api import dvr as dvr_api
 from app.api import dvr_streaming
+from app.api._errors import install_error_handlers
 from app.auth import get_current_user
 from app.storage import db
 
@@ -20,6 +21,7 @@ from app.storage import db
 @pytest.fixture
 def client():
     app = FastAPI()
+    install_error_handlers(app)
     app.include_router(dvr_api.router)
     app.dependency_overrides[get_current_user] = lambda: {"id": "u1", "role": "member"}
     return TestClient(app)
@@ -1985,10 +1987,10 @@ def test_resolve_target_media_url_404s_for_unknown_recording_id_without_official
     through to hdhomerun_client.resolve_recording_url and build a URL against
     the tuner host on dvr_port's default (50000), producing an opaque 404
     from a device that was never the intended target."""
-    from fastapi import HTTPException
+    from app.errors import NotFoundError
 
     settings = {"tuner_host": "hdhomerun.local"}  # tuner only, no dvr_host
-    with pytest.raises(HTTPException) as exc_info:
+    with pytest.raises(NotFoundError) as exc_info:
         dvr_streaming._resolve_target_media_url(settings, "/recorded/rec_missing", "rec_missing")
     assert exc_info.value.status_code == 404
 
@@ -2018,13 +2020,13 @@ def test_resolve_target_media_url_404s_for_builtin_provider_even_with_official_d
     the HDHomeRun DVR server (a 404 from port 50000) because the old
     fallthrough was only gated on whether an official DVR was configured at
     all, not on which server the recording actually belonged to."""
-    from fastapi import HTTPException
+    from app.errors import NotFoundError
 
     settings = {"tuner_host": "hdhomerun.local", "dvr_host": "dvr.local", "dvr_port": 50000}
     mock_resolve = MagicMock(return_value="http://dvr.local:50000/recorded/rec_missing")
     monkeypatch.setattr(dvr_api.hdhomerun_client, "resolve_recording_url", mock_resolve)
 
-    with pytest.raises(HTTPException) as exc_info:
+    with pytest.raises(NotFoundError) as exc_info:
         dvr_streaming._resolve_target_media_url(
             settings, "/recorded/rec_missing", "rec_missing", provider="builtin"
         )

@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api import dvr as dvr_api
+from app.api._errors import install_error_handlers
 from app.auth import get_current_user
 from app.storage import db
 
@@ -16,6 +17,7 @@ SCHEDULED = "/api/dvr/scheduled"
 @pytest.fixture
 def client(tmp_db):
     app = FastAPI()
+    install_error_handlers(app)
     app.include_router(dvr_api.router)
     app.dependency_overrides[get_current_user] = lambda: {"id": "u1", "role": "member"}
     db.upsert_channel("ch7", "7.1", "KABC", True)

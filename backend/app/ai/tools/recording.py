@@ -18,12 +18,12 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from app.ai.tools.guide import get_hdhomerun_settings_or_empty
 from app.ai.tools.registry import ToolDefinition, register
 from app.api import dvr as dvr_api
 from app.api import dvr_rules
 from app.dvr.builtin.poster_lookup import CATEGORY_TYPES
 from app.dvr.builtin.tuner_allocator import tuner_allocator
+from app.integrations.hdhomerun_settings import get_hdhomerun_settings_or_empty
 from app.storage import db
 
 _PERMISSION = "enable_recording_tools"

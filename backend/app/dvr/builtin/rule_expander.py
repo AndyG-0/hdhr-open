@@ -19,6 +19,7 @@ from typing import Any
 
 from app.config import resolve_guide_provider_priority
 from app.dvr.channel_list import split_channels
+from app.errors import ConflictError, NotFoundError
 from app.storage import db
 
 logger = logging.getLogger(__name__)
@@ -257,18 +258,10 @@ def update_rule(rule_id: str, **fields: Any) -> None:
         db.delete_scheduled_recordings_for_rule(rule_id, keep_cancelled=True)
 
 
-class AiringNotFoundError(Exception):
-    """No such scheduled airing."""
-
-
-class AiringStateError(Exception):
-    """The airing can't be cancelled or restored as it stands."""
-
-
 def _get_airing(scheduled_id: str) -> dict[str, Any]:
     row = db.get_scheduled_recording(scheduled_id)
     if row is None:
-        raise AiringNotFoundError("Scheduled airing not found")
+        raise NotFoundError("Scheduled airing not found")
     return row
 
 
@@ -280,7 +273,7 @@ def cancel_airing(scheduled_id: str) -> None:
         if row["status"] == "cancelled":
             return
         if not db.cancel_scheduled_recording(scheduled_id):
-            raise AiringStateError("Only an upcoming airing can be cancelled")
+            raise ConflictError("Only an upcoming airing can be cancelled")
         rule = db.get_recording_rule(row["rule_id"]) if row.get("rule_id") else None
         if rule and rule.get("type") == "single":
             db.delete_recording_rule(rule["id"])
@@ -294,14 +287,14 @@ def restore_airing(scheduled_id: str) -> None:
         if row["status"] == "scheduled":
             return
         if row["status"] != "cancelled" or row["end_ts"] <= time.time():
-            raise AiringStateError("Only an upcoming airing can be restored")
+            raise ConflictError("Only an upcoming airing can be restored")
         for other in db.list_scheduled_recordings():
             if (
                 other["status"] in ("scheduled", "in_progress")
                 and other["channel_id"] == row["channel_id"]
                 and abs(_airing_start(other) - _airing_start(row)) < _DEDUP_TOLERANCE_SECONDS
             ):
-                raise AiringStateError("This airing is already scheduled by another rule")
+                raise ConflictError("This airing is already scheduled by another rule")
         # Redo what the rule has pending: a repeat may have taken this one's place.
         if row.get("rule_id"):
             db.delete_scheduled_recordings_for_rule(row["rule_id"], keep_cancelled=True)

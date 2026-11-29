@@ -7,8 +7,6 @@ import pytest
 
 from app.dvr.builtin.rule_expander import (
     _SINGLE_RULE_FALLBACK_GRACE_SECONDS,
-    AiringNotFoundError,
-    AiringStateError,
     _index_scheduled,
     _is_already_recorded_or_scheduled,
     _keyword_matches,
@@ -22,6 +20,7 @@ from app.dvr.builtin.rule_expander import (
     restore_airing,
     update_rule,
 )
+from app.errors import ConflictError, NotFoundError
 from app.storage import db
 
 
@@ -935,7 +934,7 @@ def test_recording_just_a_cancelled_airing_overrides_the_cancellation(cancelled_
     start = cancelled_airing["program_start_ts"]
     _nightly_rule("rule_single", type="single", series_match_key=str(int(start)))
     assert [s["rule_id"] for s in expand_rules_sync()] == ["rule_single"]
-    with pytest.raises(AiringStateError):
+    with pytest.raises(ConflictError):
         restore_airing(cancelled_airing["id"])
 
 
@@ -972,19 +971,19 @@ def test_cancelling_the_airing_of_a_single_rule_removes_the_rule(tmp_db):
 @pytest.mark.parametrize("status", ["in_progress", "completed", "missed"])
 def test_only_a_pending_airing_can_be_cancelled(cancelled_airing, status):
     db.update_scheduled_recording_status(cancelled_airing["id"], status)
-    with pytest.raises(AiringStateError):
+    with pytest.raises(ConflictError):
         cancel_airing(cancelled_airing["id"])
-    with pytest.raises(AiringStateError):
+    with pytest.raises(ConflictError):
         restore_airing(cancelled_airing["id"])
 
 
 def test_an_airing_that_has_ended_cannot_be_restored(cancelled_airing):
     with db.connection._connect() as conn:
         conn.execute("UPDATE scheduled_recordings SET end_ts = ?", (time.time() - 1,))
-    with pytest.raises(AiringStateError):
+    with pytest.raises(ConflictError):
         restore_airing(cancelled_airing["id"])
 
 
 def test_cancelling_an_unknown_airing_is_not_found(tmp_db):
-    with pytest.raises(AiringNotFoundError):
+    with pytest.raises(NotFoundError):
         cancel_airing("nope")

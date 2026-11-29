@@ -9,7 +9,7 @@ import asyncio
 import time
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict
 
 from app.async_utils import run_in_background
@@ -59,12 +59,7 @@ async def list_scheduled():
 async def update_scheduled(scheduled_id: str, body: UpdateScheduledRequest):
     """Skip one airing, or record a skipped one after all."""
     change = rule_expander.cancel_airing if body.cancelled else rule_expander.restore_airing
-    try:
-        await asyncio.to_thread(change, scheduled_id)
-    except rule_expander.AiringNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except rule_expander.AiringStateError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    await asyncio.to_thread(change, scheduled_id)
     if body.cancelled:
         # A repeat of the episode may now be the one to record.
         run_in_background(rule_expander.expand_rules())

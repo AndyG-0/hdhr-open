@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from app import config
 from app.api import dvr as dvr_api
+from app.api._errors import install_error_handlers
 from app.auth import get_current_user
 from app.integrations import hdhomerun_client, hdhomerun_series_watch
 from app.storage import db
@@ -315,6 +316,7 @@ def dvr(monkeypatch):
 @pytest.fixture
 def client(dvr):
     app = FastAPI()
+    install_error_handlers(app)
     app.include_router(dvr_api.router)
     app.dependency_overrides[get_current_user] = lambda: {"id": "u1", "role": "member"}
     with TestClient(app) as test_client:

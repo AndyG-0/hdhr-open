@@ -22,7 +22,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api._dvr_shared import _get_hdhomerun_settings_safe
 from app.async_utils import run_in_background
 from app.auth import get_current_user
 from app.config import RECORDINGS_DIR, resolve_dvr_server_priority
@@ -31,6 +30,7 @@ from app.dvr.builtin import capture, poster_lookup, retention
 from app.dvr.builtin.capture import capture_pipeline
 from app.dvr.media import thumbnails
 from app.integrations import hdhomerun_client
+from app.integrations.hdhomerun_settings import get_hdhomerun_settings_or_empty
 from app.storage import db
 from app.storage.cache import cache
 
@@ -41,7 +41,7 @@ router = APIRouter(prefix="/api/dvr", tags=["dvr"], dependencies=[Depends(get_cu
 
 @router.get("/info")
 async def get_dvr_info():
-    settings = await _get_hdhomerun_settings_safe()
+    settings = await get_hdhomerun_settings_or_empty()
     priority = resolve_dvr_server_priority()
     official_info = None
     if hdhomerun_client.is_dvr_configured(settings):
@@ -170,7 +170,7 @@ async def list_recordings(
 
 async def _gather_recordings(*, search: str | None, limit: int | None, offset: int) -> list[dict[str, Any]]:
     """Builtin + official HDHomeRun DVR recordings, newest first."""
-    settings = await _get_hdhomerun_settings_safe()
+    settings = await get_hdhomerun_settings_or_empty()
     official_dvr_configured = hdhomerun_client.is_dvr_configured(settings)
     results: list[dict[str, Any]] = []
 
@@ -300,7 +300,7 @@ async def _delete_one(recording_id: str, load_official_recs: OfficialRecordingsL
     official_recs = await load_official_recs()
     match = next((r for r in official_recs if r.get("recording_id") == recording_id), None)
     if match and match.get("cmd_url"):
-        settings = await _get_hdhomerun_settings_safe()
+        settings = await get_hdhomerun_settings_or_empty()
         try:
             await hdhomerun_client.delete_dvr_recording(settings, match["cmd_url"])
         except hdhomerun_client.HDHomeRunError as exc:
@@ -318,7 +318,7 @@ def _official_recs_loader() -> OfficialRecordingsLoader:
 
     async def load() -> list[dict[str, Any]]:
         if not fetched:
-            settings = await _get_hdhomerun_settings_safe()
+            settings = await get_hdhomerun_settings_or_empty()
             recs: list[dict[str, Any]] = []
             if hdhomerun_client.is_dvr_configured(settings):
                 try:

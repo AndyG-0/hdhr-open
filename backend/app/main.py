@@ -28,6 +28,7 @@ from app.api import theme as theme_api
 from app.api import tuner as tuner_api
 from app.api import users as users_api
 from app.api import watch as watch_api
+from app.api._errors import install_error_handlers
 from app.config import DB_PATH, SECRET_KEY_PATH, settings
 from app.dvr.builtin import comskip as comskip_sweep
 from app.dvr.builtin import engine as dvr_engine
@@ -90,6 +91,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="hdhr-open API", lifespan=lifespan)
+install_error_handlers(app)
 
 app.add_middleware(
     CORSMiddleware,

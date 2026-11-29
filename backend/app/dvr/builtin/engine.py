@@ -15,13 +15,13 @@ from typing import Any
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app import async_utils
-from app.api._dvr_shared import _get_hdhomerun_settings_safe
 from app.dvr.builtin.capture import MIN_RECORDING_BYTES, ActiveCapture, capture_pipeline
 from app.dvr.builtin.retention import delete_local_recording, enforce_rule_retention_sync, run_full_retention_pass
 from app.dvr.builtin.rule_expander import expand_rules
 from app.dvr.builtin.tuner_allocator import tuner_allocator
 from app.dvr.builtin.watch import finalize_capture_release, promote_existing_capture_for_schedule, reap_stale_watches
 from app.integrations import hdhomerun_client
+from app.integrations.hdhomerun_settings import get_hdhomerun_settings_or_empty
 from app.storage import db
 
 logger = logging.getLogger(__name__)
@@ -260,7 +260,7 @@ class DVREngine:
         # (crashed tab, lost network, force-closed browser).
         await reap_stale_watches()
 
-        settings = await _get_hdhomerun_settings_safe()
+        settings = await get_hdhomerun_settings_or_empty()
         if not hdhomerun_client.is_tuner_configured(settings):
             return
 
