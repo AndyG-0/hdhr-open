@@ -63,7 +63,9 @@ security perimeter.
   can reach the server. PINs are 4–8 digits and repeated wrong guesses are
   locked out, but a PIN is not a strong password. Admin profiles must have
   one. New profiles can only be created by an admin unless self-signup is
-  turned on in Settings.
+  turned on in Settings. Members can schedule and delete any recording, so
+  only give profiles to people you trust with them; settings and favorites
+  are admin only.
 - **TLS.** The app speaks plain HTTP. To reach it from outside your
   network, use a VPN or a reverse proxy that terminates TLS, and don't
   forward the app's own ports.
