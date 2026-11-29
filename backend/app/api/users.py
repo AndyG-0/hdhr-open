@@ -71,6 +71,8 @@ class UpdateUserRequest(BaseModel):
     name: ProfileName | None = None
     avatar: Avatar | None = None
     pin: str | None = Field(default=None, pattern=PIN_OR_CLEAR_PATTERN)
+    # Required with `pin` once the profile has one.
+    current_pin: str | None = Field(default=None, max_length=64)
 
 
 class UpdatePreferencesRequest(BaseModel):
@@ -143,6 +145,20 @@ async def create_profile(payload: CreateUserRequest, request: Request, response:
     )
 
 
+async def _check_pin(user: dict[str, Any], pin: str | None, request: Request, *, wrong_pin_status: int) -> None:
+    client_ip = client_address(request)
+    if is_locked_out(user["id"], client_ip):
+        raise HTTPException(status_code=429, detail="Too many incorrect attempts. Try again shortly.")
+    # Counted before the (slow, off-loop) check, so a burst of parallel
+    # guesses can't all slip in under the limit.
+    record_failed_login(user["id"], client_ip)
+    if not pin or not await asyncio.to_thread(
+        verify_pin, pin, user["pin_hash"], user["pin_salt"], user["pin_iterations"]
+    ):
+        raise HTTPException(status_code=wrong_pin_status, detail="Incorrect PIN")
+    record_successful_login(user["id"], client_ip)
+
+
 @router.post("/{user_id}/login")
 async def login(user_id: str, payload: LoginRequest, request: Request, response: Response):
     user = await asyncio.to_thread(get_user, user_id)
@@ -150,17 +166,7 @@ async def login(user_id: str, payload: LoginRequest, request: Request, response:
         raise HTTPException(status_code=404, detail=f"Unknown profile '{user_id}'")
 
     if user["pin_hash"]:
-        client_ip = client_address(request)
-        if is_locked_out(user_id, client_ip):
-            raise HTTPException(status_code=429, detail="Too many incorrect attempts. Try again shortly.")
-        # Counted before the (slow, off-loop) check, so a burst of parallel
-        # guesses can't all slip in under the limit.
-        record_failed_login(user_id, client_ip)
-        if not payload.pin or not await asyncio.to_thread(
-            verify_pin, payload.pin, user["pin_hash"], user["pin_salt"], user["pin_iterations"]
-        ):
-            raise HTTPException(status_code=401, detail="Incorrect PIN")
-        record_successful_login(user_id, client_ip)
+        await _check_pin(user, payload.pin, request, wrong_pin_status=401)
 
     session_id = new_token()
     now = datetime.now(UTC).isoformat()
@@ -203,10 +209,13 @@ async def update_profile(
     request: Request,
     user: dict[str, Any] = Depends(get_current_user),
 ):
-    fields = payload.model_dump(exclude_unset=True, exclude={"pin"})
+    fields = payload.model_dump(exclude_unset=True, exclude={"pin", "current_pin"})
     if fields.get("name", "") is None:
         raise HTTPException(status_code=422, detail="Name cannot be empty")
     if payload.pin is not None:
+        if user["pin_hash"]:
+            # 403, since clients take a 401 to mean the session is gone.
+            await _check_pin(user, payload.current_pin, request, wrong_pin_status=403)
         fields.update(await pin_fields(payload.pin))
     try:
         updated = await asyncio.to_thread(update_account, user["id"], fields, **caller_credentials(request))

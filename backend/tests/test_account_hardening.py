@@ -156,7 +156,7 @@ def test_an_admin_cannot_clear_their_pin(app):
     _user("admin", "admin", "1234")
     client, _ = _login(app, "admin", "1234")
 
-    assert client.patch("/api/users/me", json={"pin": ""}).status_code == 400
+    assert client.patch("/api/users/me", json={"pin": "", "current_pin": "1234"}).status_code == 400
     assert client.patch("/api/admin/users/admin", json={"pin": ""}).status_code == 400
     assert db.get_user("admin")["pin_hash"] is not None
 
@@ -170,6 +170,57 @@ def test_an_existing_admin_without_a_pin_can_still_log_in_and_edit(app):
     renamed = client.patch("/api/admin/users/admin", json={"name": "Renamed", "role": "admin"})
     assert renamed.status_code == 200
     assert client.patch("/api/users/me", json={"pin": "1234"}).json()["has_pin"] is True
+
+
+# --- changing a PIN ------------------------------------------------------
+
+
+@pytest.mark.parametrize("new_pin", ["4321", ""])
+@pytest.mark.parametrize("current_pin", [None, "", "9999"])
+def test_changing_your_pin_needs_the_current_one(app, new_pin, current_pin):
+    """A signed-in screen left unattended must not be enough to take the profile over."""
+    _user("kid", pin="1234")
+    client, _ = _login(app, "kid", "1234")
+    before = db.get_user("kid")["pin_hash"]
+
+    payload = {"name": "Renamed", "pin": new_pin}
+    if current_pin is not None:
+        payload["current_pin"] = current_pin
+    response = client.patch("/api/users/me", json=payload)
+
+    # Not 401, which clients take to mean the session is gone.
+    assert response.status_code == 403
+    assert db.get_user("kid")["pin_hash"] == before
+    assert db.get_user("kid")["name"] != "Renamed"
+
+
+@pytest.mark.parametrize(("new_pin", "has_pin"), [("4321", True), ("", False)])
+def test_the_current_pin_allows_a_pin_change(app, new_pin, has_pin):
+    _user("kid", pin="1234")
+    client, _ = _login(app, "kid", "1234")
+
+    response = client.patch("/api/users/me", json={"pin": new_pin, "current_pin": "1234"})
+
+    assert response.status_code == 200
+    assert response.json()["has_pin"] is has_pin
+
+
+def test_the_current_pin_is_not_needed_for_other_changes(app):
+    _user("kid", pin="1234")
+    client, _ = _login(app, "kid", "1234")
+
+    assert client.patch("/api/users/me", json={"name": "Renamed"}).status_code == 200
+
+
+def test_guessing_the_current_pin_locks_out_like_a_login(app):
+    _user("kid", pin="1234")
+    client, _ = _login(app, "kid", "1234")
+
+    for _ in range(5):
+        assert client.patch("/api/users/me", json={"pin": "4321", "current_pin": "0000"}).status_code == 403
+
+    assert client.patch("/api/users/me", json={"pin": "4321", "current_pin": "1234"}).status_code == 429
+    assert client.post("/api/users/kid/login", json={"pin": "1234"}).status_code == 429
 
 
 # --- last admin ----------------------------------------------------------
@@ -215,7 +266,7 @@ def test_changing_your_pin_signs_out_everything_but_this_session(app):
     here, _ = _login(app, "kid", "1234")
     elsewhere, token = _login(app, "kid", "1234", token_name="Old phone")
 
-    assert here.patch("/api/users/me", json={"pin": "4321"}).status_code == 200
+    assert here.patch("/api/users/me", json={"pin": "4321", "current_pin": "1234"}).status_code == 200
 
     assert here.get("/api/users/me").status_code == 200
     assert elsewhere.get("/api/users/me").status_code == 401
@@ -228,7 +279,7 @@ def test_changing_your_pin_from_a_token_keeps_that_token(app):
     _, other = _login(app, "kid", "1234", token_name="Other phone")
 
     response = TestClient(app).patch(
-        "/api/users/me", json={"pin": "4321"}, headers={"Authorization": f"Bearer {mine}"}
+        "/api/users/me", json={"pin": "4321", "current_pin": "1234"}, headers={"Authorization": f"Bearer {mine}"}
     )
 
     assert response.status_code == 200

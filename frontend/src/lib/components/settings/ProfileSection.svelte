@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
+	import { api, ApiError } from '$lib/api';
 	import { user, logout } from '$lib/stores/user';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
@@ -10,6 +10,7 @@
 	let profileNameInput = $state('');
 	let profileAvatarInput = $state('');
 	let profilePinInput = $state('');
+	let currentPinInput = $state('');
 	const profileHasPin = $derived($user?.has_pin ?? false);
 	const profileState = new SaveState();
 	let confirmingDeleteProfile = $state(false);
@@ -25,31 +26,47 @@
 		},
 	);
 
+	function currentPinMissing(): boolean {
+		if (!profileHasPin || currentPinInput) return false;
+		profileState.error = get(_)('settings.profile.current_pin_required');
+		return true;
+	}
+
 	async function saveProfile() {
 		if (profilePinInput && !/^\d{4,8}$/.test(profilePinInput)) {
 			profileState.error = get(_)('settings.profile.pin_invalid');
 			return;
 		}
-		await profileState.run(async () => {
-			const partial: { name?: string; avatar?: string; pin?: string } = {
-				name: profileNameInput.trim(),
-				avatar: profileAvatarInput.trim(),
-			};
-			if (profilePinInput) partial.pin = profilePinInput;
-			const updated = await api.updateUser(partial);
-			user.set(updated);
-			profilePinInput = '';
-		}, get(_)('settings.profile.save_error'));
+		if (profilePinInput && currentPinMissing()) return;
+		const partial: Parameters<typeof api.updateUser>[0] = {
+			name: profileNameInput.trim(),
+			avatar: profileAvatarInput.trim(),
+		};
+		if (profilePinInput) {
+			partial.pin = profilePinInput;
+			if (profileHasPin) partial.current_pin = currentPinInput;
+		}
+		await updateProfile(partial, get(_)('settings.profile.save_error'));
 	}
 
 	async function clearPin() {
-		profileState.error = null;
-		try {
-			const updated = await api.updateUser({ pin: '' });
-			user.set(updated);
-		} catch {
-			profileState.error = get(_)('settings.profile.clear_pin_error');
-		}
+		if (currentPinMissing()) return;
+		await updateProfile({ pin: '', current_pin: currentPinInput }, get(_)('settings.profile.clear_pin_error'));
+	}
+
+	async function updateProfile(partial: Parameters<typeof api.updateUser>[0], errorMessage: string) {
+		let wrongPin = false;
+		await profileState.run(async () => {
+			try {
+				user.set(await api.updateUser(partial));
+			} catch (err) {
+				wrongPin = err instanceof ApiError && err.status === 403;
+				throw err;
+			}
+			profilePinInput = '';
+			currentPinInput = '';
+		}, errorMessage);
+		if (wrongPin) profileState.error = get(_)('settings.profile.current_pin_incorrect');
 	}
 
 	async function deleteProfile() {
@@ -77,6 +94,18 @@
 		{$_('settings.profile.avatar_label')}
 		<input type="text" bind:value={profileAvatarInput} placeholder="🐱" maxlength="8" />
 	</label>
+	{#if profileHasPin}
+		<label>
+			{$_('settings.profile.current_pin_label')}
+			<input
+				type="password"
+				inputmode="numeric"
+				autocomplete="current-password"
+				bind:value={currentPinInput}
+				maxlength="8"
+			/>
+		</label>
+	{/if}
 	<label>
 		{$_('settings.profile.pin_label')}
 		<input
@@ -90,7 +119,7 @@
 	{#if $user?.role === 'admin' && !profileHasPin}
 		<p class="hint error">{$_('settings.profile.admin_pin_required')}</p>
 	{:else if profileHasPin && $user?.role !== 'admin'}
-		<button class="clear" onclick={clearPin}>{$_('settings.profile.clear_pin')}</button>
+		<button class="clear" disabled={profileState.saving} onclick={clearPin}>{$_('settings.profile.clear_pin')}</button>
 	{/if}
 	{#if profileState.error}
 		<p class="hint error">{profileState.error}</p>

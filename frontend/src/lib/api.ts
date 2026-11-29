@@ -1164,7 +1164,7 @@ export const api = {
 	loginUser: (id: string, pin?: string) => postJSON<CurrentUser>(`/api/users/${id}/login`, { pin }),
 	logoutUser: () => postJSON<{ status: string }>('/api/users/logout'),
 	currentUser: () => getJSON<CurrentUser>('/api/users/me'),
-	updateUser: (partial: { name?: string; avatar?: string; pin?: string }) =>
+	updateUser: (partial: { name?: string; avatar?: string; pin?: string; current_pin?: string }) =>
 		patchJSON<CurrentUser>('/api/users/me', partial),
 	deleteUser: () => deleteJSON<{ status: string }>('/api/users/me'),
 	getPreferences: () => getJSON<UserPreferences>('/api/users/me/preferences'),
