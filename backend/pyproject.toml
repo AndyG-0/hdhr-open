@@ -7,12 +7,12 @@ license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "apscheduler>=3.11.3",
-    "asyncssh>=2.21.1",
-    "cryptography>=42.0.0",
+    "asyncssh>=2.24.1",
+    "cryptography>=50.0.2",
     "defusedxml>=0.7.1",
-    "fastapi>=0.139.2",
+    "fastapi>=0.162.0",
     "httpx>=0.28.1",
-    "pydantic-settings>=2.14.2",
+    "pydantic-settings>=2.15.0",
     "uvicorn[standard]>=0.51.0",
 ]
 
@@ -22,7 +22,7 @@ dev = [
     "pytest>=8.4.2",
     "pytest-asyncio>=1.2.0",
     "respx>=0.22.0",
-    "ruff>=0.16.1",
+    "ruff>=0.17.3",
 ]
 
 [tool.pytest.ini_options]
