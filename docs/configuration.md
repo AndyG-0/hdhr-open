@@ -53,15 +53,31 @@ syntax.
 
 ## Network exposure
 
+HDHR Open is built for a trusted home network, not the public internet.
 There is no authentication in front of the HTTP server beyond the app's
 own PIN-based profile login — treat the `ports:` mapping in your compose
 file (or whatever reverse proxy you put in front of it) as the real
-security perimeter. Don't expose this directly to the internet without a
-reverse proxy and TLS in front of it.
+security perimeter.
 
-The optional DVR SSH connection (used to list which clients are watching
-from a HDHomeRun DVR box) likewise does not pin host keys (`known_hosts=None`) — same LAN-trust
-assumption as the HTTP calls above.
+- **Profiles.** The login picker lists every profile's name to anyone who
+  can reach the server. PINs are 4–8 digits and repeated wrong guesses are
+  locked out, but a PIN is not a strong password. Admin profiles must have
+  one. New profiles can only be created by an admin unless self-signup is
+  turned on in Settings.
+- **TLS.** The app speaks plain HTTP. To reach it from outside your
+  network, use a VPN or a reverse proxy that terminates TLS, and don't
+  forward the app's own ports.
+- **Reverse proxies.** Set `FORWARDED_ALLOW_IPS` in the backend's
+  environment to the proxy's address so that failed logins are counted per
+  client. Without it every client shares the proxy's address. Don't set it
+  to `*` if clients can also reach the backend directly, since they could
+  then choose the address they are counted under.
+- **HDHomeRun devices.** Devices are contacted over plain HTTP and their
+  answers are trusted, including the URLs they return.
+- **DVR SSH.** The optional DVR SSH connection (used to list which clients
+  are watching from a HDHomeRun DVR box) remembers the host key it first
+  sees and refuses to connect if it later changes. Use "Forget host key" in
+  Settings after reinstalling the DVR.
 
 The backend is a single-SQLite-writer design — only run one instance of
 the backend against a given `storage.db`.
