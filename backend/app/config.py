@@ -51,6 +51,11 @@ LOG_DIR.mkdir(parents=True, exist_ok=True)
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    # Whether anyone who can reach the login page may create a (member)
+    # profile for themselves. Off by default: an admin adds household members
+    # in Settings. String-typed like the other APP_SETTINGS_KEYS below.
+    allow_self_signup: str = "false"
+
     # IANA timezone (e.g. "America/Chicago"), used anywhere the guide/DVR
     # needs to reason about "today" (rule expansion, the guide grid's date
     # headers).
@@ -148,6 +153,7 @@ settings = Settings()
 # the `Settings` fields above.
 APP_SETTINGS_KEYS = (
     "timezone",
+    "allow_self_signup",
     "guide_provider_priority",
     "dvr_server_priority",
     "sports_extension_enabled",
@@ -207,6 +213,10 @@ def resolve_dvr_server_priority(raw_priority: str | None = None) -> tuple[str, .
         if p not in items:
             items.append(p)
     return tuple(items)
+
+
+def resolve_allow_self_signup() -> bool:
+    return str(effective_settings().get("allow_self_signup", "false")).strip().lower() in ("true", "1", "yes", "on")
 
 
 def resolve_sports_extension_enabled(raw_value: str | None = None) -> bool:

@@ -2,74 +2,80 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.auth import (
+    PIN_OR_CLEAR_PATTERN,
+    PIN_PATTERN,
     SESSION_COOKIE_NAME,
+    caller_credentials,
+    claim_signup,
     clear_session_cookie,
+    client_address,
     get_current_user,
-    hash_pin,
     hash_token,
     is_locked_out,
     new_token,
+    pin_fields,
     record_failed_login,
     record_successful_login,
     session_expiry,
     set_session_cookie,
     verify_pin,
 )
+from app.config import resolve_allow_self_signup
 from app.storage.db import (
+    AccountRuleError,
     create_auth_token,
     create_session,
     create_user,
+    delete_account,
     delete_expired_sessions,
     delete_session,
-    delete_user,
     get_user,
     get_user_preferences,
     list_auth_tokens,
     list_users,
     revoke_auth_token,
     save_user_preferences,
-    update_user,
+    update_account,
 )
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 
-PIN_PATTERN = r"^\d{4,8}$"
+ProfileName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Avatar = Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)]
 
 
 class CreateUserRequest(BaseModel):
-    name: str
-    avatar: str | None = None
+    name: ProfileName
+    avatar: Avatar | None = None
     pin: str | None = Field(default=None, pattern=PIN_PATTERN)
 
 
 class LoginRequest(BaseModel):
-    pin: str | None = None
+    pin: str | None = Field(default=None, max_length=64)
     # Set by native clients (iOS/tvOS/Android/Android TV) that can't rely on
     # a cookie jar to additionally mint a bearer token for this login, valid
     # until revoked via DELETE /api/users/me/tokens/{id}. The value is a
     # human-readable label for that token ("Living Room iPhone"), shown back in
     # GET /api/users/me/tokens.
-    token_name: str | None = None
+    token_name: str | None = Field(default=None, max_length=100)
 
 
 class UpdateUserRequest(BaseModel):
-    name: str | None = None
-    avatar: str | None = None
-    # "" clears an existing PIN (same convention as settings.py's secret
-    # clearing); anything else must look like a PIN.
-    pin: str | None = Field(default=None, pattern=r"^$|^\d{4,8}$")
+    name: ProfileName | None = None
+    avatar: Avatar | None = None
+    pin: str | None = Field(default=None, pattern=PIN_OR_CLEAR_PATTERN)
 
 
 class UpdatePreferencesRequest(BaseModel):
-    theme: str | None = None
-    locale: str | None = None
+    theme: str | None = Field(default=None, max_length=64)
+    locale: str | None = Field(default=None, max_length=64)
 
 
 def _profile_shape(user: dict[str, Any]) -> dict[str, Any]:
@@ -82,7 +88,13 @@ def _profile_shape(user: dict[str, Any]) -> dict[str, Any]:
 
 
 def user_shape(user: dict[str, Any]) -> dict[str, Any]:
-    return {"id": user["id"], "name": user["name"], "avatar": user["avatar"], "role": user["role"]}
+    return {
+        "id": user["id"],
+        "name": user["name"],
+        "avatar": user["avatar"],
+        "role": user["role"],
+        "has_pin": bool(user["pin_hash"]),
+    }
 
 
 @router.get("")
@@ -92,36 +104,63 @@ async def list_profiles():
 
 
 @router.post("")
-async def create_profile(payload: CreateUserRequest, response: Response):
-    pin_hash = pin_salt = None
-    pin_iterations = None
-    if payload.pin:
-        pin_hash, pin_salt, pin_iterations = hash_pin(payload.pin)
+async def create_profile(payload: CreateUserRequest, request: Request, response: Response):
+    """Self-signup from the login page. Admins add members via /api/admin/users."""
+    if not await asyncio.to_thread(resolve_allow_self_signup):
+        raise HTTPException(status_code=403, detail="Ask a household admin to add a profile for you")
+    if not await asyncio.to_thread(list_users):
+        # A member created first would close setup with nobody able to administer.
+        raise HTTPException(status_code=409, detail="Finish setup first")
+    if not claim_signup(client_address(request)):
+        raise HTTPException(status_code=429, detail="Too many new profiles. Try again later.")
 
+    pin = await pin_fields(payload.pin)
     user_id = uuid4().hex
     now = datetime.now(UTC).isoformat()
-    await asyncio.to_thread(create_user, user_id, payload.name, payload.avatar, pin_hash, pin_salt, pin_iterations, now)
+    await asyncio.to_thread(
+        create_user,
+        user_id,
+        payload.name,
+        payload.avatar,
+        pin["pin_hash"],
+        pin["pin_salt"],
+        pin["pin_iterations"],
+        now,
+    )
 
     session_id = new_token()
     await asyncio.to_thread(create_session, session_id, user_id, now, session_expiry())
     set_session_cookie(response, session_id)
 
-    return user_shape({"id": user_id, "name": payload.name, "avatar": payload.avatar, "role": "member"})
+    return user_shape(
+        {
+            "id": user_id,
+            "name": payload.name,
+            "avatar": payload.avatar,
+            "role": "member",
+            "pin_hash": pin["pin_hash"],
+        }
+    )
 
 
 @router.post("/{user_id}/login")
-async def login(user_id: str, payload: LoginRequest, response: Response):
+async def login(user_id: str, payload: LoginRequest, request: Request, response: Response):
     user = await asyncio.to_thread(get_user, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail=f"Unknown profile '{user_id}'")
 
     if user["pin_hash"]:
-        if is_locked_out(user_id):
+        client_ip = client_address(request)
+        if is_locked_out(user_id, client_ip):
             raise HTTPException(status_code=429, detail="Too many incorrect attempts. Try again shortly.")
-        if not payload.pin or not verify_pin(payload.pin, user["pin_hash"], user["pin_salt"], user["pin_iterations"]):
-            record_failed_login(user_id)
+        # Counted before the (slow, off-loop) check, so a burst of parallel
+        # guesses can't all slip in under the limit.
+        record_failed_login(user_id, client_ip)
+        if not payload.pin or not await asyncio.to_thread(
+            verify_pin, payload.pin, user["pin_hash"], user["pin_salt"], user["pin_iterations"]
+        ):
             raise HTTPException(status_code=401, detail="Incorrect PIN")
-        record_successful_login(user_id)
+        record_successful_login(user_id, client_ip)
 
     session_id = new_token()
     now = datetime.now(UTC).isoformat()
@@ -159,17 +198,20 @@ async def current_profile(user: dict[str, Any] = Depends(get_current_user)):
 
 
 @router.patch("/me")
-async def update_profile(payload: UpdateUserRequest, user: dict[str, Any] = Depends(get_current_user)):
+async def update_profile(
+    payload: UpdateUserRequest,
+    request: Request,
+    user: dict[str, Any] = Depends(get_current_user),
+):
     fields = payload.model_dump(exclude_unset=True, exclude={"pin"})
-    if "pin" in payload.model_fields_set:
-        if payload.pin == "":
-            fields.update(pin_hash=None, pin_salt=None, pin_iterations=None)
-        elif payload.pin is not None:
-            pin_hash, pin_salt, pin_iterations = hash_pin(payload.pin)
-            fields.update(pin_hash=pin_hash, pin_salt=pin_salt, pin_iterations=pin_iterations)
-    if fields:
-        await asyncio.to_thread(update_user, user["id"], **fields)
-    updated = await asyncio.to_thread(get_user, user["id"])
+    if fields.get("name", "") is None:
+        raise HTTPException(status_code=422, detail="Name cannot be empty")
+    if payload.pin is not None:
+        fields.update(await pin_fields(payload.pin))
+    try:
+        updated = await asyncio.to_thread(update_account, user["id"], fields, **caller_credentials(request))
+    except AccountRuleError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if updated is None:
         raise HTTPException(status_code=404, detail="Profile not found")
     return user_shape(updated)
@@ -177,10 +219,10 @@ async def update_profile(payload: UpdateUserRequest, user: dict[str, Any] = Depe
 
 @router.delete("/me")
 async def delete_profile(user: dict[str, Any] = Depends(get_current_user)):
-    all_users = await asyncio.to_thread(list_users)
-    if len(all_users) <= 1:
-        raise HTTPException(status_code=400, detail="Can't delete the only remaining profile")
-    await asyncio.to_thread(delete_user, user["id"])
+    try:
+        await asyncio.to_thread(delete_account, user["id"])
+    except AccountRuleError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"status": "ok"}
 
 

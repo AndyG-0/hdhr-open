@@ -21,6 +21,7 @@ class UpdateSettingsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     timezone: str | None = None
+    allow_self_signup: str | None = None
     guide_provider_priority: str | None = None
     dvr_server_priority: str | None = None
     sports_extension_enabled: str | None = None
@@ -44,6 +45,7 @@ def _public_shape(current: dict[str, Any]) -> dict[str, Any]:
     # raw value, so the key can't leak back out over the API.
     return {
         "timezone": current["timezone"],
+        "allow_self_signup": current.get("allow_self_signup", "false"),
         "guide_provider_priority": current.get("guide_provider_priority", "xmltv,schedules_direct,hdhomerun_cloud"),
         "dvr_server_priority": current.get("dvr_server_priority", "builtin,hdhomerun"),
         "sports_extension_enabled": current.get("sports_extension_enabled", "false"),

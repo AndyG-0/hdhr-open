@@ -6,10 +6,12 @@ from starlette.websockets import WebSocketDisconnect
 
 from app.api.syncplay import hub
 from app.main import app
+from app.storage import db
 
 
 def _login(client: TestClient, name: str) -> dict:
-    user = client.post("/api/users", json={"name": name}).json()
+    user = {"id": name.lower(), "name": name}
+    db.create_user(user["id"], name, None, None, None, None, "2026-01-01T00:00:00Z")
     client.post(f"/api/users/{user['id']}/login", json={})
     return user
 

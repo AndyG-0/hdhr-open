@@ -23,6 +23,7 @@ def test_get_settings_returns_env_default(client, tmp_db):
     assert response.status_code == 200
     assert response.json() == {
         "timezone": "UTC",
+        "allow_self_signup": "false",
         "guide_provider_priority": "xmltv,schedules_direct,hdhomerun_cloud",
         "dvr_server_priority": "builtin,hdhomerun",
         "sports_extension_enabled": "false",

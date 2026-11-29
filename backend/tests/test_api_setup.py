@@ -20,19 +20,19 @@ def test_status_reports_needs_setup_on_a_fresh_install(client, tmp_db):
     response = client.get("/api/setup/status")
 
     assert response.status_code == 200
-    assert response.json() == {"needs_setup": True}
+    assert response.json()["needs_setup"] is True
 
 
 def test_status_flips_to_false_after_the_first_admin_is_created(client, tmp_db):
-    client.post("/api/setup/admin", json={"name": "Alice"})
+    client.post("/api/setup/admin", json={"name": "Alice", "pin": "1234"})
 
     response = client.get("/api/setup/status")
 
-    assert response.json() == {"needs_setup": False}
+    assert response.json()["needs_setup"] is False
 
 
 def test_create_admin_succeeds_and_logs_in_as_admin(client, tmp_db):
-    response = client.post("/api/setup/admin", json={"name": "Alice", "avatar": "cat.png"})
+    response = client.post("/api/setup/admin", json={"name": "Alice", "avatar": "cat.png", "pin": "1234"})
 
     assert response.status_code == 200
     body = response.json()
@@ -44,9 +44,9 @@ def test_create_admin_succeeds_and_logs_in_as_admin(client, tmp_db):
 
 
 def test_create_admin_returns_409_once_setup_is_already_complete(client, tmp_db):
-    client.post("/api/setup/admin", json={"name": "Alice"})
+    client.post("/api/setup/admin", json={"name": "Alice", "pin": "1234"})
 
-    response = client.post("/api/setup/admin", json={"name": "Bob"})
+    response = client.post("/api/setup/admin", json={"name": "Bob", "pin": "1234"})
 
     assert response.status_code == 409
 

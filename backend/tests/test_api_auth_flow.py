@@ -14,10 +14,10 @@ def client():
     return TestClient(app)
 
 
-def test_full_register_login_logout_profile_switch_flow(client, tmp_db):
-    # 1. Profile picker is empty on a fresh install — no profile is seeded.
+def test_full_register_login_logout_profile_switch_flow(client, open_signup):
+    # 1. Only the admin who ran setup is in the profile picker.
     profiles = client.get("/api/users").json()
-    assert profiles == []
+    assert [p["id"] for p in profiles] == ["admin"]
 
     # 2. Create two real profiles.
     alice = client.post("/api/users", json={"name": "Alice"}).json()
@@ -35,7 +35,7 @@ def test_full_register_login_logout_profile_switch_flow(client, tmp_db):
     assert login.json()["id"] == bob["id"]
 
 
-def test_users_me_requires_a_session(client, tmp_db):
+def test_users_me_requires_a_session(client, open_signup):
     assert client.get("/api/users/me").status_code == 401
 
     profile = client.post("/api/users", json={"name": "Alice"}).json()
@@ -43,7 +43,7 @@ def test_users_me_requires_a_session(client, tmp_db):
     assert client.get("/api/users/me").status_code == 200
 
 
-def test_login_with_token_name_issues_a_bearer_token_usable_without_cookies(client, tmp_db):
+def test_login_with_token_name_issues_a_bearer_token_usable_without_cookies(client, open_signup):
     alice = client.post("/api/users", json={"name": "Alice"}).json()
     client.post("/api/users/logout")
 
@@ -59,7 +59,7 @@ def test_login_with_token_name_issues_a_bearer_token_usable_without_cookies(clie
     assert authed.json()["id"] == alice["id"]
 
 
-def test_login_without_token_name_does_not_issue_a_token(client, tmp_db):
+def test_login_without_token_name_does_not_issue_a_token(client, open_signup):
     alice = client.post("/api/users", json={"name": "Alice"}).json()
     client.post("/api/users/logout")
 
@@ -67,7 +67,7 @@ def test_login_without_token_name_does_not_issue_a_token(client, tmp_db):
     assert "token" not in login.json()
 
 
-def test_bearer_token_lifecycle_list_and_revoke(client, tmp_db):
+def test_bearer_token_lifecycle_list_and_revoke(client, open_signup):
     alice = client.post("/api/users", json={"name": "Alice"}).json()
     login = client.post(f"/api/users/{alice['id']}/login", json={"token_name": "Alice's iPhone"}).json()
     token = login["token"]
@@ -85,7 +85,7 @@ def test_bearer_token_lifecycle_list_and_revoke(client, tmp_db):
     assert revoked.status_code == 401
 
 
-def test_bearer_token_revoke_requires_ownership(client, tmp_db):
+def test_bearer_token_revoke_requires_ownership(client, open_signup):
     alice = client.post("/api/users", json={"name": "Alice"}).json()
     client.post("/api/users/logout")
     bob = client.post("/api/users", json={"name": "Bob"}).json()

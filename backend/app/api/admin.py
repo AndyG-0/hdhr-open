@@ -5,36 +5,35 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from app.auth import get_current_admin, hash_pin
+from app.api.users import Avatar
+from app.auth import PIN_OR_CLEAR_PATTERN, PIN_PATTERN, caller_credentials, get_current_admin, pin_fields
 from app.storage.db import (
+    AccountRuleError,
     create_user,
-    delete_sessions_for_user,
-    delete_user,
+    delete_account,
     get_user,
     list_users,
-    update_user,
+    update_account,
 )
 
 router = APIRouter(prefix="/api/admin/users", tags=["admin"])
 
-PIN_PATTERN = r"^\d{4,8}$"
-
 
 class CreateHouseholdUserRequest(BaseModel):
-    name: str
-    avatar: str | None = None
+    name: str = Field(max_length=80)
+    avatar: Avatar | None = None
     pin: str | None = Field(default=None, pattern=PIN_PATTERN)
     role: Literal["admin", "member"] = "member"
 
 
 class UpdateHouseholdUserRequest(BaseModel):
-    name: str | None = None
-    avatar: str | None = None
+    name: str | None = Field(default=None, max_length=80)
+    avatar: Avatar | None = None
     role: Literal["admin", "member"] | None = None
-    pin: str | None = Field(default=None, pattern=r"^$|^\d{4,8}$")
+    pin: str | None = Field(default=None, pattern=PIN_OR_CLEAR_PATTERN)
 
 
 class UpdateRoleRequest(BaseModel):
@@ -67,22 +66,21 @@ async def create_household_user(
     if not name:
         raise HTTPException(status_code=400, detail="Name cannot be empty")
 
-    pin_hash = pin_salt = pin_iterations = None
-    if payload.pin:
-        pin_hash, pin_salt, pin_iterations = hash_pin(payload.pin)
+    if payload.role == "admin" and not payload.pin:
+        raise HTTPException(status_code=400, detail="An admin profile must have a PIN")
+    pin = await pin_fields(payload.pin)
 
     user_id = uuid4().hex
     now = datetime.now(UTC).isoformat()
-    avatar = payload.avatar.strip() if payload.avatar else None
 
     await asyncio.to_thread(
         create_user,
         user_id,
         name,
-        avatar,
-        pin_hash,
-        pin_salt,
-        pin_iterations,
+        payload.avatar or None,
+        pin["pin_hash"],
+        pin["pin_salt"],
+        pin["pin_iterations"],
         now,
         role=payload.role,
     )
@@ -92,83 +90,58 @@ async def create_household_user(
     return _admin_user_shape(user)
 
 
+async def _update(user_id: str, fields: dict[str, Any], request: Request) -> dict[str, Any]:
+    try:
+        # `keep_*` only ever match rows of the caller's own profile, so a PIN
+        # reset on someone else's still signs them out everywhere.
+        updated = await asyncio.to_thread(update_account, user_id, fields, **caller_credentials(request))
+    except AccountRuleError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if updated is None:
+        raise HTTPException(status_code=404, detail=f"Unknown profile '{user_id}'")
+    return _admin_user_shape(updated)
+
+
 @router.patch("/{user_id}")
 async def update_household_user(
     user_id: str,
     payload: UpdateHouseholdUserRequest,
+    request: Request,
     _: dict[str, Any] = Depends(get_current_admin),
 ):
-    users = await asyncio.to_thread(list_users)
-    target = next((u for u in users if u["id"] == user_id), None)
-    if target is None:
-        raise HTTPException(status_code=404, detail=f"Unknown profile '{user_id}'")
-
     fields: dict[str, Any] = {}
     if payload.name is not None:
         name = payload.name.strip()
         if not name:
             raise HTTPException(status_code=400, detail="Name cannot be empty")
         fields["name"] = name
-
     if payload.avatar is not None:
-        fields["avatar"] = payload.avatar.strip() if payload.avatar else None
-
+        fields["avatar"] = payload.avatar or None
     if payload.role is not None:
-        if payload.role != "admin":
-            admin_count = sum(1 for u in users if u["role"] == "admin")
-            if target["role"] == "admin" and admin_count <= 1:
-                raise HTTPException(status_code=400, detail="Can't remove the last remaining admin")
         fields["role"] = payload.role
-
-    if "pin" in payload.model_fields_set:
-        if payload.pin == "":
-            fields.update(pin_hash=None, pin_salt=None, pin_iterations=None)
-            await asyncio.to_thread(delete_sessions_for_user, user_id)
-        elif payload.pin is not None:
-            pin_hash, pin_salt, pin_iterations = hash_pin(payload.pin)
-            fields.update(pin_hash=pin_hash, pin_salt=pin_salt, pin_iterations=pin_iterations)
-            await asyncio.to_thread(delete_sessions_for_user, user_id)
-
-    if fields:
-        await asyncio.to_thread(update_user, user_id, **fields)
-
-    updated = await asyncio.to_thread(get_user, user_id)
-    if updated is None:
-        raise HTTPException(status_code=404, detail="Profile not found")
-    return _admin_user_shape(updated)
+    if payload.pin is not None:
+        fields.update(await pin_fields(payload.pin))
+    return await _update(user_id, fields, request)
 
 
 @router.patch("/{user_id}/role")
-async def update_role(user_id: str, payload: UpdateRoleRequest, admin: dict[str, Any] = Depends(get_current_admin)):
-    users = await asyncio.to_thread(list_users)
-    target = next((u for u in users if u["id"] == user_id), None)
-    if target is None:
-        raise HTTPException(status_code=404, detail=f"Unknown profile '{user_id}'")
-
-    if payload.role != "admin":
-        admin_count = sum(1 for u in users if u["role"] == "admin")
-        if target["role"] == "admin" and admin_count <= 1:
-            raise HTTPException(status_code=400, detail="Can't remove the last remaining admin")
-
-    await asyncio.to_thread(update_user, user_id, role=payload.role)
-    updated = {**target, "role": payload.role}
-    return _admin_user_shape(updated)
+async def update_role(
+    user_id: str,
+    payload: UpdateRoleRequest,
+    request: Request,
+    _: dict[str, Any] = Depends(get_current_admin),
+):
+    return await _update(user_id, {"role": payload.role}, request)
 
 
 @router.delete("/{user_id}")
 async def remove_user(user_id: str, admin: dict[str, Any] = Depends(get_current_admin)):
     if user_id == admin["id"]:
         raise HTTPException(status_code=400, detail="Use DELETE /api/users/me to remove your own profile")
-
-    users = await asyncio.to_thread(list_users)
-    target = next((u for u in users if u["id"] == user_id), None)
-    if target is None:
+    try:
+        deleted = await asyncio.to_thread(delete_account, user_id)
+    except AccountRuleError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not deleted:
         raise HTTPException(status_code=404, detail=f"Unknown profile '{user_id}'")
-
-    if target["role"] == "admin":
-        admin_count = sum(1 for u in users if u["role"] == "admin")
-        if admin_count <= 1:
-            raise HTTPException(status_code=400, detail="Can't remove the last remaining admin")
-
-    await asyncio.to_thread(delete_user, user_id)
     return {"status": "ok"}

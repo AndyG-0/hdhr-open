@@ -14,12 +14,16 @@ def _reset_shared_state():
     into each other."""
     cache._store.clear()
     auth._failed_attempts.clear()
+    auth._profile_failed_attempts.clear()
+    auth._signups.clear()
     auth._ip_failed_attempts.clear()
     auth._last_sweep_at = 0.0
     subprocess_streaming._recent_stream_failures.clear()
     yield
     cache._store.clear()
     auth._failed_attempts.clear()
+    auth._profile_failed_attempts.clear()
+    auth._signups.clear()
     auth._ip_failed_attempts.clear()
     auth._last_sweep_at = 0.0
     subprocess_streaming._recent_stream_failures.clear()
@@ -62,6 +66,14 @@ def _isolate_recordings_dir(tmp_path, monkeypatch):
     bound import), so patching it here is enough - no per-module patching
     needed the way HLS_SESSION_DIR above requires."""
     monkeypatch.setattr(config, "RECORDINGS_DIR", tmp_path)
+
+
+@pytest.fixture
+def open_signup(tmp_db):
+    """A household past setup whose admin allows self-signup, for tests that
+    create their profiles through `POST /api/users`."""
+    db.create_user("admin", "Admin", None, "hash", "00", 1, "2026-01-01T00:00:00Z", role="admin")
+    db.save_app_settings({"allow_self_signup": "true"})
 
 
 @pytest.fixture
