@@ -12,6 +12,17 @@
 	import { findScheduledAiring, indexScheduledAirings } from '$lib/scheduled-airings';
 	import { buildRecordingRuleIndex, findMatchingRecordingRuleIndexed } from '$lib/recording-rules';
 	import { fallbackTooltipKey } from '$lib/recording-rule-actions';
+	import {
+		computeDayMarks,
+		computeHourMarks,
+		computeWindowBounds,
+		formatCellTime,
+		PX_PER_SEC,
+		RowLayoutCache,
+		type CellLayout,
+	} from '$lib/guide-grid-layout';
+	import { isAiringMatch, type SearchResultItem } from '$lib/guide-search';
+	import GuideSearchResults from './GuideSearchResults.svelte';
 	import HDHomeRunGuideCellMenu from './HDHomeRunGuideCellMenu.svelte';
 	import HDHomeRunRecordingOptionsDialog from './HDHomeRunRecordingOptionsDialog.svelte';
 	import HDHomeRunCancelRuleModal from './HDHomeRunCancelRuleModal.svelte';
@@ -66,11 +77,6 @@
 		onCancelRule,
 		onToggleFavorite,
 	}: Props = $props();
-
-	const PX_PER_SEC = 4 / 60; // 4px per minute — a 30-minute slot is 120px wide.
-	const MIN_CELL_WIDTH = 90;
-	const HOUR_SECONDS = 3600;
-	const DAY_SECONDS = 86400;
 
 	let scrollEl = $state<HTMLDivElement | null>(null);
 	let shellEl = $state<HTMLDivElement | null>(null);
@@ -204,70 +210,19 @@
 	// changed, so downstream $derived reads (hourMarks, dayMarks, per-row
 	// cell layout) don't re-run on every 30s nowSeconds tick.
 	const windowBounds = $derived.by(() => {
-		let minStart = nowSeconds - 2 * HOUR_SECONDS;
-		let maxEnd = nowSeconds + 4 * HOUR_SECONDS;
-		const earliestAllowed = nowSeconds - 6 * HOUR_SECONDS;
-		for (const entry of fullGuide ?? []) {
-			for (const airing of entry.airings) {
-				if (airing.start != null) minStart = Math.min(minStart, airing.start);
-				if (airing.end != null) maxEnd = Math.max(maxEnd, airing.end);
-			}
-		}
-		minStart = Math.max(minStart, earliestAllowed);
-		// Align to the half hour for a cleaner ruler.
-		const start = Math.floor(minStart / 1800) * 1800;
-		if (start !== cachedWindowBounds.start || maxEnd !== cachedWindowBounds.end) {
-			cachedWindowBounds = { start, end: maxEnd };
+		const bounds = computeWindowBounds(fullGuide, nowSeconds);
+		if (bounds.start !== cachedWindowBounds.start || bounds.end !== cachedWindowBounds.end) {
+			cachedWindowBounds = bounds;
 		}
 		return cachedWindowBounds;
 	});
 
-	const hourMarks = $derived.by(() => {
-		const { start, end } = windowBounds;
-		const marks: { seconds: number; label: string }[] = [];
-		let t = Math.ceil(start / HOUR_SECONDS) * HOUR_SECONDS;
-		for (; t < end; t += HOUR_SECONDS) {
-			marks.push({ seconds: t, label: new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric' }) });
-		}
-		return marks;
+	const hourMarks = $derived(computeHourMarks(windowBounds));
+	const dayLabels = $derived({
+		today: $_('hdhomerun.detail.guide_today'),
+		tomorrow: $_('hdhomerun.detail.guide_tomorrow'),
 	});
-
-	function dayLabel(seconds: number): string {
-		const date = new Date(seconds * 1000);
-		const startOfToday = new Date();
-		startOfToday.setHours(0, 0, 0, 0);
-		const diffDays = Math.floor((date.getTime() - startOfToday.getTime()) / (DAY_SECONDS * 1000));
-		if (diffDays === 0) return $_('hdhomerun.detail.guide_today');
-		if (diffDays === 1) return $_('hdhomerun.detail.guide_tomorrow');
-		return date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-	}
-
-	// Segments the ruler into local-midnight-to-midnight spans so each day
-	// gets its own labeled header bar above the hour marks.
-	const dayMarks = $derived.by(() => {
-		const { start, end } = windowBounds;
-		const marks: { seconds: number; left: number; width: number; label: string }[] = [];
-		const firstDayStart = new Date(start * 1000);
-		firstDayStart.setHours(0, 0, 0, 0);
-		let t = Math.floor(firstDayStart.getTime() / 1000);
-		while (t < end) {
-			const nextDayStart = new Date(t * 1000);
-			nextDayStart.setDate(nextDayStart.getDate() + 1);
-			const nextT = Math.floor(nextDayStart.getTime() / 1000);
-			const segStart = Math.max(t, start);
-			const segEnd = Math.min(nextT, end);
-			if (segEnd > segStart) {
-				marks.push({
-					seconds: segStart,
-					left: (segStart - start) * PX_PER_SEC,
-					width: (segEnd - segStart) * PX_PER_SEC,
-					label: dayLabel(t),
-				});
-			}
-			t = nextT;
-		}
-		return marks;
-	});
+	const dayMarks = $derived(computeDayMarks(windowBounds, dayLabels));
 
 	const totalWidth = $derived((windowBounds.end - windowBounds.start) * PX_PER_SEC);
 	const nowLeft = $derived((nowSeconds - windowBounds.start) * PX_PER_SEC);
@@ -300,82 +255,7 @@
 		return { start: Math.max(rangeStart, start), end: Math.min(rangeEnd, end) };
 	});
 
-	function airingOverlapsRange(airing: HDHomeRunGuideEntry, start: number, end: number): boolean {
-		return airing.start != null && airing.end != null && airing.start < end && airing.end > start;
-	}
-
-	interface CellLayout {
-		airing: HDHomeRunGuideEntry;
-		left: number;
-		width: number;
-	}
-
-	function computeCellLayout(airings: HDHomeRunGuideEntry[], windowStart: number, windowEnd: number): CellLayout[] {
-		const layouts: CellLayout[] = [];
-		for (const airing of airings) {
-			if (airing.start == null || airing.end == null) continue;
-			const start = Math.max(airing.start, windowStart);
-			const end = Math.min(airing.end, windowEnd);
-			if (end <= start) continue;
-			layouts.push({
-				airing,
-				left: (start - windowStart) * PX_PER_SEC,
-				width: Math.max((end - start) * PX_PER_SEC, MIN_CELL_WIDTH),
-			});
-		}
-		return layouts;
-	}
-
-	function mergeAiringsWithNowNext(
-		guideAirings: HDHomeRunGuideEntry[],
-		nowAiring?: HDHomeRunGuideEntry | null,
-		nextAiring?: HDHomeRunGuideEntry | null,
-	): HDHomeRunGuideEntry[] {
-		const result = [...guideAirings];
-
-		function overlaps(candidate: HDHomeRunGuideEntry): boolean {
-			if (candidate.start == null || candidate.end == null) return false;
-			return result.some(
-				(a) => a.start != null && a.end != null && a.start < candidate.end! && a.end! > candidate.start!,
-			);
-		}
-
-		if (nowAiring && nowAiring.start != null && nowAiring.end != null && !overlaps(nowAiring)) {
-			result.push(nowAiring);
-		}
-		if (nextAiring && nextAiring.start != null && nextAiring.end != null && !overlaps(nextAiring)) {
-			result.push(nextAiring);
-		}
-
-		return result.sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
-	}
-
-	// Per-row layout cache: without this, mergeAiringsWithNowNext +
-	// computeCellLayout re-run for every windowed row on every scroll frame,
-	// even though a given row's inputs (its airings + the visible time
-	// window) usually haven't changed since the last frame. visibleTimeRange
-	// is rounded to a coarse grain so small scroll deltas that don't change
-	// which airings are relevant still hit the cache. The quantum is in
-	// guide-time seconds, and PX_PER_SEC (4px/min) means 900 guide-seconds
-	// is ~60 screen px — comfortably under the ≥600px horizontal overscan
-	// buffer, so the cache still refreshes well before an unrendered airing
-	// could become visible. (This used to be 30s, i.e. ~2 screen px — fine
-	// grained enough that almost any real scroll motion invalidated every
-	// visible row's cache on every animation frame, which was the actual
-	// cause of the multi-second freeze during horizontal scrolling.)
-	const ROW_CACHE_TIME_QUANTUM_SEC = 900;
-	interface RowLayoutCacheEntry {
-		airingsRef: HDHomeRunGuideEntry[] | undefined;
-		nowRef: HDHomeRunGuideEntry | null | undefined;
-		nextRef: HDHomeRunGuideEntry | null | undefined;
-		timeKey: string;
-		cells: CellLayout[];
-	}
-	const rowLayoutCache = new Map<string, RowLayoutCacheEntry>();
-
-	function quantize(value: number): number {
-		return Math.floor(value / ROW_CACHE_TIME_QUANTUM_SEC) * ROW_CACHE_TIME_QUANTUM_SEC;
-	}
+	const rowLayoutCache = new RowLayoutCache();
 
 	function getRowCells(
 		channelNumber: string,
@@ -383,28 +263,14 @@
 		nowAiring: HDHomeRunGuideEntry | null | undefined,
 		nextAiring: HDHomeRunGuideEntry | null | undefined,
 	): CellLayout[] {
-		const timeKey = `${quantize(visibleTimeRange.start)}|${quantize(visibleTimeRange.end)}|${windowBounds.start}|${windowBounds.end}`;
-		const cached = rowLayoutCache.get(channelNumber);
-		if (
-			cached &&
-			cached.airingsRef === guideEntry?.airings &&
-			cached.nowRef === nowAiring &&
-			cached.nextRef === nextAiring &&
-			cached.timeKey === timeKey
-		) {
-			return cached.cells;
-		}
-		const airings = mergeAiringsWithNowNext(guideEntry?.airings ?? [], nowAiring, nextAiring);
-		const visibleAirings = airings.filter((a) => airingOverlapsRange(a, visibleTimeRange.start, visibleTimeRange.end));
-		const cells = computeCellLayout(visibleAirings, windowBounds.start, windowBounds.end);
-		rowLayoutCache.set(channelNumber, {
-			airingsRef: guideEntry?.airings,
-			nowRef: nowAiring,
-			nextRef: nextAiring,
-			timeKey,
-			cells,
-		});
-		return cells;
+		return rowLayoutCache.cells(
+			channelNumber,
+			guideEntry?.airings,
+			nowAiring,
+			nextAiring,
+			windowBounds,
+			visibleTimeRange,
+		);
 	}
 
 	function isLive(airing: HDHomeRunGuideEntry): boolean {
@@ -485,24 +351,6 @@
 		return () => clearTimeout(timer);
 	});
 
-	interface SearchResultItem {
-		channel: HDHomeRunChannel;
-		airing: HDHomeRunGuideEntry;
-		isLive: boolean;
-		isRecording: boolean;
-		isPending: boolean;
-	}
-
-	function isAiringMatch(airing: HDHomeRunGuideEntry, channel: HDHomeRunChannel, q: string): boolean {
-		if (!q) return false;
-		if (airing.title?.toLowerCase().includes(q)) return true;
-		if (airing.episode_title?.toLowerCase().includes(q)) return true;
-		if (airing.synopsis?.toLowerCase().includes(q)) return true;
-		if (channel.name?.toLowerCase().includes(q)) return true;
-		if (channel.channel_number?.toLowerCase().includes(q)) return true;
-		return false;
-	}
-
 	const searchResults = $derived.by(() => {
 		const q = debouncedSearchQuery.trim().toLowerCase();
 		if (!q) return [];
@@ -560,13 +408,8 @@
 	const topSpacerHeight = $derived(visibleRange.start * rowHeightPx);
 	const bottomSpacerHeight = $derived((visibleChannels.length - visibleRange.end) * rowHeightPx);
 
-	// Evict row-layout cache entries that have scrolled out of the windowed
-	// range so the cache doesn't grow unbounded over a long session.
 	$effect(() => {
-		const visibleIds = new Set(windowedChannels.map((c) => c.channel_number));
-		for (const key of rowLayoutCache.keys()) {
-			if (!visibleIds.has(key)) rowLayoutCache.delete(key);
-		}
+		rowLayoutCache.keepOnly(new Set(windowedChannels.map((c) => c.channel_number)));
 	});
 
 	function scrollToAiring(airing: HDHomeRunGuideEntry, channel: HDHomeRunChannel) {
@@ -578,20 +421,6 @@
 		setTimeout(() => {
 			if (highlightedCellKey === key) highlightedCellKey = null;
 		}, 2500);
-	}
-
-	function formatSearchResultTime(start: number | null, end: number | null): string {
-		if (start === null) return '';
-		const startDate = new Date(start * 1000);
-		const startOfToday = new Date();
-		startOfToday.setHours(0, 0, 0, 0);
-		const diffDays = Math.floor((startDate.getTime() - startOfToday.getTime()) / (DAY_SECONDS * 1000));
-
-		const timeSpan = formatCellTime(start) + (end !== null ? ` – ${formatCellTime(end)}` : '');
-		if (diffDays === 0) return `${$_('hdhomerun.detail.guide_today')} · ${timeSpan}`;
-		if (diffDays === 1) return `${$_('hdhomerun.detail.guide_tomorrow')} · ${timeSpan}`;
-		const dayName = startDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-		return `${dayName} · ${timeSpan}`;
 	}
 
 	// Jumps the guide so the given guide-window pixel offset starts a little
@@ -699,11 +528,6 @@
 			optionsDialogState = { airing, channel };
 		}
 	}
-
-	function formatCellTime(seconds: number | null): string {
-		if (seconds === null) return '';
-		return new Date(seconds * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-	}
 </script>
 
 <div class="guide-toolbar">
@@ -746,78 +570,14 @@
 </div>
 
 {#if debouncedSearchQuery.trim()}
-	<div class="search-results-panel">
-		<div class="search-results-header">
-			<span class="search-results-title">
-				{$_('hdhomerun.detail.search_results_count', { values: { count: searchResults.length } })}
-			</span>
-			<button type="button" class="clear-search-link" onclick={() => (searchQuery = '')}>
-				{$_('hdhomerun.detail.search_clear')}
-			</button>
-		</div>
-
-		{#if searchResults.length > 0}
-			<div class="search-results-list">
-				{#each searchResults as item (item.channel.channel_number + ':' + (item.airing.start ?? item.airing.title))}
-					<div class="search-result-card" class:live={item.isLive}>
-						<div class="result-main">
-							<div class="result-meta">
-								{#if item.isLive}
-									<span class="result-live-badge">{$_('hdhomerun.detail.search_live_badge')}</span>
-								{/if}
-								<span class="result-channel-badge">{item.channel.channel_number} {item.channel.name}</span>
-								{#if item.airing.start != null}
-									<span class="result-time">{formatSearchResultTime(item.airing.start, item.airing.end)}</span>
-								{/if}
-								{#if item.isPending}
-									<span class="result-rec-badge result-rec-pending"
-										>{$_('hdhomerun.detail.pending_recording_badge')}</span
-									>
-								{:else if item.isRecording}
-									<span class="result-rec-badge">{$_('hdhomerun.tile.recording_badge')}</span>
-								{/if}
-							</div>
-							<div class="result-title">{item.airing.title}</div>
-							{#if item.airing.episode_title}
-								<div class="result-subtitle">{item.airing.episode_title}</div>
-							{/if}
-							{#if item.airing.synopsis}
-								<p class="result-synopsis">{item.airing.synopsis}</p>
-							{/if}
-						</div>
-						<div class="result-actions">
-							{#if item.isLive}
-								<button type="button" class="result-btn watch-btn" onclick={() => onWatch(item.channel)}>
-									{$_('hdhomerun.detail.watch_button')}
-								</button>
-							{/if}
-							{#if item.airing.start != null}
-								<button
-									type="button"
-									class="result-btn jump-btn"
-									onclick={() => scrollToAiring(item.airing, item.channel)}
-								>
-									{$_('hdhomerun.detail.search_show_in_grid')}
-								</button>
-							{/if}
-							<button
-								type="button"
-								class="result-btn more-btn"
-								aria-label="Options"
-								onclick={() => (optionsDialogState = { airing: item.airing, channel: item.channel })}
-							>
-								⋯
-							</button>
-						</div>
-					</div>
-				{/each}
-			</div>
-		{:else}
-			<p class="search-empty">
-				{$_('hdhomerun.detail.search_no_results', { values: { query: debouncedSearchQuery } })}
-			</p>
-		{/if}
-	</div>
+	<GuideSearchResults
+		results={searchResults}
+		query={debouncedSearchQuery}
+		onClear={() => (searchQuery = '')}
+		{onWatch}
+		onShowInGrid={scrollToAiring}
+		onOpenOptions={(airing, channel) => (optionsDialogState = { airing, channel })}
+	/>
 {/if}
 
 <div
@@ -1188,174 +948,6 @@
 
 	.search-clear-btn:hover {
 		color: var(--color-text);
-	}
-
-	.search-results-panel {
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: 0.5rem;
-		padding: 0.75rem;
-		margin-bottom: 0.75rem;
-	}
-
-	.search-results-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: 0.5rem;
-		padding-bottom: 0.4rem;
-		border-bottom: 1px solid var(--color-border);
-	}
-
-	.search-results-title {
-		font-size: 0.85rem;
-		font-weight: 600;
-		color: var(--color-text-muted);
-	}
-
-	.clear-search-link {
-		background: none;
-		border: none;
-		font-size: 0.8rem;
-		color: var(--color-accent);
-		cursor: pointer;
-		padding: 0;
-	}
-
-	.search-results-list {
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-		max-height: 22rem;
-		overflow-y: auto;
-	}
-
-	.search-result-card {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		padding: 0.6rem 0.75rem;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: 0.45rem;
-		transition:
-			background 0.15s ease,
-			border-color 0.15s ease;
-	}
-
-	.search-result-card:hover {
-		border-color: var(--color-accent);
-		background: var(--color-surface-hover, rgba(255, 255, 255, 0.04));
-	}
-
-	.search-result-card.live {
-		border-color: var(--color-accent);
-	}
-
-	.result-main {
-		display: flex;
-		flex-direction: column;
-		gap: 0.2rem;
-		flex: 1;
-		min-width: 0;
-	}
-
-	.result-meta {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		flex-wrap: wrap;
-		font-size: 0.78rem;
-	}
-
-	.result-live-badge {
-		background: var(--color-error, #e05a5a);
-		color: #fff;
-		font-weight: 600;
-		font-size: 0.68rem;
-		padding: 0.1rem 0.35rem;
-		border-radius: 0.25rem;
-		text-transform: uppercase;
-	}
-
-	.result-channel-badge {
-		font-weight: 600;
-		color: var(--color-accent);
-	}
-
-	.result-time {
-		color: var(--color-text-muted);
-	}
-
-	.result-rec-badge {
-		color: var(--color-error, #e05a5a);
-		font-weight: 600;
-		font-size: 0.75rem;
-	}
-
-	.result-rec-pending {
-		color: var(--color-warning, #d9a441);
-	}
-
-	.result-title {
-		font-size: 0.92rem;
-		font-weight: 600;
-		color: var(--color-text);
-	}
-
-	.result-subtitle {
-		font-size: 0.8rem;
-		color: var(--color-text-muted);
-	}
-
-	.result-synopsis {
-		font-size: 0.78rem;
-		color: var(--color-text-muted);
-		margin: 0.1rem 0 0;
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
-	}
-
-	.result-actions {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		flex-shrink: 0;
-	}
-
-	.result-btn {
-		background: none;
-		border: 1px solid var(--color-border);
-		border-radius: 0.35rem;
-		padding: 0.3rem 0.6rem;
-		font-size: 0.78rem;
-		color: var(--color-text);
-		cursor: pointer;
-		transition:
-			background 0.15s ease,
-			border-color 0.15s ease;
-	}
-
-	.result-btn:hover {
-		border-color: var(--color-accent);
-	}
-
-	.result-btn.watch-btn {
-		background: var(--color-accent);
-		color: var(--color-surface);
-		border-color: var(--color-accent);
-		font-weight: 600;
-	}
-
-	.search-empty {
-		color: var(--color-text-muted);
-		font-size: 0.85rem;
-		margin: 0.5rem 0;
-		text-align: center;
 	}
 
 	/* 4-quadrant frozen-pane layout: pane-corner/pane-header/pane-channels stay
