@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
+	import { api } from '#lib/api.ts';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { theme, persistTheme } from '$lib/stores/theme';
-	import { SaveState } from '$lib/save-state.svelte';
+	import { theme, persistTheme } from '#lib/stores/theme.ts';
+	import { SaveState } from '#lib/save-state.svelte.ts';
 
 	// Fallback matches the backend's default set; refreshed from /api/theme
 	// on mount so new themes show up without a frontend redeploy.

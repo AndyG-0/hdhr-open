@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { api, type AIChatMessage, type AIToolCallArguments, type AIToolResultContent } from '$lib/api';
+	import { api, type AIChatMessage, type AIToolCallArguments, type AIToolResultContent } from '#lib/api.ts';
 	import { _ } from 'svelte-i18n';
-	import { aiDrawerOpen, closeAIDrawer } from '$lib/stores/ai-drawer';
+	import { aiDrawerOpen, closeAIDrawer } from '#lib/stores/ai-drawer.ts';
 	import AIAssistantMessage, { type ToolStatusEntry, type ActionPreviewEntry } from './AIAssistantMessage.svelte';
 
 	// Captured alongside the display-only `toolStatuses` so a later turn can

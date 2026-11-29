@@ -77,6 +77,13 @@ class PlayerScreenTest {
         }
     }
 
+    /** Menus and dialogs take a few frames to appear after the click that opens them. */
+    private fun advanceUntilShown(text: String) {
+        composeTestRule.mainClock.advanceTimeUntil {
+            composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test
     fun testFindActivityHelper() {
         val mockActivity = mockk<Activity>()
@@ -248,7 +255,7 @@ class PlayerScreenTest {
 
         // Playback Info toggle
         composeTestRule.onNodeWithContentDescription("Playback Info").performClick()
-        composeTestRule.mainClock.advanceTimeByFrame()
+        advanceUntilShown("Playback Info")
         composeTestRule.onNodeWithText("Playback Info").assertExists()
         // Close playback info dialog
         composeTestRule.onAllNodesWithContentDescription("Close").onLast().performClick()
@@ -256,7 +263,7 @@ class PlayerScreenTest {
 
         // SyncPlay toggle
         composeTestRule.onNodeWithContentDescription("SyncPlay Watch Party").performClick()
-        composeTestRule.mainClock.advanceTimeByFrame()
+        advanceUntilShown("SyncPlay Watch Party")
         composeTestRule.onNodeWithText("SyncPlay Watch Party").assertExists()
     }
 
@@ -295,7 +302,7 @@ class PlayerScreenTest {
 
             // Click audio track button to open menu
             composeTestRule.onNodeWithContentDescription("Audio Tracks").performClick()
-            composeTestRule.mainClock.advanceTimeByFrame()
+            advanceUntilShown(track2.displayLabel)
             composeTestRule.onNodeWithText(track2.displayLabel).performClick()
             verify { holder.playerVm.selectAudioTrack(track2) }
         } finally {
@@ -337,13 +344,13 @@ class PlayerScreenTest {
 
         // Click record button to open dropdown
         composeTestRule.onNodeWithContentDescription("Record").performClick()
-        composeTestRule.mainClock.advanceTimeByFrame()
+        advanceUntilShown("Save Current Recording")
         composeTestRule.onNodeWithText("Save Current Recording").performClick()
         verify { holder.playerVm.promoteToRecording() }
 
         // Open menu again and record episode
         composeTestRule.onNodeWithContentDescription("Record").performClick()
-        composeTestRule.mainClock.advanceTimeByFrame()
+        advanceUntilShown("Record Episode")
         composeTestRule.onNodeWithText("Record Episode").performClick()
         coVerify { holder.guideVm.recordEpisode(seriesId = "series-4", channelNumber = "4.1", start = any()) }
     }

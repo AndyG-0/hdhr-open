@@ -13,6 +13,8 @@ from app.auth import get_current_admin, get_current_user
 from app.storage import db
 from app.storage.db import save_network_integration
 
+pytestmark = pytest.mark.usefixtures("no_poster_search")
+
 
 @pytest.fixture
 def client():

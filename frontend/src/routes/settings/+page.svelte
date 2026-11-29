@@ -1,34 +1,34 @@
 <script lang="ts">
-	import { api, type AppSettings, type XMLTVFeedChannel, type SchedulesDirectStation } from '$lib/api';
+	import { api, type AppSettings, type XMLTVFeedChannel, type SchedulesDirectStation } from '#lib/api.ts';
 
-	import { user } from '$lib/stores/user';
+	import { user } from '#lib/stores/user.ts';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { SaveState } from '$lib/save-state.svelte';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
-	import Tabs from '$lib/components/Tabs.svelte';
-	import PriorityList from '$lib/components/settings/PriorityList.svelte';
-	import TmdbSection from '$lib/components/settings/TmdbSection.svelte';
-	import AISettingsSection from '$lib/components/settings/AISettingsSection.svelte';
-	import HouseholdMembersSection from '$lib/components/settings/HouseholdMembersSection.svelte';
-	import ProfileSection from '$lib/components/settings/ProfileSection.svelte';
-	import LanguageSection from '$lib/components/settings/LanguageSection.svelte';
-	import AppearanceSection from '$lib/components/settings/AppearanceSection.svelte';
-	import TimezoneSection from '$lib/components/settings/TimezoneSection.svelte';
-	import SportsExtensionSection from '$lib/components/settings/SportsExtensionSection.svelte';
-	import ComskipSection from '$lib/components/settings/ComskipSection.svelte';
-	import SelfSignupSection from '$lib/components/settings/SelfSignupSection.svelte';
-	import FreeSeriesWorkaroundSection from '$lib/components/settings/FreeSeriesWorkaroundSection.svelte';
-	import DiscoverySection from '$lib/components/settings/DiscoverySection.svelte';
-	import PosterBackfillSection from '$lib/components/settings/PosterBackfillSection.svelte';
-	import FavoriteTeamsSection from '$lib/components/settings/FavoriteTeamsSection.svelte';
-	import UnresolvedNetworksSection from '$lib/components/settings/UnresolvedNetworksSection.svelte';
-	import HDHomeRunNetworkSection from '$lib/components/settings/HDHomeRunNetworkSection.svelte';
-	import PlaybackSection from '$lib/components/settings/PlaybackSection.svelte';
-	import XmltvFeedSection from '$lib/components/settings/XmltvFeedSection.svelte';
-	import SchedulesDirectSection from '$lib/components/settings/SchedulesDirectSection.svelte';
-	import ChannelLineupSection from '$lib/components/settings/ChannelLineupSection.svelte';
-	import JobsSection from '$lib/components/settings/JobsSection.svelte';
+	import { SaveState } from '#lib/save-state.svelte.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
+	import Tabs from '#lib/components/Tabs.svelte';
+	import PriorityList from '#lib/components/settings/PriorityList.svelte';
+	import TmdbSection from '#lib/components/settings/TmdbSection.svelte';
+	import AISettingsSection from '#lib/components/settings/AISettingsSection.svelte';
+	import HouseholdMembersSection from '#lib/components/settings/HouseholdMembersSection.svelte';
+	import ProfileSection from '#lib/components/settings/ProfileSection.svelte';
+	import LanguageSection from '#lib/components/settings/LanguageSection.svelte';
+	import AppearanceSection from '#lib/components/settings/AppearanceSection.svelte';
+	import TimezoneSection from '#lib/components/settings/TimezoneSection.svelte';
+	import SportsExtensionSection from '#lib/components/settings/SportsExtensionSection.svelte';
+	import ComskipSection from '#lib/components/settings/ComskipSection.svelte';
+	import SelfSignupSection from '#lib/components/settings/SelfSignupSection.svelte';
+	import FreeSeriesWorkaroundSection from '#lib/components/settings/FreeSeriesWorkaroundSection.svelte';
+	import DiscoverySection from '#lib/components/settings/DiscoverySection.svelte';
+	import PosterBackfillSection from '#lib/components/settings/PosterBackfillSection.svelte';
+	import FavoriteTeamsSection from '#lib/components/settings/FavoriteTeamsSection.svelte';
+	import UnresolvedNetworksSection from '#lib/components/settings/UnresolvedNetworksSection.svelte';
+	import HDHomeRunNetworkSection from '#lib/components/settings/HDHomeRunNetworkSection.svelte';
+	import PlaybackSection from '#lib/components/settings/PlaybackSection.svelte';
+	import XmltvFeedSection from '#lib/components/settings/XmltvFeedSection.svelte';
+	import SchedulesDirectSection from '#lib/components/settings/SchedulesDirectSection.svelte';
+	import ChannelLineupSection from '#lib/components/settings/ChannelLineupSection.svelte';
+	import JobsSection from '#lib/components/settings/JobsSection.svelte';
 
 	let settings = $state<AppSettings | null>(null);
 	let error = $state<string | null>(null);
@@ -357,7 +357,9 @@
 		margin: 0 0 1.5rem;
 	}
 
-	:global(section) {
+	/* Shared by the section components. :where() keeps these as weak as plain
+	   element and class selectors, so a section's own styles still win. */
+	:global(:where(.settings-page) section) {
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;
@@ -369,34 +371,34 @@
 		padding: 1rem;
 	}
 
-	:global(section h3) {
+	:global(:where(.settings-page) section h3) {
 		margin: 0;
 		font-size: 1rem;
 	}
 
-	:global(section h4) {
+	:global(:where(.settings-page) section h4) {
 		margin: 0.5rem 0 0;
 		font-size: 0.9rem;
 	}
 
-	:global(section h4:first-of-type) {
+	:global(:where(.settings-page) section h4:first-of-type) {
 		margin-top: 0;
 	}
 
-	:global(.optional) {
+	:global(:where(.settings-page) .optional) {
 		font-weight: normal;
 		color: var(--color-text-muted);
 		font-size: 0.85rem;
 	}
 
-	:global(.test-row) {
+	:global(:where(.settings-page) .test-row) {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.75rem;
 	}
 
-	:global(.test) {
+	:global(:where(.settings-page) .test) {
 		align-self: flex-start;
 		background: none;
 		border: 1px solid var(--color-border);
@@ -406,15 +408,15 @@
 		cursor: pointer;
 	}
 
-	:global(.test-result) {
+	:global(:where(.settings-page) .test-result) {
 		font-size: 0.85rem;
 	}
 
-	:global(.test-result.ok) {
+	:global(:where(.settings-page) .test-result.ok) {
 		color: var(--color-success);
 	}
 
-	:global(.test-result.fail) {
+	:global(:where(.settings-page) .test-result.fail) {
 		color: var(--color-error);
 	}
 
@@ -424,11 +426,11 @@
 		margin-bottom: 2rem;
 	}
 
-	:global(.channel-lineup-section) {
+	:global(:where(.settings-page) .channel-lineup-section) {
 		column-span: all;
 	}
 
-	:global(label) {
+	:global(:where(.settings-page) label) {
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
@@ -436,14 +438,14 @@
 		color: var(--color-text-muted);
 	}
 
-	:global(label select),
-	:global(label input) {
+	:global(:where(.settings-page) label select),
+	:global(:where(.settings-page) label input) {
 		max-width: 100%;
 	}
 
-	:global(input),
-	:global(select),
-	:global(textarea) {
+	:global(:where(.settings-page) input),
+	:global(:where(.settings-page) select),
+	:global(:where(.settings-page) textarea) {
 		font: inherit;
 		padding: 0.5rem 0.75rem;
 		border-radius: 0.5rem;
@@ -452,13 +454,13 @@
 		color: var(--color-text);
 	}
 
-	:global(textarea) {
+	:global(:where(.settings-page) textarea) {
 		font-family: var(--font-mono, monospace);
 		font-size: 0.85rem;
 		resize: vertical;
 	}
 
-	:global(.clear) {
+	:global(:where(.settings-page) .clear) {
 		align-self: flex-start;
 		background: none;
 		border: none;
@@ -469,7 +471,7 @@
 		font-size: 0.85rem;
 	}
 
-	:global(.save) {
+	:global(:where(.settings-page) .save) {
 		align-self: flex-start;
 		background: var(--color-accent);
 		color: var(--color-surface);
@@ -479,13 +481,13 @@
 		cursor: pointer;
 	}
 
-	:global(.save:disabled),
-	:global(.danger:disabled) {
+	:global(:where(.settings-page) .save:disabled),
+	:global(:where(.settings-page) .danger:disabled) {
 		opacity: 0.5;
 		cursor: default;
 	}
 
-	:global(.danger-link) {
+	:global(:where(.settings-page) .danger-link) {
 		align-self: flex-start;
 		background: none;
 		border: none;
@@ -496,13 +498,13 @@
 		font-size: 0.85rem;
 	}
 
-	:global(.confirm-actions) {
+	:global(:where(.settings-page) .confirm-actions) {
 		display: flex;
 		gap: 0.5rem;
 		align-items: center;
 	}
 
-	:global(.confirm-actions .cancel) {
+	:global(:where(.settings-page) .confirm-actions .cancel) {
 		background: none;
 		border: none;
 		color: var(--color-text-muted);
@@ -511,7 +513,7 @@
 		font-size: 0.85rem;
 	}
 
-	:global(.danger) {
+	:global(:where(.settings-page) .danger) {
 		background: var(--color-error);
 		color: var(--color-surface);
 		border: none;
@@ -521,21 +523,21 @@
 		font-size: 0.85rem;
 	}
 
-	:global(.hint) {
+	:global(:where(.settings-page) .hint) {
 		color: var(--color-text-muted);
 		margin: 0.25rem 0 0;
 		overflow-wrap: break-word;
 	}
 
-	:global(.hint.error) {
+	:global(:where(.settings-page) .hint.error) {
 		color: var(--color-error);
 	}
 
-	:global(.hint.ok) {
+	:global(:where(.settings-page) .hint.ok) {
 		color: var(--color-success, #4caf50);
 	}
 
-	:global(.section-header-row) {
+	:global(:where(.settings-page) .section-header-row) {
 		display: flex;
 		justify-content: space-between;
 		align-items: flex-start;
@@ -543,7 +545,7 @@
 		flex-wrap: wrap;
 	}
 
-	:global(.save.small) {
+	:global(:where(.settings-page) .save.small) {
 		padding: 0.35rem 0.75rem;
 		font-size: 0.85rem;
 	}

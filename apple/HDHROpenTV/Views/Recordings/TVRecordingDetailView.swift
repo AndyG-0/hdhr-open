@@ -6,19 +6,39 @@ public struct TVRecordingDetailView: View {
     let onPlay: () -> Void
     let onDelete: () -> Void
     let onDismiss: () -> Void
+    let onSetProtected: ((Bool) async throws -> Void)?
 
     @Namespace private var focusNamespace
+    @State private var isSavingProtection = false
+    @State private var protectionError: String?
 
     public init(
         recording: HDHomeRunRecording,
         onPlay: @escaping () -> Void,
         onDelete: @escaping () -> Void,
-        onDismiss: @escaping () -> Void
+        onDismiss: @escaping () -> Void,
+        onSetProtected: ((Bool) async throws -> Void)? = nil
     ) {
         self.recording = recording
         self.onPlay = onPlay
         self.onDelete = onDelete
         self.onDismiss = onDismiss
+        self.onSetProtected = onSetProtected
+    }
+
+    private func toggleProtection() {
+        guard let onSetProtected else { return }
+        let protect = recording.isProtected != true
+        isSavingProtection = true
+        protectionError = nil
+        Task {
+            do {
+                try await onSetProtected(protect)
+            } catch {
+                protectionError = error.localizedDescription
+            }
+            isSavingProtection = false
+        }
     }
 
     public var body: some View {
@@ -85,6 +105,12 @@ public struct TVRecordingDetailView: View {
 
                 Spacer()
 
+                if recording.canProtect {
+                    Text(protectionError ?? "Protected recordings are never deleted automatically. You can still delete them yourself.")
+                        .font(.caption)
+                        .foregroundColor(protectionError == nil ? .secondary : .red)
+                }
+
                 HStack(spacing: 24) {
                     Button(action: onPlay) {
                         Label(recording.isInProgress ? "Watch In-Progress" : "Play Recording", systemImage: "play.fill")
@@ -92,6 +118,16 @@ public struct TVRecordingDetailView: View {
                             .padding(.vertical, 12)
                     }
                     .prefersDefaultFocus(true, in: focusNamespace)
+
+                    if recording.canProtect {
+                        let isProtected = recording.isProtected == true
+                        Button(action: toggleProtection) {
+                            Label(isProtected ? "Unprotect" : "Protect", systemImage: isProtected ? "lock.open" : "lock")
+                                .padding(.horizontal, 20)
+                                .padding(.vertical, 12)
+                        }
+                        .disabled(isSavingProtection)
+                    }
 
                     if !recording.isInProgress, !recording.isHDHomeRunNative {
                         Button(role: .destructive, action: onDelete) {

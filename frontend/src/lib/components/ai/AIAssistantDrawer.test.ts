@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import type { AIStreamCallbacks } from '$lib/api';
+import type { AIStreamCallbacks } from '#lib/api.ts';
 
 const { streamAIChat, confirmAIAction, cancelAIAction } = vi.hoisted(() => ({
 	streamAIChat: vi.fn(),
@@ -8,11 +8,11 @@ const { streamAIChat, confirmAIAction, cancelAIAction } = vi.hoisted(() => ({
 	cancelAIAction: vi.fn(),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: { streamAIChat, confirmAIAction, cancelAIAction },
 }));
 
-import { aiDrawerOpen, openAIDrawer } from '$lib/stores/ai-drawer';
+import { aiDrawerOpen, openAIDrawer } from '#lib/stores/ai-drawer.ts';
 import { get } from 'svelte/store';
 import AIAssistantDrawer from './AIAssistantDrawer.svelte';
 

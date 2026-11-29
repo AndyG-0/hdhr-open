@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { InsightsResponse } from '$lib/api';
+	import type { InsightsResponse } from '#lib/api.ts';
 	import PlayerIcon from './icons/PlayerIcon.svelte';
 
 	interface Props {

@@ -131,10 +131,16 @@ data class HDHomeRunRecording(
     val categoryType: String? = null,
     @SerialName("is_dvr_file")
     val isDvrFile: Boolean? = null,
-    val provider: String? = null
+    val provider: String? = null,
+    @SerialName("protected")
+    val isProtected: Boolean = false
 ) {
     val id: String
         get() = recordingId ?: playUrl ?: "${title}_${start?.toLong() ?: 0}"
+
+    // Only the built-in DVR deletes recordings on its own, so only its can be protected.
+    val canProtect: Boolean
+        get() = recordingId != null && provider == "builtin"
 
     val isInProgress: Boolean
         get() {

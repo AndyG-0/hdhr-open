@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { HDHomeRunGuideEntry, HDHomeRunRecordingRule, ScheduledAiring } from '$lib/api';
-	import { splitCategoryTags } from '$lib/recording-category';
+	import type { HDHomeRunGuideEntry, HDHomeRunRecordingRule, ScheduledAiring } from '#lib/api.ts';
+	import { splitCategoryTags } from '#lib/recording-category.ts';
 
 	interface Props {
 		airing: HDHomeRunGuideEntry;

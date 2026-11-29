@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { api, type AdminJob, type JobRun } from '$lib/api';
-	import { user } from '$lib/stores/user';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
+	import { api, type AdminJob, type JobRun } from '#lib/api.ts';
+	import { user } from '#lib/stores/user.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 
 	let jobs = $state<AdminJob[]>([]);
 	let jobsError = $state<string | null>(null);

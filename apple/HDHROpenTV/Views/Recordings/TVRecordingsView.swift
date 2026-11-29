@@ -140,7 +140,7 @@ public struct TVRecordingsView: View {
         }
         .fullScreenCover(item: $selectedRecording) { rec in
             TVRecordingDetailView(
-                recording: rec,
+                recording: recordingsViewModel.recordings.first { $0.id == rec.id } ?? rec,
                 onPlay: {
                     selectedRecording = nil
                     Task {
@@ -155,6 +155,9 @@ public struct TVRecordingsView: View {
                 },
                 onDismiss: {
                     selectedRecording = nil
+                },
+                onSetProtected: { isProtected in
+                    try await recordingsViewModel.setRecordingProtected(rec, isProtected: isProtected)
                 }
             )
         }
@@ -162,15 +165,22 @@ public struct TVRecordingsView: View {
         .fullScreenCover(isPresented: $showRulesModal) {
             TVRecordingRulesView(
                 rules: recordingsViewModel.recordingRules,
+                airings: recordingsViewModel.scheduledAirings,
                 onDeleteRule: { ruleId in
                     Task {
                         try? await recordingsViewModel.deleteRule(ruleId: ruleId)
                     }
                 },
+                onSetAiringCancelled: { id, cancelled in
+                    try await recordingsViewModel.setAiringCancelled(id: id, cancelled: cancelled)
+                },
                 onDismiss: {
                     showRulesModal = false
                 }
             )
+            .task(id: recordingsViewModel.recordingRules) {
+                await recordingsViewModel.refreshScheduledAirings()
+            }
         }
         .task {
             if recordingsViewModel.recordings.isEmpty {

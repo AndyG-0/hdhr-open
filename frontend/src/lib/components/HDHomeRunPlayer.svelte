@@ -13,25 +13,25 @@
 		type RecordingRuleOptions,
 		type SyncPlayContent,
 		type SyncPlayRoom,
-	} from '$lib/api';
-	import { findMatchingRecordingRule } from '$lib/recording-rules';
-	import { parseThumbnailVtt, type CaptionCue, type ThumbnailCue } from '$lib/vtt-parser';
-	import { createCaptionController } from '$lib/caption-controller';
-	import { createMpegtsPlayer } from '$lib/mpegts-player';
-	import { createSyncPlayController, type SyncPlayStatus } from '$lib/syncplay-controller';
-	import { createAirPlayController } from '$lib/airplay-controller';
-	import { createRecordingActionsController } from '$lib/recording-actions';
-	import { getQualityPreference, setQualityPreference, type QualityPreference } from '$lib/quality-preference';
+	} from '#lib/api.ts';
+	import { findMatchingRecordingRule } from '#lib/recording-rules.ts';
+	import { parseThumbnailVtt, type CaptionCue, type ThumbnailCue } from '#lib/vtt-parser.ts';
+	import { createCaptionController } from '#lib/caption-controller.ts';
+	import { createMpegtsPlayer } from '#lib/mpegts-player.ts';
+	import { createSyncPlayController, type SyncPlayStatus } from '#lib/syncplay-controller.ts';
+	import { createAirPlayController } from '#lib/airplay-controller.ts';
+	import { createRecordingActionsController } from '#lib/recording-actions.ts';
+	import { getQualityPreference, setQualityPreference, type QualityPreference } from '#lib/quality-preference.ts';
 	import {
 		createQualityController,
 		resolveEffectiveTier,
 		type AutoTier,
 		type QualityAdjustment,
-	} from '$lib/quality-controller';
-	import { createFullscreenPipController } from '$lib/fullscreen-pip-controller';
-	import { captionLinesAt, commercialSegmentAt, formatTime } from '$lib/player-helpers';
-	import { autoSkipCommercials } from '$lib/stores/playback';
-	import { clearResumePosition, getResumePosition, resumeKeyFor, saveResumePosition } from '$lib/resume-position';
+	} from '#lib/quality-controller.ts';
+	import { createFullscreenPipController } from '#lib/fullscreen-pip-controller.ts';
+	import { captionLinesAt, commercialSegmentAt, formatTime } from '#lib/player-helpers.ts';
+	import { autoSkipCommercials } from '#lib/stores/playback.ts';
+	import { clearResumePosition, getResumePosition, resumeKeyFor, saveResumePosition } from '#lib/resume-position.ts';
 	import PlayerHeader from './player/PlayerHeader.svelte';
 	import PlayerFooter from './player/PlayerFooter.svelte';
 	import PlayerIcon from './player/icons/PlayerIcon.svelte';
@@ -41,7 +41,7 @@
 	import PlayerChannelDrawer from './player/PlayerChannelDrawer.svelte';
 	import MiniPlayer from './player/MiniPlayer.svelte';
 	import PlaybackInfoModal from './player/PlaybackInfoModal.svelte';
-	import { openPopoutPlayer } from '$lib/popout';
+	import { openPopoutPlayer } from '#lib/popout.ts';
 
 	interface Props {
 		src: string;

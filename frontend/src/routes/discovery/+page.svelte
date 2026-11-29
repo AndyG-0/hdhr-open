@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { api, type HDHomeRunChannel, type HDHomeRunGuideEntry, type RecordingRuleOptions } from '$lib/api';
-	import DiscoveryCard from '$lib/components/DiscoveryCard.svelte';
-	import HDHomeRunRecordingOptionsDialog from '$lib/components/details/HDHomeRunRecordingOptionsDialog.svelte';
-	import { buildEpisodeRulePayload, buildSeriesRulePayload } from '$lib/recording-rule-actions';
+	import { api, type HDHomeRunChannel, type HDHomeRunGuideEntry, type RecordingRuleOptions } from '#lib/api.ts';
+	import DiscoveryCard from '#lib/components/DiscoveryCard.svelte';
+	import HDHomeRunRecordingOptionsDialog from '#lib/components/details/HDHomeRunRecordingOptionsDialog.svelte';
+	import { buildEpisodeRulePayload, buildSeriesRulePayload } from '#lib/recording-rule-actions.ts';
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';

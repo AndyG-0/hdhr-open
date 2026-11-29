@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { _ } from 'svelte-i18n';
-	import { api, type HDHomeRunRecordingRule, type ScheduledAiring } from '$lib/api';
+	import { api, type HDHomeRunRecordingRule, type ScheduledAiring } from '#lib/api.ts';
 
 	interface Props {
 		/** Only to reload when they change: the airings follow from the rules. */

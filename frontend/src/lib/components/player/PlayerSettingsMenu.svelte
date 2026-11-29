@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { HDHomeRunRecordingAudioInfo } from '$lib/api';
+	import type { HDHomeRunRecordingAudioInfo } from '#lib/api.ts';
 	import PlayerIcon from './icons/PlayerIcon.svelte';
 	import {
 		keepPlayingOnNavigate,
 		setKeepPlayingOnNavigate,
 		autoSkipCommercials,
 		setAutoSkipCommercials,
-	} from '$lib/stores/playback';
+	} from '#lib/stores/playback.ts';
 
 	interface Props {
 		showMenu: boolean;

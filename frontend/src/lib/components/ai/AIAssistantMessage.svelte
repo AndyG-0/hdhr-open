@@ -2,7 +2,7 @@
 	import { marked } from 'marked';
 	import DOMPurify from 'dompurify';
 	import { _ } from 'svelte-i18n';
-	import type { AIActionPreview } from '$lib/api';
+	import type { AIActionPreview } from '#lib/api.ts';
 
 	export interface ToolStatusEntry {
 		tool: string;

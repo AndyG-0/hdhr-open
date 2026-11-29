@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { api } from '$lib/api';
-	import { SaveState } from '$lib/save-state.svelte';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
+	import { api } from '#lib/api.ts';
+	import { SaveState } from '#lib/save-state.svelte.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 
 	// Admin opt-in for app.integrations.hdhomerun_series_watch on the backend:
 	// rebuilds recurring recordings for free SiliconDust accounts out of
 	// one-time HDHomeRun DVR rules. Off by default - it's unofficial.
 	interface Props {
-		initialEnabled: string | null;
+		initialEnabled: boolean | null;
 	}
 
 	let { initialEnabled }: Props = $props();
@@ -20,14 +20,14 @@
 	loadOnceWhen(
 		() => initialEnabled !== null,
 		() => {
-			enabled = initialEnabled === 'true';
+			enabled = initialEnabled ?? false;
 		},
 	);
 
 	async function save() {
 		await saveState.run(async () => {
 			await api.updateSettings({
-				hdhomerun_free_series_workaround_enabled: enabled ? 'true' : 'false',
+				hdhomerun_free_series_workaround_enabled: enabled,
 			});
 		}, get(_)('network_settings.free_series_workaround_error'));
 	}

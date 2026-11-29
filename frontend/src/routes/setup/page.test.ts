@@ -7,14 +7,14 @@ const { goto, createSetupAdmin } = vi.hoisted(() => ({
 	createSetupAdmin: vi.fn(),
 }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: { createSetupAdmin },
 	describeFetchError: () => 'server',
 }));
 
 import Page from './+page.svelte';
-import { user } from '$lib/stores/user';
-import { needsSetup } from '$lib/stores/setup';
+import { user } from '#lib/stores/user.ts';
+import { needsSetup } from '#lib/stores/setup.ts';
 
 describe('/setup +page.svelte', () => {
 	beforeEach(() => {

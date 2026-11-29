@@ -11,7 +11,7 @@ const { goto, currentUser, setupStatus, getPreferences, pageState } = vi.hoisted
 }));
 vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('$app/state', () => ({ page: pageState }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		currentUser,
 		logoutUser: vi.fn(),
@@ -26,7 +26,7 @@ vi.mock('$lib/api', () => ({
 	describeFetchError: (error: unknown) => (error instanceof TypeError ? 'network' : 'server'),
 }));
 
-vi.mock('$lib/mpegts-player', () => ({
+vi.mock('#lib/mpegts-player.ts', () => ({
 	createMpegtsPlayer: () => ({
 		createPlayerAt: vi.fn(),
 		teardownPlayer: vi.fn(),
@@ -35,11 +35,11 @@ vi.mock('$lib/mpegts-player', () => ({
 }));
 
 import Layout from './+layout.svelte';
-import MultiViewPlayer from '$lib/components/player/multiview/MultiViewPlayer.svelte';
+import MultiViewPlayer from '#lib/components/player/multiview/MultiViewPlayer.svelte';
 import PlayerPage from './player/+page.svelte';
-import { user, userLoaded } from '$lib/stores/user';
-import { needsSetup, setupStatusLoaded, setupStatusError } from '$lib/stores/setup';
-import { closeAll } from '$lib/stores/multiview';
+import { user, userLoaded } from '#lib/stores/user.ts';
+import { needsSetup, setupStatusLoaded, setupStatusError } from '#lib/stores/setup.ts';
+import { closeAll } from '#lib/stores/multiview.ts';
 
 function emptyChildren() {
 	return createRawSnippet(() => ({ render: () => '<div data-testid="app-content"></div>' }));

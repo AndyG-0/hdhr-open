@@ -101,6 +101,12 @@ public struct iOSRecordingsView: View {
                                             Text(recording.isHDHomeRunNative ? "HDHomeRun DVR" : "Built-in")
                                                 .font(.caption2)
                                                 .foregroundColor(.secondary)
+                                            if recording.isProtected == true {
+                                                Image(systemName: "lock.fill")
+                                                    .font(.caption2)
+                                                    .foregroundColor(.secondary)
+                                                    .accessibilityLabel("Protected")
+                                            }
                                         }
                                     }
                                 }

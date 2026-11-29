@@ -12,6 +12,8 @@ set -euo pipefail
 IFS=$'\n\t'
 
 readonly REPOSITORY_REF="${HDHROPEN_REPOSITORY_REF:-main}"
+# Oldest version the frontend builds and runs on (frontend/package.json engines).
+readonly NODE_MIN_VERSION="22.17.0"
 
 INSTALL_HOME=""
 INSTALL_DIR=""
@@ -45,6 +47,14 @@ detect_install_user() {
 check_install_dir() {
   [[ -d "$INSTALL_DIR/.git" ]] || fail "$INSTALL_DIR is not an HDHR Open Git checkout.  Set HDHROPEN_INSTALL_DIR or run install.sh first."
   [[ -f "$BACKEND_DIR/.env" ]] || fail "No backend/.env found in $INSTALL_DIR.  Run install.sh first."
+}
+
+check_node_version() {
+  require_command node
+  local version
+  version="$(node --version)"
+  printf '%s\n' "$NODE_MIN_VERSION" "${version#v}" | sort -V -C ||
+    fail "Node.js $NODE_MIN_VERSION or newer is required (found $version).  Re-run install.sh to upgrade it."
 }
 
 sync_repository() {
@@ -99,6 +109,7 @@ main() {
   sudo -v
   detect_install_user
   check_install_dir
+  check_node_version
   sync_repository
   build_application
   restart_services

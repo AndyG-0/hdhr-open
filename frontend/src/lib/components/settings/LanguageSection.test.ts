@@ -5,7 +5,7 @@ const { updatePreferences } = vi.hoisted(() => ({
 	updatePreferences: vi.fn(),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: { updatePreferences },
 }));
 

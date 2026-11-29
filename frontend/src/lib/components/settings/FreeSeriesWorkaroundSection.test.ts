@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const { updateSettings } = vi.hoisted(() => ({ updateSettings: vi.fn() }));
 
-vi.mock('$lib/api', () => ({ api: { updateSettings } }));
+vi.mock('#lib/api.ts', () => ({ api: { updateSettings } }));
 
 import FreeSeriesWorkaroundSection from './FreeSeriesWorkaroundSection.svelte';
 
@@ -23,19 +23,19 @@ describe('FreeSeriesWorkaroundSection', () => {
 	});
 
 	it('seeds from the saved setting', async () => {
-		render(FreeSeriesWorkaroundSection, { initialEnabled: 'true' });
+		render(FreeSeriesWorkaroundSection, { initialEnabled: true });
 
 		await waitFor(() => expect(screen.getByLabelText(LABEL)).toBeChecked());
 	});
 
 	it('saves the opt-in', async () => {
-		render(FreeSeriesWorkaroundSection, { initialEnabled: 'false' });
+		render(FreeSeriesWorkaroundSection, { initialEnabled: false });
 
 		await fireEvent.click(screen.getByLabelText(LABEL));
 		await fireEvent.click(screen.getByRole('button', { name: 'Save Series Workaround' }));
 
 		await waitFor(() =>
-			expect(updateSettings).toHaveBeenCalledWith({ hdhomerun_free_series_workaround_enabled: 'true' }),
+			expect(updateSettings).toHaveBeenCalledWith({ hdhomerun_free_series_workaround_enabled: true }),
 		);
 		expect(await screen.findByText('Saved.')).toBeInTheDocument();
 	});

@@ -69,7 +69,7 @@ def _public_shape(current: dict[str, Any]) -> dict[str, Any]:
         "dvr_server_priority": current.get("dvr_server_priority", "builtin,hdhomerun"),
         "sports_extension_max_minutes": current.get("sports_extension_max_minutes", "240"),
         "comskip_mode": current.get("comskip_mode", "all"),
-        **{key: "true" if is_on(current[key]) else "false" for key in BOOLEAN_APP_SETTINGS_KEYS},
+        **{key: is_on(current[key]) for key in BOOLEAN_APP_SETTINGS_KEYS},
         **{f"has_{key}": bool(current.get(key)) for key in SECRET_APP_SETTINGS_KEYS},
     }
 

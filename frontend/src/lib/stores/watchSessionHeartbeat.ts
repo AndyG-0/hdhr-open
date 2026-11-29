@@ -1,4 +1,4 @@
-import { api } from '$lib/api';
+import { api } from '#lib/api.ts';
 
 // Keeps a watch session alive on the backend (see watch.py) by pinging it
 // periodically while a stream is active - the backend expires a session

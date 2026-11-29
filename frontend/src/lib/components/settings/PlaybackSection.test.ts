@@ -7,7 +7,7 @@ const { hdhomerunTranscodePresets, updateNetworkIntegration, hdhomerunHwaccelDia
 	hdhomerunHwaccelDiagnostics: vi.fn(),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: { hdhomerunTranscodePresets, updateNetworkIntegration, hdhomerunHwaccelDiagnostics },
 }));
 

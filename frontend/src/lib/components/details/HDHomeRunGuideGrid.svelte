@@ -8,10 +8,10 @@
 		HDHomeRunRecordingRule,
 		ScheduledAiring,
 		RecordingRuleOptions,
-	} from '$lib/api';
-	import { findScheduledAiring, indexScheduledAirings } from '$lib/scheduled-airings';
-	import { buildRecordingRuleIndex, findMatchingRecordingRuleIndexed } from '$lib/recording-rules';
-	import { fallbackTooltipKey } from '$lib/recording-rule-actions';
+	} from '#lib/api.ts';
+	import { findScheduledAiring, indexScheduledAirings } from '#lib/scheduled-airings.ts';
+	import { buildRecordingRuleIndex, findMatchingRecordingRuleIndexed } from '#lib/recording-rules.ts';
+	import { fallbackTooltipKey } from '#lib/recording-rule-actions.ts';
 	import {
 		computeDayMarks,
 		computeHourMarks,
@@ -20,14 +20,14 @@
 		PX_PER_SEC,
 		RowLayoutCache,
 		type CellLayout,
-	} from '$lib/guide-grid-layout';
-	import { isAiringMatch, type SearchResultItem } from '$lib/guide-search';
+	} from '#lib/guide-grid-layout.ts';
+	import { isAiringMatch, type SearchResultItem } from '#lib/guide-search.ts';
 	import GuideSearchResults from './GuideSearchResults.svelte';
 	import HDHomeRunGuideCellMenu from './HDHomeRunGuideCellMenu.svelte';
 	import HDHomeRunRecordingOptionsDialog from './HDHomeRunRecordingOptionsDialog.svelte';
 	import HDHomeRunCancelRuleModal from './HDHomeRunCancelRuleModal.svelte';
 	import HDHomeRunFallbackConfirmModal from './HDHomeRunFallbackConfirmModal.svelte';
-	import { isFallbackConfirmSuppressed, setFallbackConfirmSuppressed } from '$lib/fallback-confirm';
+	import { isFallbackConfirmSuppressed, setFallbackConfirmSuppressed } from '#lib/fallback-confirm.ts';
 
 	interface Props {
 		channels: HDHomeRunChannel[];

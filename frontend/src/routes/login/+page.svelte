@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { api, ApiError, describeFetchError, type UserProfile } from '$lib/api';
-	import { user } from '$lib/stores/user';
+	import { api, ApiError, describeFetchError, type UserProfile } from '#lib/api.ts';
+	import { user } from '#lib/stores/user.ts';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { api, type NetworkTestConnectionResult } from '$lib/api';
+	import { api, type NetworkTestConnectionResult } from '#lib/api.ts';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { SaveState } from '$lib/save-state.svelte';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
+	import { SaveState } from '#lib/save-state.svelte.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 
 	interface Props {
 		initialSettings: Record<string, unknown> | null;

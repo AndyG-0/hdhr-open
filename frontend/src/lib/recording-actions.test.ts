@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_API_BASE_URL: 'http://api.test' } }));
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
 
 const { promoteWatch, addHDHomeRunRecordingRule, deleteHDHomeRunRecordingRule, updateHDHomeRunRecordingRule } =
 	vi.hoisted(() => ({
@@ -10,7 +10,7 @@ const { promoteWatch, addHDHomeRunRecordingRule, deleteHDHomeRunRecordingRule, u
 		updateHDHomeRunRecordingRule: vi.fn().mockResolvedValue([]),
 	}));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		promoteWatch,
 		addHDHomeRunRecordingRule,

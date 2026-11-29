@@ -6,7 +6,7 @@ const { heartbeatWatch, stopWatch } = vi.hoisted(() => ({
 	stopWatch: vi.fn(),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: { heartbeatWatch, stopWatch },
 }));
 
@@ -16,7 +16,7 @@ const { getActiveCastSessionId, endCastSession, setActiveCastSessionId } = vi.ho
 	setActiveCastSessionId: vi.fn(),
 }));
 
-vi.mock('$lib/cast/cast-loader', () => ({
+vi.mock('#lib/cast/cast-loader.ts', () => ({
 	getActiveCastSessionId,
 	endCastSession,
 	setActiveCastSessionId,

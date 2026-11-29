@@ -65,6 +65,12 @@ private data class LoginBody(
 )
 
 @Serializable
+private data class RecordingProtectionBody(val protected: Boolean)
+
+@Serializable
+private data class ScheduledAiringBody(val cancelled: Boolean)
+
+@Serializable
 private data class RecordingStreamHLSBody(
     val url: String,
     @SerialName("recording_id")
@@ -232,6 +238,13 @@ class APIClient(
         requestRaw(APIEndpoints.deleteRecording(id), method = "DELETE")
     }
 
+    suspend fun setRecordingProtected(id: String, protected: Boolean): RecordingProtection =
+        request(
+            APIEndpoints.updateRecording(id),
+            method = "PATCH",
+            body = json.encodeToString(RecordingProtectionBody(protected))
+        )
+
     suspend fun getRecordingDetail(
         url: String,
         recordingId: String,
@@ -252,6 +265,16 @@ class APIClient(
 
     suspend fun deleteRecordingRule(id: String): List<HDHomeRunRecordingRule> =
         request(APIEndpoints.deleteRecordingRule(id), method = "DELETE")
+
+    suspend fun listScheduledAirings(): List<ScheduledAiring> =
+        request(APIEndpoints.scheduledAirings())
+
+    suspend fun setAiringCancelled(id: String, cancelled: Boolean): List<ScheduledAiring> =
+        request(
+            APIEndpoints.scheduledAiring(id),
+            method = "PATCH",
+            body = json.encodeToString(ScheduledAiringBody(cancelled))
+        )
 
     // MARK: - Live Watch APIs
 

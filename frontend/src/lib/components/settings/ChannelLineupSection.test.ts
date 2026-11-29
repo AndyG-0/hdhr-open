@@ -10,7 +10,7 @@ const { getChannelSettings, getXmltvFeedChannels, getSchedulesDirectStations, up
 		refreshGuide: vi.fn(),
 	}));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: { getChannelSettings, getXmltvFeedChannels, getSchedulesDirectStations, updateChannelSetting, refreshGuide },
 }));
 

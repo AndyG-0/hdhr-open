@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { api, ApiError } from '$lib/api';
-	import { user, logout } from '$lib/stores/user';
+	import { api, ApiError } from '#lib/api.ts';
+	import { user, logout } from '#lib/stores/user.ts';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { SaveState } from '$lib/save-state.svelte';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
+	import { SaveState } from '#lib/save-state.svelte.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 
 	let profileNameInput = $state('');
 	let profileAvatarInput = $state('');

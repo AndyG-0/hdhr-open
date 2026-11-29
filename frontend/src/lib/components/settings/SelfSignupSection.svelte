@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { api } from '$lib/api';
-	import { SaveState } from '$lib/save-state.svelte';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
+	import { api } from '#lib/api.ts';
+	import { SaveState } from '#lib/save-state.svelte.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 
 	// Off by default: anyone who can reach the login page could otherwise make
 	// themselves a profile.
 	interface Props {
-		initialEnabled: string | null;
+		initialEnabled: boolean | null;
 	}
 
 	let { initialEnabled }: Props = $props();
@@ -19,14 +19,14 @@
 	loadOnceWhen(
 		() => initialEnabled !== null,
 		() => {
-			enabled = initialEnabled === 'true';
+			enabled = initialEnabled ?? false;
 		},
 	);
 
 	async function save() {
 		await saveState.run(async () => {
 			await api.updateSettings({
-				allow_self_signup: enabled ? 'true' : 'false',
+				allow_self_signup: enabled,
 			});
 		}, get(_)('settings.self_signup.error'));
 	}

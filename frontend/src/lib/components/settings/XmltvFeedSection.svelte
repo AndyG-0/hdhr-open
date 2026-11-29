@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { api, type XMLTVFeedChannel, type XMLTVStats } from '$lib/api';
+	import { api, type XMLTVFeedChannel, type XMLTVStats } from '#lib/api.ts';
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { SaveState } from '$lib/save-state.svelte';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
+	import { SaveState } from '#lib/save-state.svelte.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 
 	interface Props {
 		initialUrl: string | null;

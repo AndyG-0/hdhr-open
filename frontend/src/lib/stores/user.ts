@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import { api, type CurrentUser } from '$lib/api';
+import { api, type CurrentUser } from '#lib/api.ts';
 
 // null means "not logged in" — distinct from undefined/not-yet-checked,
 // which is what `loaded` tracks below.

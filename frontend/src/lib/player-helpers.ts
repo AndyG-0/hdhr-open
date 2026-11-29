@@ -1,5 +1,5 @@
-import type { CommercialSegment } from '$lib/api';
-import type { CaptionCue } from '$lib/vtt-parser';
+import type { CommercialSegment } from '#lib/api.ts';
+import type { CaptionCue } from '#lib/vtt-parser.ts';
 
 export function formatAgo(seconds: number): string {
 	if (seconds < 60) return `${Math.max(0, Math.round(seconds))}s`;

@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 
 // Must match the `@media (max-width: 700px)` breakpoint in +page.svelte,
 // where the dashboard grid drops its 2D col/row layout and stacks tiles

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import VirtualizedRecordingGrid from './VirtualizedRecordingGrid.svelte';
-import type { HDHomeRunRecording } from '$lib/api';
+import type { HDHomeRunRecording } from '#lib/api.ts';
 
 function makeRecording(i: number): HDHomeRunRecording {
 	return {

@@ -1,12 +1,12 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { createSyncPlayController, type SyncPlayControllerCallbacks } from './syncplay-controller';
-import type { SyncPlayRoom } from '$lib/api';
+import type { SyncPlayRoom } from '#lib/api.ts';
 
 const { syncPlayWsUrl } = vi.hoisted(() => ({
 	syncPlayWsUrl: vi.fn((roomCode: string) => `ws://api.test/ws/syncplay/${roomCode}`),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		syncPlayWsUrl,
 	},

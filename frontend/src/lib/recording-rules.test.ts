@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HDHomeRunRecordingRule } from '$lib/api';
+import type { HDHomeRunRecordingRule } from '#lib/api.ts';
 import { buildRecordingRuleIndex, findMatchingRecordingRule, findMatchingRecordingRuleIndexed } from './recording-rules';
 
 function rule(overrides: Partial<HDHomeRunRecordingRule>): HDHomeRunRecordingRule {

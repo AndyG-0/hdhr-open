@@ -9,33 +9,33 @@
 		type HDHomeRunTuner,
 		type HDHomeRunTunerInfo,
 		type RecordingRuleOptions,
-	} from '$lib/api';
-	import RecordingCard from '$lib/components/RecordingCard.svelte';
-	import RecordingRuleList from '$lib/components/RecordingRuleList.svelte';
-	import UpcomingAirings from '$lib/components/UpcomingAirings.svelte';
-	import VirtualizedRecordingGrid from '$lib/components/VirtualizedRecordingGrid.svelte';
-	import { openPopoutPlayer } from '$lib/popout';
+	} from '#lib/api.ts';
+	import RecordingCard from '#lib/components/RecordingCard.svelte';
+	import RecordingRuleList from '#lib/components/RecordingRuleList.svelte';
+	import UpcomingAirings from '#lib/components/UpcomingAirings.svelte';
+	import VirtualizedRecordingGrid from '#lib/components/VirtualizedRecordingGrid.svelte';
+	import { openPopoutPlayer } from '#lib/popout.ts';
 	import HDHomeRunKeywordRuleDialog, {
 		type KeywordRuleOptions,
-	} from '$lib/components/details/HDHomeRunKeywordRuleDialog.svelte';
-	import HDHomeRunRecordingOptionsDialog from '$lib/components/details/HDHomeRunRecordingOptionsDialog.svelte';
-	import HDHomeRunCancelRuleModal from '$lib/components/details/HDHomeRunCancelRuleModal.svelte';
-	import RemoveDuplicatesModal from '$lib/components/details/RemoveDuplicatesModal.svelte';
-	import TerminateTunerModal from '$lib/components/details/TerminateTunerModal.svelte';
-	import TunerStatusPopover from '$lib/components/details/TunerStatusPopover.svelte';
-	import { dedupeById, recordingPlayUrl, recordingTitle, splitByProgress } from '$lib/recording-list';
-	import { getCategoryType } from '$lib/recording-category';
+	} from '#lib/components/details/HDHomeRunKeywordRuleDialog.svelte';
+	import HDHomeRunRecordingOptionsDialog from '#lib/components/details/HDHomeRunRecordingOptionsDialog.svelte';
+	import HDHomeRunCancelRuleModal from '#lib/components/details/HDHomeRunCancelRuleModal.svelte';
+	import RemoveDuplicatesModal from '#lib/components/details/RemoveDuplicatesModal.svelte';
+	import TerminateTunerModal from '#lib/components/details/TerminateTunerModal.svelte';
+	import TunerStatusPopover from '#lib/components/details/TunerStatusPopover.svelte';
+	import { dedupeById, recordingPlayUrl, recordingTitle, splitByProgress } from '#lib/recording-list.ts';
+	import { getCategoryType } from '#lib/recording-category.ts';
 	import {
 		buildEpisodeRulePayload,
 		buildSeriesRulePayload,
 		buildUpdateRulePayload,
 		fallbackNotificationKey,
 		findNewFallbackRule,
-	} from '$lib/recording-rule-actions';
+	} from '#lib/recording-rule-actions.ts';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 	import { page } from '$app/state';
-	import { startPlayback, stopPlayback, useOwnedPlaybackContext, type PlaybackMedia } from '$lib/stores/playback';
+	import { startPlayback, stopPlayback, useOwnedPlaybackContext, type PlaybackMedia } from '#lib/stores/playback.ts';
 
 	let loading = $state(true);
 	let tunerConfigured = $state(true);

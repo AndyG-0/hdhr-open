@@ -1,6 +1,6 @@
 import { writable, get } from 'svelte/store';
-import { browser } from '$app/environment';
-import { api } from '$lib/api';
+import { browser } from '$app/env';
+import { api } from '#lib/api.ts';
 
 const STORAGE_KEY = 'dashboard-theme';
 const DEFAULT_THEME = 'system';

@@ -1,4 +1,4 @@
-import type { HDHomeRunRecording } from '$lib/api';
+import type { HDHomeRunRecording } from '#lib/api.ts';
 
 // Keeps the first entry per recording_id (entries without one are kept):
 // the grids are keyed on recording_id, and a duplicate key crashes them.

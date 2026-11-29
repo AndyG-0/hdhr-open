@@ -8,7 +8,7 @@
 		HDHomeRunGuideEntry,
 		HDHomeRunRecordingRule,
 		RecordingRuleOptions,
-	} from '$lib/api';
+	} from '#lib/api.ts';
 
 	interface Props {
 		title: string;

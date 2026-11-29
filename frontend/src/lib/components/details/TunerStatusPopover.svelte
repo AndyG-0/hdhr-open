@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { HDHomeRunTuner } from '$lib/api';
+	import type { HDHomeRunTuner } from '#lib/api.ts';
 	import { _ } from 'svelte-i18n';
 
 	interface Props {

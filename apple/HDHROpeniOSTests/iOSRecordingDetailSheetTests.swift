@@ -106,4 +106,48 @@ final class iOSRecordingDetailSheetTests: XCTestCase {
         XCTAssertNoThrow(try view.inspect().find(text: "Built-in"))
         XCTAssertNoThrow(try view.inspect().find(button: "Delete Recording"))
     }
+
+    func testProtectControlFollowsTheLoadedRecording() async throws {
+        let (recordingsViewModel, playerViewModel) = makeEnvironmentObjects()
+        let recording = HDHomeRunRecording(recordingId: "1", title: "Show", provider: "builtin")
+        let view = iOSRecordingDetailSheet(recording: recording)
+            .environmentObject(recordingsViewModel)
+            .environmentObject(playerViewModel)
+        XCTAssertNoThrow(try view.inspect().find(button: "Protect"))
+
+        MockURLProtocol.handlers["/api/dvr/recordings"] = (
+            Data(#"[{"recording_id": "1", "title": "Show", "provider": "builtin", "protected": true}]"#.utf8), 200
+        )
+        await recordingsViewModel.loadRecordings()
+
+        XCTAssertNoThrow(try view.inspect().find(button: "Unprotect"))
+    }
+
+    func testTappingProtectUpdatesTheRecording() async throws {
+        let (recordingsViewModel, playerViewModel) = makeEnvironmentObjects()
+        MockURLProtocol.handlers["/api/dvr/recordings"] = (
+            Data(#"[{"recording_id": "1", "title": "Show", "provider": "builtin"}]"#.utf8), 200
+        )
+        await recordingsViewModel.loadRecordings()
+        MockURLProtocol.handlers["/api/dvr/recordings/1"] = (Data(#"{"recording_ids": ["1"], "protected": true}"#.utf8), 200)
+        let view = iOSRecordingDetailSheet(recording: recordingsViewModel.recordings[0])
+            .environmentObject(recordingsViewModel)
+            .environmentObject(playerViewModel)
+
+        try view.inspect().find(button: "Protect").tap()
+
+        for _ in 0..<100 where recordingsViewModel.recordings[0].isProtected != true {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertEqual(recordingsViewModel.recordings[0].isProtected, true)
+    }
+
+    func testHidesProtectForHDHomeRunNativeRecording() throws {
+        let (recordingsViewModel, playerViewModel) = makeEnvironmentObjects()
+        let view = iOSRecordingDetailSheet(recording: HDHomeRunRecording(recordingId: "1", title: "Show", provider: "hdhomerun"))
+            .environmentObject(recordingsViewModel)
+            .environmentObject(playerViewModel)
+
+        XCTAssertThrowsError(try view.inspect().find(button: "Protect"))
+    }
 }

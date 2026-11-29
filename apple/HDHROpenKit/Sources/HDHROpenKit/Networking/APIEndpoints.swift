@@ -36,6 +36,10 @@ public enum APIEndpoints {
         "/api/dvr/recordings/\(id)"
     }
 
+    public static func updateRecording(_ id: String) -> String {
+        "/api/dvr/recordings/\(id)"
+    }
+
     public static func recordingDetail(url: String, recordingId: String, start: Double? = nil, recordEnd: Double? = nil, provider: String? = nil) -> String {
         var query: [String] = [
             "url=\(url.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? url)",
@@ -90,6 +94,15 @@ public enum APIEndpoints {
 
     public static func deleteRecordingRule(_ id: String) -> String {
         "/api/dvr/recording-rules/\(id)"
+    }
+
+    public static func scheduledAirings() -> String {
+        "/api/dvr/scheduled"
+    }
+
+    public static func scheduledAiring(_ id: String) -> String {
+        let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        return "/api/dvr/scheduled/\(id.addingPercentEncoding(withAllowedCharacters: unreserved) ?? id)"
     }
 
     public static func hlsChannelSession(channelNumber: String, audioIndex: Int? = nil, quality: String? = nil) -> String {

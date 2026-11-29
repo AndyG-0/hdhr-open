@@ -15,7 +15,7 @@ const {
 	updateNetworkIntegration: vi.fn(),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		testHDHomeRunTunerConnection,
 		testHDHomeRunDvrConnection,

@@ -89,6 +89,14 @@ public struct iOSRecordingRulesSheet: View {
                     }
                     .onDelete(perform: deleteRules)
                 }
+
+                if !recordingsViewModel.scheduledAirings.isEmpty {
+                    Section("Upcoming airings (\(recordingsViewModel.scheduledAirings.count))") {
+                        ForEach(recordingsViewModel.scheduledAirings) { airing in
+                            iOSUpcomingAiringRow(airing: airing)
+                        }
+                    }
+                }
             }
             .navigationTitle("Scheduled Rules")
             .navigationBarTitleDisplayMode(.inline)
@@ -109,9 +117,76 @@ public struct iOSRecordingRulesSheet: View {
                     await recordingsViewModel.loadRules()
                 }
             }
+            .task(id: recordingsViewModel.recordingRules) {
+                await recordingsViewModel.refreshScheduledAirings()
+            }
             .sheet(isPresented: $showKeywordRuleSheet) {
                 iOSKeywordRuleSheet(onCreated: {})
             }
         }
+    }
+}
+
+private struct iOSUpcomingAiringRow: View {
+    let airing: ScheduledAiring
+
+    @EnvironmentObject private var recordingsViewModel: RecordingsViewModel
+
+    @State private var isSaving = false
+    @State private var error: String?
+
+    private func toggle() {
+        isSaving = true
+        error = nil
+        Task {
+            do {
+                try await recordingsViewModel.setAiringCancelled(id: airing.id, cancelled: !airing.isSkipped)
+            } catch {
+                self.error = error.localizedDescription
+            }
+            isSaving = false
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(airing.title)
+                .font(.headline)
+                .strikethrough(airing.isSkipped)
+
+            if let episode = airing.episodeDescription {
+                Text(episode)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            Text(airing.formattedStart)
+                .font(.caption)
+                .foregroundColor(.secondary)
+
+            if airing.isSkipped {
+                Text("This airing won't be recorded. The rule still records the others.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            if let error {
+                Text(error)
+                    .font(.caption)
+                    .foregroundColor(.red)
+            }
+
+            if airing.isInProgress {
+                Text("Recording")
+                    .font(.caption.bold())
+                    .foregroundColor(.red)
+            } else {
+                Button(airing.isSkipped ? "Record after all" : "Skip this airing", action: toggle)
+                    .font(.subheadline)
+                    .buttonStyle(.borderless)
+                    .disabled(isSaving)
+            }
+        }
+        .padding(.vertical, 2)
     }
 }

@@ -1,4 +1,4 @@
-import type { HDHomeRunChannel, HDHomeRunGuideEntry } from '$lib/api';
+import type { HDHomeRunChannel, HDHomeRunGuideEntry } from '#lib/api.ts';
 
 export interface SearchResultItem {
 	channel: HDHomeRunChannel;

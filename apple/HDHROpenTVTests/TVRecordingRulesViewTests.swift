@@ -103,4 +103,36 @@ final class TVRecordingRulesViewTests: XCTestCase {
 
         XCTAssertNoThrow(try view.inspect().find(button: "Add Keyword Rule"))
     }
+
+    private func makeAiring(status: String) -> ScheduledAiring {
+        ScheduledAiring(id: "a1", title: "Nature", episodeTitle: "Owls", channelNumber: "7.1", start: 1_700_000_000, status: status)
+    }
+
+    func testSkipAndRestoreAskForTheOppositeState() async throws {
+        for (status, label, expected) in [("scheduled", "Skip this airing", true), ("cancelled", "Record after all", false)] {
+            let asked = expectation(description: label)
+            let view = TVRecordingRulesView(
+                rules: [], airings: [makeAiring(status: status)], onDeleteRule: { _ in },
+                onSetAiringCancelled: { id, cancelled in
+                    XCTAssertEqual(id, "a1")
+                    XCTAssertEqual(cancelled, expected)
+                    asked.fulfill()
+                },
+                onDismiss: {}
+            )
+            XCTAssertNoThrow(try view.inspect().find(text: "Upcoming airings (1)"))
+            XCTAssertNoThrow(try view.inspect().find(text: "Owls"))
+
+            try view.inspect().find(button: label).tap()
+
+            await fulfillment(of: [asked], timeout: 2)
+        }
+    }
+
+    func testAiringInProgressCannotBeSkipped() throws {
+        let view = TVRecordingRulesView(rules: [], airings: [makeAiring(status: "in_progress")], onDeleteRule: { _ in }, onDismiss: {})
+
+        XCTAssertNoThrow(try view.inspect().find(text: "Recording"))
+        XCTAssertThrowsError(try view.inspect().find(button: "Skip this airing"))
+    }
 }

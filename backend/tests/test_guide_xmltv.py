@@ -7,10 +7,13 @@ from unittest.mock import AsyncMock
 from xml.etree import ElementTree
 
 import httpx
+import pytest
 
 from app.guide import xmltv as guide_xmltv
 from app.storage import db
 from app.storage.db import save_network_integration
+
+pytestmark = pytest.mark.usefixtures("no_poster_search")
 
 
 def _configure_xmltv(url: str = "http://example.com/guide.xml") -> None:

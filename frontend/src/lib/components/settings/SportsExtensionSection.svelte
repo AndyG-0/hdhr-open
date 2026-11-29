@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { api } from '$lib/api';
-	import { SaveState } from '$lib/save-state.svelte';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
+	import { api } from '#lib/api.ts';
+	import { SaveState } from '#lib/save-state.svelte.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 
 	interface Props {
-		initialEnabled: string | null;
+		initialEnabled: boolean | null;
 		initialMaxMinutes: string | null;
 	}
 
@@ -17,7 +17,7 @@
 	loadOnceWhen(
 		() => initialEnabled !== null && initialMaxMinutes !== null,
 		() => {
-			enabled = initialEnabled === 'true';
+			enabled = initialEnabled ?? false;
 			maxMinutes = Number(initialMaxMinutes) || 240;
 		},
 	);
@@ -25,7 +25,7 @@
 	async function saveSportsExtension() {
 		await sportsExtensionState.run(async () => {
 			await api.updateSettings({
-				sports_extension_enabled: enabled ? 'true' : 'false',
+				sports_extension_enabled: enabled,
 				sports_extension_max_minutes: String(Math.max(0, Math.round(maxMinutes))),
 			});
 		}, 'Could not save sports auto-extend settings.');
