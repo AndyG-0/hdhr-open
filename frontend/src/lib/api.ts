@@ -9,15 +9,15 @@ export interface AppSettings {
 	timezone: string;
 	guide_provider_priority: string;
 	dvr_server_priority: string;
-	sports_extension_enabled: string;
+	sports_extension_enabled: boolean;
 	sports_extension_max_minutes: string;
 	comskip_mode: string;
-	discovery_enabled: string;
-	poster_backfill_enabled: string;
-	allow_self_signup: string;
-	sports_autorecord_enabled: string;
-	sports_autorecord_top25_enabled: string;
-	hdhomerun_free_series_workaround_enabled: string;
+	discovery_enabled: boolean;
+	poster_backfill_enabled: boolean;
+	allow_self_signup: boolean;
+	sports_autorecord_enabled: boolean;
+	sports_autorecord_top25_enabled: boolean;
+	hdhomerun_free_series_workaround_enabled: boolean;
 }
 
 // GET /api/discovery — see backend/app/api/discovery.py and
@@ -934,7 +934,7 @@ async function streamAIChat(
 export const api = {
 	themes: () => getJSON<{ themes: { id: string; name: string }[]; default: string }>('/api/theme'),
 	settings: () => getJSON<AppSettings>('/api/settings'),
-	updateSettings: (partial: Record<string, string>) => patchJSON<AppSettings>('/api/settings', partial),
+	updateSettings: (partial: Record<string, string | boolean>) => patchJSON<AppSettings>('/api/settings', partial),
 	hdhomerunTranscodePresets: () => getJSON<HDHomeRunTranscodePreset[]>('/api/streaming/transcode-presets'),
 	// Channel playback_url is a backend-relative proxy path — resolve it
 	// against the API base the same way other stream URLs do.
