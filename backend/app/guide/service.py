@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 SOURCE_PROVIDER = "hdhomerun_cloud"
 REFRESH_INTERVAL_SECONDS = 3600  # matches the previous fetch_full_guide TTL assumption
-QUERY_WINDOW_SECONDS = 14 * 24 * 3600  # matches hdhomerun_client._FULL_GUIDE_MAX_DAYS
+QUERY_WINDOW_SECONDS = 14 * 24 * 3600  # matches hdhomerun.guide._FULL_GUIDE_MAX_DAYS
 _JOB_ID = "guide_refresh_hdhomerun_cloud"
 _EPISODE_NUMBER_RE = re.compile(r"^(\d+)\.(\d+)$")
 

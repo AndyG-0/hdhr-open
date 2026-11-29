@@ -56,7 +56,7 @@ _JOB_ID = "hdhomerun_series_watch_sync"
 CHECK_INTERVAL_SECONDS = 3600
 # Stay safely inside the documented free-tier "up to 3 days in advance"
 # scheduling ceiling (vs. 14 for full subscribers) — see
-# hdhomerun_client._FREE_TIER_GUIDE_WINDOW_THRESHOLD_DAYS.
+# hdhomerun.guide._FREE_TIER_GUIDE_WINDOW_THRESHOLD_DAYS.
 _MAX_ADVANCE_DAYS = 2.5
 # Don't bother creating a one-time rule for something airing this soon;
 # there's little point and it's an easy way to spam the API every hour on a

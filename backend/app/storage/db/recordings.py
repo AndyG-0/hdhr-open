@@ -386,7 +386,7 @@ def get_hdhomerun_comskip_status(recording_id: str) -> dict[str, Any] | None:
 def get_hdhomerun_comskip_status_by_filename(filename: str) -> dict[str, Any] | None:
     """Same as `get_hdhomerun_comskip_status`, matched on the DVR filename -
     finds rows written under an older recording-ID scheme (see
-    `hdhomerun_client._recording_id`) so the sweep can re-key them.
+    `hdhomerun.recordings._recording_id`) so the sweep can re-key them.
     """
     with _connect() as conn:
         row = conn.execute(

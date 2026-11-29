@@ -49,7 +49,7 @@ async def _enrich_tuner_status(
 ) -> list[dict[str, Any]]:
     enriched = []
     raw_dvr_host = settings.get("dvr_host") if settings else None
-    dvr_host = hdhomerun_client._normalize_host(raw_dvr_host) if raw_dvr_host else None
+    dvr_host = hdhomerun_client.normalize_host(raw_dvr_host) if raw_dvr_host else None
 
     for tuner in tuners:
         tuner_copy = dict(tuner)
