@@ -633,6 +633,14 @@ def _migration_21(conn: sqlite3.Connection) -> None:
         conn.execute("UPDATE sessions SET id = ? WHERE id = ?", (hash_token(session_id), session_id))
 
 
+def _migration_22(conn: sqlite3.Connection) -> None:
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    if "recordings" in tables:
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(recordings)").fetchall()}
+        if "protected" not in cols:
+            conn.execute("ALTER TABLE recordings ADD COLUMN protected INTEGER NOT NULL DEFAULT 0")
+
+
 _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _MIGRATION_1,
     _MIGRATION_2,
@@ -655,6 +663,7 @@ _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _migration_19,
     _migration_20,
     _migration_21,
+    _migration_22,
 )
 
 

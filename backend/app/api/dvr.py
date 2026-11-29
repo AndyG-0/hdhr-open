@@ -20,7 +20,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api._dvr_shared import _get_hdhomerun_settings_safe
 from app.async_utils import run_in_background
@@ -137,6 +137,7 @@ def _format_builtin_recording(r: dict[str, Any]) -> dict[str, Any]:
         "is_dvr_file": True,
         "status": r.get("status", "completed"),
         "provider": "builtin",
+        "protected": bool(r.get("protected")),
     }
 
 
@@ -185,8 +186,9 @@ async def _gather_recordings(*, search: str | None, limit: int | None, offset: i
         builtin_rows = await asyncio.to_thread(db.search_recordings, search=search, limit=limit, offset=offset)
     else:
         builtin_rows = await asyncio.to_thread(db.search_recordings, search=search)
+    protected_ids = await asyncio.to_thread(db.list_protected_recording_ids)
     for row in builtin_rows:
-        results.append(_format_builtin_recording(row))
+        results.append({**_format_builtin_recording(row), "protected": row["id"] in protected_ids})
         # Best-effort background poster backfill for existing rows lacking image_url
         if not row.get("image_url"):
             run_in_background(
@@ -252,6 +254,24 @@ async def get_recording_poster(recording_id: str):
         return RedirectResponse(image_url)
 
     raise HTTPException(status_code=404, detail="No poster available for this recording")
+
+
+class UpdateRecordingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    protected: bool
+
+
+@router.patch("/recordings/{recording_id}")
+async def update_recording(recording_id: str, body: UpdateRecordingRequest):
+    """Protect a built-in DVR recording from automatic deletion, or stop doing so."""
+    row = await asyncio.to_thread(db.get_recording, recording_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Recording not found")
+    if row["is_temporary"]:
+        raise HTTPException(status_code=409, detail="A live buffer can't be protected")
+    changed = await asyncio.to_thread(db.set_recording_protected, recording_id, body.protected)
+    return {"recording_ids": changed, "protected": body.protected}
 
 
 OfficialRecordingsLoader = Callable[[], Awaitable[list[dict[str, Any]]]]
@@ -326,7 +346,11 @@ async def bulk_delete_recordings(body: BulkDeleteRequest):
     load_official_recs = _official_recs_loader()
     deleted: list[str] = []
     failed: list[dict[str, str]] = []
+    protected_ids = await asyncio.to_thread(db.list_protected_recording_ids)
     for recording_id in dict.fromkeys(body.recording_ids):
+        if recording_id in protected_ids:
+            failed.append({"recording_id": recording_id, "detail": "Recording is protected"})
+            continue
         try:
             await _delete_one(recording_id, load_official_recs)
         except HTTPException as exc:

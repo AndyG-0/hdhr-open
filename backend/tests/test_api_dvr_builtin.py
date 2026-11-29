@@ -2568,3 +2568,62 @@ def test_promote_drops_non_web_artwork():
 
     assert PromoteWatchRequest(image_url="javascript:alert(1)").image_url is None
     assert PromoteWatchRequest(image_url="https://img.example/x.jpg").image_url == "https://img.example/x.jpg"
+
+
+def _create_completed(rec_id: str, **fields):
+    db.create_recording(
+        {
+            "id": rec_id,
+            "title": "Local News",
+            "channel_id": "4.1",
+            "channel_name_snapshot": "WNBC",
+            "start_ts": 1000.0,
+            "end_ts": 2000.0,
+            "file_path": f"/nonexistent/{rec_id}.ts",
+            "status": "completed",
+            **fields,
+        }
+    )
+
+
+def test_protecting_a_recording_shows_in_the_list(client, tmp_db):
+    _create_completed("rec-1")
+    assert client.get("/api/dvr/recordings").json()[0]["protected"] is False
+
+    response = client.patch("/api/dvr/recordings/rec-1", json={"protected": True})
+
+    assert response.status_code == 200
+    assert response.json() == {"recording_ids": ["rec-1"], "protected": True}
+    assert client.get("/api/dvr/recordings").json()[0]["protected"] is True
+
+    client.patch("/api/dvr/recordings/rec-1", json={"protected": False})
+    assert client.get("/api/dvr/recordings").json()[0]["protected"] is False
+
+
+def test_protecting_an_unknown_recording_is_not_found(client, tmp_db):
+    assert client.patch("/api/dvr/recordings/nope", json={"protected": True}).status_code == 404
+
+
+def test_a_live_watch_buffer_cannot_be_protected(client, tmp_db):
+    _create_completed("rec-1", is_temporary=1)
+    assert client.patch("/api/dvr/recordings/rec-1", json={"protected": True}).status_code == 409
+
+
+@pytest.mark.parametrize("body", [{}, {"protected": None}, {"protected": True, "title": "x"}])
+def test_protecting_rejects_anything_but_the_flag(client, tmp_db, body):
+    _create_completed("rec-1")
+    assert client.patch("/api/dvr/recordings/rec-1", json=body).status_code == 422
+
+
+def test_bulk_delete_leaves_protected_recordings(client, tmp_db):
+    _create_completed("rec-1")
+    _create_completed("rec-2")
+    client.patch("/api/dvr/recordings/rec-1", json={"protected": True})
+
+    response = client.post("/api/dvr/recordings/bulk-delete", json={"recording_ids": ["rec-1", "rec-2"]})
+
+    assert response.json() == {
+        "deleted": ["rec-2"],
+        "failed": [{"recording_id": "rec-1", "detail": "Recording is protected"}],
+    }
+    assert client.delete("/api/dvr/recordings/rec-1").status_code == 200

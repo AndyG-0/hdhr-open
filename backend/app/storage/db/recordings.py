@@ -241,6 +241,29 @@ def update_recording(recording_id: str, **fields: Any) -> None:
         cache.delete_prefix(_RECORDINGS_CACHE_PREFIX)
 
 
+def set_recording_protected(recording_id: str, protected: bool) -> list[str]:
+    """Keep a recording, and every other part of a resumed airing, from being
+    deleted automatically - or stop doing so. Returns the ids of those parts."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "UPDATE recordings SET protected = ? WHERE id = ? OR scheduled_recording_id = "
+            "(SELECT scheduled_recording_id FROM recordings WHERE id = ?) RETURNING id",
+            (int(protected), recording_id, recording_id),
+        ).fetchall()
+    cache.delete_prefix(_RECORDINGS_CACHE_PREFIX)
+    return [row["id"] for row in rows]
+
+
+def list_protected_recording_ids() -> set[str]:
+    """Includes parts of a protected airing recorded after it was protected."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id FROM recordings WHERE protected = 1 OR scheduled_recording_id IN "
+            "(SELECT scheduled_recording_id FROM recordings WHERE protected = 1)"
+        ).fetchall()
+    return {row["id"] for row in rows}
+
+
 def _escape_like(term: str) -> str:
     """Escape SQLite LIKE wildcards so a literal '%'/'_' in user input can't
     act as one; paired with `ESCAPE '\\'` in the calling query.

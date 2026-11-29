@@ -515,6 +515,22 @@
 		}
 	}
 
+	async function toggleProtected(recording: HDHomeRunRecording) {
+		const id = recording.recording_id;
+		if (!id) return;
+		error = null;
+		try {
+			// Not always just this one: the parts of a resumed airing go together.
+			const result = await api.setRecordingProtected(id, !recording.protected);
+			const changed = new Set(result.recording_ids);
+			allRecordings = allRecordings.map((r) =>
+				r.recording_id && changed.has(r.recording_id) ? { ...r, protected: result.protected } : r,
+			);
+		} catch (err) {
+			error = err instanceof Error && err.message ? err.message : get(_)('common.connection_save_error');
+		}
+	}
+
 	async function deleteRecording(recording: HDHomeRunRecording) {
 		const id = recording.recording_id;
 		if (!id) return;
@@ -689,6 +705,7 @@
 							}}
 							onPlay={playRecording}
 							onPopout={popoutRecording}
+							onToggleProtected={toggleProtected}
 							onDelete={deleteRecording}
 						/>
 					{/if}
@@ -707,6 +724,7 @@
 						}}
 						onPlay={playRecording}
 						onPopout={popoutRecording}
+						onToggleProtected={toggleProtected}
 						onDelete={deleteRecording}
 					/>
 				{:else}

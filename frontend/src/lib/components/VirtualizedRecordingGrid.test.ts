@@ -62,6 +62,7 @@ describe('VirtualizedRecordingGrid.svelte', () => {
 				onImageError: noop,
 				onPlay: noop,
 				onPopout: noop,
+				onToggleProtected: noop,
 				onDelete: noop,
 			},
 		});
@@ -86,6 +87,7 @@ describe('VirtualizedRecordingGrid.svelte', () => {
 				onImageError: noop,
 				onPlay: noop,
 				onPopout: noop,
+				onToggleProtected: noop,
 				onDelete: noop,
 			},
 		});
@@ -119,6 +121,7 @@ describe('VirtualizedRecordingGrid.svelte', () => {
 				onImageError: noop,
 				onPlay: noop,
 				onPopout: noop,
+				onToggleProtected: noop,
 				onDelete: noop,
 			},
 		});

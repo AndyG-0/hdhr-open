@@ -4,12 +4,13 @@ function idsOf(group: HDHomeRunRecordingDuplicateGroup): string[] {
 	return group.recordings.map((r) => r.recording_id).filter((id): id is string => Boolean(id));
 }
 
-/** Every recording starts checked for deletion except each group's suggested keeper. */
+/** Every recording starts checked for deletion except protected ones and each group's suggested keeper. */
 export function initialSelection(groups: HDHomeRunRecordingDuplicateGroup[]): Set<string> {
 	const selected = new Set<string>();
 	for (const group of groups) {
-		for (const id of idsOf(group)) {
-			if (id !== group.suggested_keep_id) selected.add(id);
+		for (const rec of group.recordings) {
+			const id = rec.recording_id;
+			if (id && id !== group.suggested_keep_id && !rec.protected) selected.add(id);
 		}
 	}
 	return selected;

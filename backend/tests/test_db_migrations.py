@@ -411,3 +411,21 @@ def test_migration_21_hashes_session_ids_without_signing_anyone_out(tmp_path, mo
 
     db.init_db()
     assert db.get_session("raw-cookie") is not None
+
+
+def test_migration_22_leaves_existing_recordings_unprotected(tmp_path, monkeypatch):
+    test_db = tmp_path / "migration22_test.db"
+    monkeypatch.setattr(db, "DB_PATH", test_db)
+    db.init_db()
+    with sqlite3.connect(test_db) as conn:
+        conn.executescript("ALTER TABLE recordings DROP COLUMN protected; PRAGMA user_version = 21;")
+        conn.execute(
+            "INSERT INTO recordings (id, title, channel_id, channel_name_snapshot, start_ts, file_path, status) "
+            "VALUES ('r1', 'News', '4.1', 'WNBC', 1.0, '/r1.ts', 'completed')"
+        )
+
+    db.init_db()
+
+    row = db.get_recording("r1")
+    assert row is not None
+    assert row["protected"] == 0

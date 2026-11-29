@@ -105,6 +105,7 @@ When a program cannot be matched to a SiliconDust Series ID (for example, airing
 
 - **Server Filter Bar**: In the Recordings page (`/recordings`), use the server filter chips (**All Servers**, **Built-in DVR**, **HDHomeRun DVR**) to inspect rules and captures per engine.
 - **Editing Rules**: You can modify start padding, end padding, retention counts, and channel targets for any rule at any time using the ⚙️ **Recording Options** button.
+- **Protecting a Recording**: **Protect** (🔒) on a finished built-in recording keeps it from being deleted automatically, whether by a rule's retention count, when the disk runs low, or by **Remove duplicates**. A protected episode doesn't count towards its rule's retention count. You can still delete it yourself with **Delete**.
 - **Safe Cancellation with Confirmation**:
   - To prevent accidental deletion of series rules when you simply intended to close the dialog or discard unsaved changes, the cancellation action is explicitly labeled **"Cancel Recording"** in red and separated from the dialog's **"Close"** and **"Update Recording"** buttons.
   - Clicking **"Cancel Recording"** (from the Recording Options dialog, the guide grid context menu, or the scheduled recordings list) opens a confirmation modal:

@@ -421,6 +421,8 @@ export interface HDHomeRunRecording {
 	is_dvr_file?: boolean;
 	provider?: 'builtin' | 'hdhomerun';
 	status?: string;
+	// Built-in DVR only: never deleted automatically.
+	protected?: boolean;
 }
 
 export interface HDHomeRunRecordingDuplicateGroup {
@@ -1097,6 +1099,10 @@ export const api = {
 		getJSON<HDHomeRunRecordingDuplicateGroup[]>('/api/dvr/recordings/duplicates'),
 	bulkDeleteRecordings: (recordingIds: string[]) =>
 		postJSON<BulkDeleteRecordingsResult>('/api/dvr/recordings/bulk-delete', { recording_ids: recordingIds }),
+	setRecordingProtected: (recordingId: string, isProtected: boolean) =>
+		patchJSON<{ recording_ids: string[]; protected: boolean }>(`/api/dvr/recordings/${recordingId}`, {
+			protected: isProtected,
+		}),
 	deleteRecording: (recordingId: string) => deleteJSON<{ status: string }>(`/api/dvr/recordings/${recordingId}`),
 	getHDHomeRunGuide: (start?: number, end?: number) => {
 		const params = new URLSearchParams();

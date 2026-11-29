@@ -123,7 +123,8 @@ def enforce_rule_retention_sync(rule_id: str, max_episodes: int) -> int:
     """Ensure completed recordings made by a rule do not exceed max_episodes.
 
     A recording that was interrupted and resumed is several files for one
-    scheduled airing; those count, and are deleted, as one episode.
+    scheduled airing; those count, and are deleted, as one episode. Protected
+    episodes are neither deleted nor counted.
     """
     if max_episodes <= 0:
         return 0
@@ -133,9 +134,11 @@ def enforce_rule_retention_sync(rule_id: str, max_episodes: int) -> int:
         return 0
 
     rule_title = rule.get("title", "")
+    protected = db.list_protected_recording_ids()
     episodes: dict[str, list[dict[str, Any]]] = {}
     for r in db.list_completed_recordings_for_rule(rule_id):
-        episodes.setdefault(r["scheduled_recording_id"], []).append(r)
+        if r["id"] not in protected:
+            episodes.setdefault(r["scheduled_recording_id"], []).append(r)
 
     excess = len(episodes) - max_episodes
     if excess <= 0:
@@ -154,7 +157,7 @@ def enforce_rule_retention_sync(rule_id: str, max_episodes: int) -> int:
 def enforce_disk_space_limit_sync(min_free_bytes: int = DEFAULT_MIN_FREE_SPACE_BYTES) -> int:
     """Ensure RECORDINGS_DIR has at least min_free_bytes available.
 
-    Deletes oldest completed recordings first. Capped at
+    Deletes oldest completed recordings first, never protected ones. Capped at
     _MAX_PRUNE_FRACTION_PER_PASS of the current library per pass so a single
     low-space reading can't silently empty the entire recordings library in
     one run - if the cap is hit and the drive is still low, this logs loudly
@@ -180,10 +183,12 @@ def enforce_disk_space_limit_sync(min_free_bytes: int = DEFAULT_MIN_FREE_SPACE_B
         min_free_bytes // (1024**3),
     )
 
-    all_recordings = db.list_completed_recordings()
+    protected = db.list_protected_recording_ids()
+    all_recordings = [r for r in db.list_completed_recordings() if r["id"] not in protected]
     if not all_recordings:
         logger.warning(
-            "Disk space is low on %s but there are no completed recordings left to prune", RECORDINGS_DIR
+            "Disk space is low on %s but there are no unprotected completed recordings left to prune",
+            RECORDINGS_DIR,
         )
         return 0
 
