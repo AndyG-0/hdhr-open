@@ -16,7 +16,7 @@ Debian packages keep their own notices in `/usr/share/doc/<package>/copyright`.
 | [GPAC](https://github.com/gpac/gpac) | tag `v2.4.0`, library only | LGPL-2.1 | Shared library linked by CCExtractor (`/usr/local/lib/libgpac.so*`) |
 | [FFmpeg](https://ffmpeg.org/) | Debian bookworm `ffmpeg` package | GPL (per Debian's build options; see `/usr/share/doc/ffmpeg/copyright`) | Transcoding, thumbnails, recording remux |
 | [jellyfin-ffmpeg](https://github.com/jellyfin/jellyfin-ffmpeg) | `jellyfin-ffmpeg7` from repo.jellyfin.org, **amd64 images only** | GPL (see the package's copyright notice) | Replaces `ffmpeg`/`ffprobe` on amd64 to add NVENC support |
-| Debian bookworm packages | `python:3.12-slim-bookworm` base image, VA-API drivers, runtime libraries | Various | Base OS and runtime libraries |
+| Debian bookworm packages | `python:3.15-slim-bookworm` base image, VA-API drivers, runtime libraries | Various | Base OS and runtime libraries |
 
 ## Source code
 
