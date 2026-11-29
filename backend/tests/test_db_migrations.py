@@ -389,3 +389,25 @@ def test_migration_19_backfills_the_unpadded_start_from_the_id(tmp_path, monkeyp
         rows = dict(conn.execute("SELECT id, program_start_ts FROM scheduled_recordings").fetchall())
 
     assert rows == {"sched_rule_1_ch1_5000": 5000.0, "manual": None}
+
+
+def test_migration_21_hashes_session_ids_without_signing_anyone_out(tmp_path, monkeypatch):
+    test_db = tmp_path / "migration21_test.db"
+    monkeypatch.setattr(db, "DB_PATH", test_db)
+    db.init_db()
+    with sqlite3.connect(test_db) as conn:
+        conn.executescript("""
+            INSERT INTO sessions VALUES ('raw-cookie', 'alice', '2026-01-01', '2099-01-01');
+            PRAGMA user_version = 20;
+        """)
+
+    db.init_db()
+
+    session = db.get_session("raw-cookie")
+    assert session is not None
+    assert session["user_id"] == "alice"
+    with sqlite3.connect(test_db) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM sessions WHERE id = 'raw-cookie'").fetchone()[0] == 0
+
+    db.init_db()
+    assert db.get_session("raw-cookie") is not None
