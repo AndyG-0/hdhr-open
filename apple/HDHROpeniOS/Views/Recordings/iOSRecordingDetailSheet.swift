@@ -8,8 +8,52 @@ public struct iOSRecordingDetailSheet: View {
     @EnvironmentObject private var playerViewModel: PlayerViewModel
     @Environment(\.dismiss) private var dismiss
 
+    @State private var isSavingProtection = false
+    @State private var protectionError: String?
+
     public init(recording: HDHomeRunRecording) {
         self.recording = recording
+    }
+
+    /// `recording` is as it was when the sheet opened.
+    private var isProtected: Bool {
+        let current = recordingsViewModel.recordings.first { $0.id == recording.id } ?? recording
+        return current.isProtected == true
+    }
+
+    private func toggleProtection() {
+        isSavingProtection = true
+        protectionError = nil
+        Task {
+            do {
+                try await recordingsViewModel.setRecordingProtected(recording, isProtected: !isProtected)
+            } catch {
+                protectionError = error.localizedDescription
+            }
+            isSavingProtection = false
+        }
+    }
+
+    private var protectionControls: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button(action: toggleProtection) {
+                Label(isProtected ? "Unprotect" : "Protect", systemImage: isProtected ? "lock.open" : "lock")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+            }
+            .buttonStyle(.bordered)
+            .disabled(isSavingProtection)
+
+            Text("Protected recordings are never deleted automatically. You can still delete them yourself.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+
+            if let protectionError {
+                Text(protectionError)
+                    .font(.caption)
+                    .foregroundColor(.red)
+            }
+        }
     }
 
     public var body: some View {
@@ -76,6 +120,10 @@ public struct iOSRecordingDetailSheet: View {
                                 .padding(.vertical, 12)
                         }
                         .buttonStyle(.borderedProminent)
+
+                        if recording.canProtect {
+                            protectionControls
+                        }
 
                         if !recording.isHDHomeRunNative {
                             Button(role: .destructive, action: {

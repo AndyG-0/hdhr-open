@@ -16,6 +16,7 @@ public enum RecordingCategoryFilter: String, CaseIterable, Identifiable, Sendabl
 public final class RecordingsViewModel: ObservableObject {
     @Published public private(set) var recordings: [HDHomeRunRecording] = []
     @Published public private(set) var recordingRules: [HDHomeRunRecordingRule] = []
+    @Published public private(set) var scheduledAirings: [ScheduledAiring] = []
     @Published public private(set) var dvrInfo: HDHomeRunDvrInfo?
     @Published public var selectedFilter: RecordingCategoryFilter = .all
     @Published public private(set) var isLoading = false
@@ -97,6 +98,23 @@ public final class RecordingsViewModel: ObservableObject {
         }
     }
 
+    public func loadScheduledAirings() async {
+        do {
+            scheduledAirings = try await apiClient.listScheduledAirings()
+        } catch {
+            Log.dvr.warning("Failed to load upcoming airings: \(error.localizedDescription)")
+        }
+    }
+
+    /// Loads now, and once more because the server works out a changed
+    /// rule's airings just after it answers.
+    public func refreshScheduledAirings(settleNanoseconds: UInt64 = 2_000_000_000) async {
+        await loadScheduledAirings()
+        try? await Task.sleep(nanoseconds: settleNanoseconds)
+        guard !Task.isCancelled else { return }
+        await loadScheduledAirings()
+    }
+
     public func loadDvrInfo() async {
         do {
             dvrInfo = try await apiClient.getDvrInfo()
@@ -109,6 +127,26 @@ public final class RecordingsViewModel: ObservableObject {
         guard let id = recording.recordingId else { return }
         try await apiClient.deleteRecording(id: id)
         recordings.removeAll { $0.recordingId == id }
+    }
+
+    public func setRecordingProtected(_ recording: HDHomeRunRecording, isProtected: Bool) async throws {
+        guard let id = recording.recordingId else { return }
+        let result = try await apiClient.setRecordingProtected(id: id, isProtected: isProtected)
+        // The parts of an interrupted recording are protected together.
+        recordings = recordings.map { recording in
+            guard let id = recording.recordingId, result.recordingIds.contains(id) else { return recording }
+            var updated = recording
+            updated.isProtected = result.isProtected
+            return updated
+        }
+    }
+
+    public func setAiringCancelled(id: String, cancelled: Bool) async throws {
+        scheduledAirings = try await apiClient.setAiringCancelled(id: id, cancelled: cancelled)
+        // Skipping the only airing of a single-episode rule removes the rule.
+        if !scheduledAirings.contains(where: { $0.id == id }) {
+            await loadRules()
+        }
     }
 
     public func deleteRule(ruleId: String) async throws {

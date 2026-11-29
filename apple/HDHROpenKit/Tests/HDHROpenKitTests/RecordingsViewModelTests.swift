@@ -338,4 +338,96 @@ final class RecordingsViewModelTests: XCTestCase {
             XCTAssertTrue(vm.recordingRules.isEmpty)
         }
     }
+
+    // MARK: - Protecting recordings
+
+    func testProtectingARecordingUpdatesEveryPart() async throws {
+        let vm = RecordingsViewModel(apiClient: makeMockedAPIClient())
+        await loadRecordings(vm, json: """
+        [
+            {"recording_id": "1", "title": "A", "provider": "builtin"},
+            {"recording_id": "2", "title": "A", "provider": "builtin"},
+            {"recording_id": "3", "title": "B", "provider": "builtin", "protected": false}
+        ]
+        """)
+        MockURLProtocol.handlers["/api/dvr/recordings/1"] = (Data(#"{"recording_ids": ["1", "2"], "protected": true}"#.utf8), 200)
+
+        try await vm.setRecordingProtected(vm.recordings[0], isProtected: true)
+
+        XCTAssertEqual(vm.recordings.map { $0.isProtected == true }, [true, true, false])
+    }
+
+    func testOnlyBuiltinRecordingsCanBeProtected() {
+        XCTAssertTrue(HDHomeRunRecording(recordingId: "1", title: "A", provider: "builtin").canProtect)
+        XCTAssertFalse(HDHomeRunRecording(recordingId: "1", title: "A", provider: "hdhomerun").canProtect)
+        XCTAssertFalse(HDHomeRunRecording(title: "A", provider: "builtin").canProtect)
+    }
+
+    func testFailedProtectLeavesTheRecordingAlone() async {
+        let vm = RecordingsViewModel(apiClient: makeMockedAPIClient())
+        await loadRecordings(vm, json: #"[{"recording_id": "1", "title": "A", "provider": "builtin"}]"#)
+
+        do {
+            try await vm.setRecordingProtected(vm.recordings[0], isProtected: true)
+            XCTFail("Expected the 404 to be thrown")
+        } catch {
+            XCTAssertNil(vm.recordings[0].isProtected)
+        }
+    }
+
+    // MARK: - Upcoming airings
+
+    private func airingJSON(status: String) -> Data {
+        Data("""
+        [{"id": "sched_r1_7.1_100", "rule_id": "r1", "title": "Show", "episode_title": "Owls", "season_number": 2,
+          "episode_number": 4, "channel_number": "7.1", "start": 100, "record_start": 90, "record_end": 200,
+          "status": "\(status)"}]
+        """.utf8)
+    }
+
+    func testSkippingAnAiringKeepsItListedAsSkipped() async throws {
+        let vm = RecordingsViewModel(apiClient: makeMockedAPIClient())
+        MockURLProtocol.handlers["/api/dvr/scheduled"] = (airingJSON(status: "scheduled"), 200)
+        await vm.loadScheduledAirings()
+        XCTAssertEqual(vm.scheduledAirings.first?.isSkipped, false)
+        XCTAssertEqual(vm.scheduledAirings.first?.episodeDescription, "S2:E4 • Owls")
+        MockURLProtocol.handlers["/api/dvr/scheduled/sched_r1_7.1_100"] = (airingJSON(status: "cancelled"), 200)
+
+        try await vm.setAiringCancelled(id: "sched_r1_7.1_100", cancelled: true)
+
+        XCTAssertEqual(vm.scheduledAirings.map(\.isSkipped), [true])
+    }
+
+    func testSkippingTheOnlyAiringOfARuleReloadsTheRules() async throws {
+        let vm = RecordingsViewModel(apiClient: makeMockedAPIClient())
+        MockURLProtocol.handlers["/api/dvr/recording-rules"] = (Data("[]".utf8), 200)
+        MockURLProtocol.handlers["/api/dvr/scheduled/sched_r1_7.1_100"] = (Data("[]".utf8), 200)
+        MockURLProtocol.resetLog()
+
+        try await vm.setAiringCancelled(id: "sched_r1_7.1_100", cancelled: true)
+
+        XCTAssertEqual(MockURLProtocol.requestLog, ["/api/dvr/scheduled/sched_r1_7.1_100", "/api/dvr/recording-rules"])
+    }
+
+    func testRefreshLoadsAgainAndAFailureKeepsTheList() async {
+        let vm = RecordingsViewModel(apiClient: makeMockedAPIClient())
+        MockURLProtocol.enqueueResponse(airingJSON(status: "in_progress"), status: 200, for: "/api/dvr/scheduled")
+
+        await vm.refreshScheduledAirings(settleNanoseconds: 1)
+
+        XCTAssertEqual(vm.scheduledAirings.map(\.isInProgress), [true])
+        XCTAssertNil(vm.error)
+    }
+
+    func testScheduledAiringIdIsEncodedInThePath() {
+        XCTAssertEqual(APIEndpoints.scheduledAiring("sched/ 1"), "/api/dvr/scheduled/sched%2F%201")
+    }
+
+    func testEpisodeDescriptionWithoutSeasonOrTitle() {
+        XCTAssertEqual(
+            ScheduledAiring(id: "a", title: "A", episodeNumber: 4, channelNumber: "7.1", start: 1, status: "scheduled").episodeDescription,
+            "Ep 4"
+        )
+        XCTAssertNil(ScheduledAiring(id: "a", title: "A", channelNumber: "7.1", start: 1, status: "scheduled").episodeDescription)
+    }
 }
