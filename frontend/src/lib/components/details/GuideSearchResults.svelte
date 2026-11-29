@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { HDHomeRunChannel, HDHomeRunGuideEntry } from '$lib/api';
-	import { dayLabel, formatCellTime } from '$lib/guide-grid-layout';
-	import type { SearchResultItem } from '$lib/guide-search';
+	import type { HDHomeRunChannel, HDHomeRunGuideEntry } from '#lib/api.ts';
+	import { dayLabel, formatCellTime } from '#lib/guide-grid-layout.ts';
+	import type { SearchResultItem } from '#lib/guide-search.ts';
 
 	interface Props {
 		results: SearchResultItem[];

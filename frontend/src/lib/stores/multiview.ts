@@ -5,7 +5,7 @@ import {
 	type HDHomeRunChannel,
 	type HDHomeRunGuideEntry,
 	type HDHomeRunTuner,
-} from '$lib/api';
+} from '#lib/api.ts';
 import { createWatchSessionHeartbeat } from './watchSessionHeartbeat';
 
 // This store builds user-facing warning/explanation strings outside of any

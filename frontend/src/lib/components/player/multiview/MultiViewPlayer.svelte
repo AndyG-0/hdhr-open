@@ -14,8 +14,8 @@
 		maxSlotsForLayout,
 		availableLayouts,
 		initTunerCapacity,
-	} from '$lib/stores/multiview';
-	import { api, type HDHomeRunChannel } from '$lib/api';
+	} from '#lib/stores/multiview.ts';
+	import { api, type HDHomeRunChannel } from '#lib/api.ts';
 	import PlayerIcon from '../icons/PlayerIcon.svelte';
 	import PlayerVolumeControl from '../PlayerVolumeControl.svelte';
 	import PlayerChannelDrawer from '../PlayerChannelDrawer.svelte';

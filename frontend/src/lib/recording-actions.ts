@@ -3,12 +3,12 @@ import {
 	type HDHomeRunGuideEntry,
 	type HDHomeRunRecordingRule,
 	type RecordingRuleOptions,
-} from '$lib/api';
+} from '#lib/api.ts';
 import {
 	buildEpisodeRulePayload,
 	buildSeriesRulePayload,
 	buildUpdateRulePayload,
-} from '$lib/recording-rule-actions';
+} from '#lib/recording-rule-actions.ts';
 
 export interface RecordingActionsControllerOptions {
 	getEffectiveAiring: () => HDHomeRunGuideEntry | null;

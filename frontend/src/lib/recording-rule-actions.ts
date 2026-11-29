@@ -1,4 +1,4 @@
-import type { HDHomeRunRecordingRule, RecordingRuleOptions } from '$lib/api';
+import type { HDHomeRunRecordingRule, RecordingRuleOptions } from '#lib/api.ts';
 
 export interface EpisodeRulePayloadParams {
 	seriesId?: string | null;

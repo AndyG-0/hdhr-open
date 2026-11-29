@@ -19,7 +19,7 @@ const {
 	getSchedulesDirectLineups: vi.fn(),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		testSchedulesDirectConnection,
 		updateNetworkIntegration,

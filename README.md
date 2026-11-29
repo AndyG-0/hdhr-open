@@ -52,7 +52,7 @@ playback, and recording. See [`ROADMAP.md`](ROADMAP.md) for where it's headed.
 
 - **`backend/`** — FastAPI (Python 3.12), no ORM (raw `sqlite3`), single
   household / single-tuner data model. See `backend/README.md`.
-- **`frontend/`** — SvelteKit 2 / Svelte 5, using `mpegts.js` for in-browser
+- **`frontend/`** — SvelteKit 3 / Svelte 5, using `mpegts.js` for in-browser
   playback (MSE). `frontend/src/lib/api.ts` is the single point of contact
   with the backend REST API.
 - **`apple/`** — Native Apple TV (tvOS) and iOS client apps sharing a unified

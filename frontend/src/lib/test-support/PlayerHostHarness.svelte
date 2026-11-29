@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Component } from 'svelte';
-	import HDHomeRunPlayer from '$lib/components/HDHomeRunPlayer.svelte';
-	import { playback, stopPlayback } from '$lib/stores/playback';
+	import HDHomeRunPlayer from '#lib/components/HDHomeRunPlayer.svelte';
+	import { playback, stopPlayback } from '#lib/stores/playback.ts';
 
 	// Mirrors the player-rendering block in routes/+layout.svelte:
 	// the real player is mounted at the layout root, not by each page, so

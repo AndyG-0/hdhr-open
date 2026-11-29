@@ -19,7 +19,7 @@ const {
 	hdhomerunRecordingStreamUrl: vi.fn((url: string) => `http://localhost:8000/api/dvr/recording-stream?url=${encodeURIComponent(url)}`),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		startWatch,
 		heartbeatWatch,

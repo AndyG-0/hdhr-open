@@ -1,4 +1,4 @@
-import type { ScheduledAiring } from '$lib/api';
+import type { ScheduledAiring } from '#lib/api.ts';
 
 export type ScheduledAiringIndex = Map<string, ScheduledAiring>;
 

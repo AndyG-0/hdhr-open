@@ -6,11 +6,11 @@ const { listJobs, triggerJob } = vi.hoisted(() => ({
 	triggerJob: vi.fn(),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: { listJobs, triggerJob },
 }));
 
-import { user } from '$lib/stores/user';
+import { user } from '#lib/stores/user.ts';
 import JobsSection from './JobsSection.svelte';
 
 beforeEach(() => {

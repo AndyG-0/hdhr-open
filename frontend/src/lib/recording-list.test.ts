@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HDHomeRunRecording } from '$lib/api';
+import type { HDHomeRunRecording } from '#lib/api.ts';
 import { dedupeById, recordingPlayUrl, recordingTitle, splitByProgress } from './recording-list';
 
 function rec(fields: Partial<HDHomeRunRecording>): HDHomeRunRecording {

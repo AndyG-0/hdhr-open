@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { HDHomeRunRecording } from '$lib/api';
+	import type { HDHomeRunRecording } from '#lib/api.ts';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

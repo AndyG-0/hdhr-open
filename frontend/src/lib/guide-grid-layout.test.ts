@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import type { HDHomeRunGuideEntry } from '$lib/api';
+import type { HDHomeRunGuideEntry } from '#lib/api.ts';
 import {
 	computeCellLayout,
 	computeDayMarks,

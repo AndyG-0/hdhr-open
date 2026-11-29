@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { locale, persistLocale } from '$lib/i18n';
-	import { SaveState } from '$lib/save-state.svelte';
+	import { locale, persistLocale } from '#lib/i18n/index.ts';
+	import { SaveState } from '#lib/save-state.svelte.ts';
 
 	const localeState = new SaveState();
 

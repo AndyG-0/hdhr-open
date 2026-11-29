@@ -8,7 +8,7 @@ const { getXmltvStats, updateNetworkIntegration, getXmltvFeedChannels, reloadXml
 	reloadXmltvGuide: vi.fn(),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: { getXmltvStats, updateNetworkIntegration, getXmltvFeedChannels, reloadXmltvGuide },
 }));
 

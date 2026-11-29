@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import HDHomeRunKeywordRuleDialog from './HDHomeRunKeywordRuleDialog.svelte';
-import type { HDHomeRunChannel } from '$lib/api';
+import type { HDHomeRunChannel } from '#lib/api.ts';
 
 describe('HDHomeRunKeywordRuleDialog.svelte', () => {
 	const mockChannels: HDHomeRunChannel[] = [

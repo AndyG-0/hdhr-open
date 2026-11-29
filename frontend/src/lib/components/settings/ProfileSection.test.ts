@@ -7,7 +7,7 @@ const { updateUser, deleteUser, listUsers } = vi.hoisted(() => ({
 	listUsers: vi.fn(),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: { updateUser, deleteUser, listUsers },
 	ApiError: class extends Error {
 		constructor(
@@ -23,13 +23,13 @@ const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto }));
 
 const { logout } = vi.hoisted(() => ({ logout: vi.fn() }));
-vi.mock('$lib/stores/user', async () => {
-	const actual = await vi.importActual<typeof import('$lib/stores/user')>('$lib/stores/user');
+vi.mock('#lib/stores/user.ts', async () => {
+	const actual = await vi.importActual<typeof import('#lib/stores/user.ts')>('#lib/stores/user.ts');
 	return { ...actual, logout };
 });
 
-import { ApiError } from '$lib/api';
-import { user } from '$lib/stores/user';
+import { ApiError } from '#lib/api.ts';
+import { user } from '#lib/stores/user.ts';
 import ProfileSection from './ProfileSection.svelte';
 
 beforeEach(() => {

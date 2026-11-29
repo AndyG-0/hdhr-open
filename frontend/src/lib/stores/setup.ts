@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import { api, describeFetchError, type FetchErrorKind } from '$lib/api';
+import { api, describeFetchError, type FetchErrorKind } from '#lib/api.ts';
 
 export const needsSetup = writable(false);
 export const setupStatusLoaded = writable(false);

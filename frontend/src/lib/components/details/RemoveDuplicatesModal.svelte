@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { HDHomeRunRecording, HDHomeRunRecordingDuplicateGroup } from '$lib/api';
-	import { groupsWithAllSelected, initialSelection, selectionSummary } from '$lib/recording-duplicates';
+	import type { HDHomeRunRecording, HDHomeRunRecordingDuplicateGroup } from '#lib/api.ts';
+	import { groupsWithAllSelected, initialSelection, selectionSummary } from '#lib/recording-duplicates.ts';
 
 	interface Props {
 		groups: HDHomeRunRecordingDuplicateGroup[];

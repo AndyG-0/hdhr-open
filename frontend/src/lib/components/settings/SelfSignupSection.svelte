@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { api } from '$lib/api';
-	import { SaveState } from '$lib/save-state.svelte';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
+	import { api } from '#lib/api.ts';
+	import { SaveState } from '#lib/save-state.svelte.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 
 	// Off by default: anyone who can reach the login page could otherwise make
 	// themselves a profile.

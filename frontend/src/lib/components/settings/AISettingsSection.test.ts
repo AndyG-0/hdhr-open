@@ -7,7 +7,7 @@ const { testAIConnection, updateNetworkIntegration, listAIModels } = vi.hoisted(
 	listAIModels: vi.fn(),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: { testAIConnection, updateNetworkIntegration, listAIModels },
 }));
 

@@ -69,7 +69,7 @@ vi.mock('mpegts.js', () => ({
 	},
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		getHDHomeRunChannels,
 		getHDHomeRunGuide,
@@ -95,8 +95,8 @@ vi.mock('$lib/api', () => ({
 }));
 
 import Page from './+page.svelte';
-import PlayerHostHarness from '$lib/test-support/PlayerHostHarness.svelte';
-import { stopPlayback } from '$lib/stores/playback';
+import PlayerHostHarness from '#lib/test-support/PlayerHostHarness.svelte';
+import { stopPlayback } from '#lib/stores/playback.ts';
 
 const channel = {
 	channel_number: '4.1',

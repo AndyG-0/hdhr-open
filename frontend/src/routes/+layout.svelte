@@ -2,26 +2,26 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import favicon from '$lib/assets/favicon.svg';
+	import favicon from '#lib/assets/favicon.svg';
 	import '../app.css';
 	import { _ } from 'svelte-i18n';
-	import { waitLocale, loadLocaleFromServer } from '$lib/i18n';
+	import { waitLocale, loadLocaleFromServer } from '#lib/i18n/index.ts';
 	// Imported for its side effect: subscribing keeps document.documentElement's
 	// data-theme attribute (and localStorage) in sync with the store.
-	import { loadThemeFromServer } from '$lib/stores/theme';
-	import { user, userLoaded, loadCurrentUser } from '$lib/stores/user';
-	import { needsSetup, setupStatusLoaded, setupStatusError, loadSetupStatus } from '$lib/stores/setup';
-	import { api } from '$lib/api';
-	import { aiDrawerOpen, toggleAIDrawer } from '$lib/stores/ai-drawer';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
+	import { loadThemeFromServer } from '#lib/stores/theme.ts';
+	import { user, userLoaded, loadCurrentUser } from '#lib/stores/user.ts';
+	import { needsSetup, setupStatusLoaded, setupStatusError, loadSetupStatus } from '#lib/stores/setup.ts';
+	import { api } from '#lib/api.ts';
+	import { aiDrawerOpen, toggleAIDrawer } from '#lib/stores/ai-drawer.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 	// These three are heavy (HDHomeRunPlayer especially - mpegts.js plus all
 	// the player chrome) and only ever render behind the `{#if ...}` guards
 	// below, so they're loaded with a dynamic import gated on those same
 	// conditions instead of a static import up here, which would otherwise
 	// force them into every route's initial bundle. Mirrors how
 	// mpegts-player.ts itself defers `import('mpegts.js')`.
-	import { playback, keepPlayingOnNavigate, stopPlayback } from '$lib/stores/playback';
-	import { multiview, closeAll } from '$lib/stores/multiview';
+	import { playback, keepPlayingOnNavigate, stopPlayback } from '#lib/stores/playback.ts';
+	import { multiview, closeAll } from '#lib/stores/multiview.ts';
 
 	let { children } = $props();
 
@@ -171,7 +171,7 @@
 		</div>
 
 		{#if $user && $playback.media && page.url.pathname !== '/player'}
-			{#await import('$lib/components/HDHomeRunPlayer.svelte') then { default: HDHomeRunPlayer }}
+			{#await import('#lib/components/HDHomeRunPlayer.svelte') then { default: HDHomeRunPlayer }}
 				<HDHomeRunPlayer
 					src={$playback.media.url}
 					title={$playback.media.title}
@@ -207,7 +207,7 @@
 		{/if}
 
 		{#if $multiview.active && page.url.pathname !== '/player'}
-			{#await import('$lib/components/player/multiview/MultiViewPlayer.svelte') then { default: MultiViewPlayer }}
+			{#await import('#lib/components/player/multiview/MultiViewPlayer.svelte') then { default: MultiViewPlayer }}
 				<MultiViewPlayer
 					channels={$playback.context?.channels ?? []}
 					favoriteChannels={$playback.context?.favoriteChannels ?? new Set()}
@@ -217,7 +217,7 @@
 		{/if}
 
 		{#if $user && page.url.pathname !== '/player'}
-			{#await import('$lib/components/ai/AIAssistantDrawer.svelte') then { default: AIAssistantDrawer }}
+			{#await import('#lib/components/ai/AIAssistantDrawer.svelte') then { default: AIAssistantDrawer }}
 				<AIAssistantDrawer />
 			{/await}
 		{/if}

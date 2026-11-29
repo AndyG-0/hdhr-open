@@ -4,11 +4,11 @@
 		type SchedulesDirectTestResult,
 		type SchedulesDirectHeadend,
 		type SchedulesDirectStation,
-	} from '$lib/api';
+	} from '#lib/api.ts';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { SaveState } from '$lib/save-state.svelte';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
+	import { SaveState } from '#lib/save-state.svelte.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 
 	interface Props {
 		initialUsername: string | null;

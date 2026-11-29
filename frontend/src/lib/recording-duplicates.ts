@@ -1,4 +1,4 @@
-import type { HDHomeRunRecording, HDHomeRunRecordingDuplicateGroup } from '$lib/api';
+import type { HDHomeRunRecording, HDHomeRunRecordingDuplicateGroup } from '#lib/api.ts';
 
 function idsOf(group: HDHomeRunRecordingDuplicateGroup): string[] {
 	return group.recordings.map((r) => r.recording_id).filter((id): id is string => Boolean(id));

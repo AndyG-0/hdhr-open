@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import RemoveDuplicatesModal from './RemoveDuplicatesModal.svelte';
-import type { HDHomeRunRecording, HDHomeRunRecordingDuplicateGroup } from '$lib/api';
+import type { HDHomeRunRecording, HDHomeRunRecordingDuplicateGroup } from '#lib/api.ts';
 
 function rec(id: string, start: number): HDHomeRunRecording {
 	return {

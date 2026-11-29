@@ -12,7 +12,7 @@ const { goto, currentUser, setupStatus, getPreferences, pageState } = vi.hoisted
 }));
 vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('$app/state', () => ({ page: pageState }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		currentUser,
 		logoutUser: vi.fn(),
@@ -25,8 +25,8 @@ vi.mock('$lib/api', () => ({
 }));
 
 import Layout from './+layout.svelte';
-import { user, userLoaded } from '$lib/stores/user';
-import { needsSetup, setupStatusLoaded, setupStatusError } from '$lib/stores/setup';
+import { user, userLoaded } from '#lib/stores/user.ts';
+import { needsSetup, setupStatusLoaded, setupStatusError } from '#lib/stores/setup.ts';
 
 function emptyChildren() {
 	return createRawSnippet(() => ({ render: () => '<div data-testid="app-content"></div>' }));

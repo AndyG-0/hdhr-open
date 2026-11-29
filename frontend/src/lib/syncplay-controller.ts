@@ -1,5 +1,5 @@
-import { api, type SyncPlayContent, type SyncPlayParticipant, type SyncPlayRoom } from '$lib/api';
-import { logger } from '$lib/logger';
+import { api, type SyncPlayContent, type SyncPlayParticipant, type SyncPlayRoom } from '#lib/api.ts';
+import { logger } from '#lib/logger.ts';
 
 export type SyncPlayStatus = 'disconnected' | 'connecting' | 'connected' | 'in_sync' | 'syncing' | 'ended';
 

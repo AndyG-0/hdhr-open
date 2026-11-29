@@ -1,4 +1,4 @@
-import type { HDHomeRunFullGuideChannel, HDHomeRunGuideEntry } from '$lib/api';
+import type { HDHomeRunFullGuideChannel, HDHomeRunGuideEntry } from '#lib/api.ts';
 
 export const PX_PER_SEC = 4 / 60; // 4px per minute — a 30-minute slot is 120px wide.
 export const MIN_CELL_WIDTH = 90;

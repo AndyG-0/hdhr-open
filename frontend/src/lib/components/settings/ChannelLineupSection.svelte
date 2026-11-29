@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api, type HDHomeRunChannelSetting, type XMLTVFeedChannel, type SchedulesDirectStation } from '$lib/api';
+	import { api, type HDHomeRunChannelSetting, type XMLTVFeedChannel, type SchedulesDirectStation } from '#lib/api.ts';
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';

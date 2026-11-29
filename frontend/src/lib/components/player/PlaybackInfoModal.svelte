@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { HDHomeRunRecordingAudioInfo, HDHomeRunTranscodeInfo } from '$lib/api';
-	import type { AutoTier, QualityAdjustment } from '$lib/quality-controller';
-	import type { QualityPreference } from '$lib/quality-preference';
-	import { formatAgo, formatTime } from '$lib/player-helpers';
+	import type { HDHomeRunRecordingAudioInfo, HDHomeRunTranscodeInfo } from '#lib/api.ts';
+	import type { AutoTier, QualityAdjustment } from '#lib/quality-controller.ts';
+	import type { QualityPreference } from '#lib/quality-preference.ts';
+	import { formatAgo, formatTime } from '#lib/player-helpers.ts';
 
 	interface VideoInfo {
 		codec: string | null;

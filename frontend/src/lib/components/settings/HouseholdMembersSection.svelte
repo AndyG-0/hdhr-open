@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { api, type HouseholdUser, type UserRole } from '$lib/api';
-	import { user } from '$lib/stores/user';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
+	import { api, type HouseholdUser, type UserRole } from '#lib/api.ts';
+	import { user } from '#lib/stores/user.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

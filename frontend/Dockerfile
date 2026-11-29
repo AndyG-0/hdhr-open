@@ -9,8 +9,8 @@ FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
-# Read via SvelteKit's $env/dynamic/public (not $env/static/public), so this
-# is resolved from the container's environment at request time rather than
+# Declared in src/env.ts as a runtime (not static) variable, so this is
+# resolved from the container's environment at request time rather than
 # inlined into the client bundle at build time — it must be the address the
 # *browser* can reach the backend at (e.g. the Pi's LAN IP), not an
 # in-compose service name like "backend". Override with `-e` / compose

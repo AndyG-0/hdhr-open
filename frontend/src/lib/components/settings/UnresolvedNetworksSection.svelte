@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api, type UnresolvedNetwork, type HDHomeRunChannelSetting } from '$lib/api';
+	import { api, type UnresolvedNetwork, type HDHomeRunChannelSetting } from '#lib/api.ts';
 	import { onMount } from 'svelte';
 
 	let unresolved = $state<UnresolvedNetwork[]>([]);

@@ -81,7 +81,7 @@ vi.mock('mpegts.js', () => ({
 	},
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.ts', () => ({
 	api: {
 		getDvrInfo,
 		listRecordings,
@@ -110,8 +110,8 @@ vi.mock('$lib/api', () => ({
 }));
 
 import Page from './+page.svelte';
-import PlayerHostHarness from '$lib/test-support/PlayerHostHarness.svelte';
-import { stopPlayback } from '$lib/stores/playback';
+import PlayerHostHarness from '#lib/test-support/PlayerHostHarness.svelte';
+import { stopPlayback } from '#lib/stores/playback.ts';
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 

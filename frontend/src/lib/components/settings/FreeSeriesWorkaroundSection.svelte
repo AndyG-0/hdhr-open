@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { api } from '$lib/api';
-	import { SaveState } from '$lib/save-state.svelte';
-	import { loadOnceWhen } from '$lib/load-once.svelte';
+	import { api } from '#lib/api.ts';
+	import { SaveState } from '#lib/save-state.svelte.ts';
+	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
 
 	// Admin opt-in for app.integrations.hdhomerun_series_watch on the backend:
 	// rebuilds recurring recordings for free SiliconDust accounts out of

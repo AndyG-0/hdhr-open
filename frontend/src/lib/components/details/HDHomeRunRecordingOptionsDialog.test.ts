@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import HDHomeRunRecordingOptionsDialog from './HDHomeRunRecordingOptionsDialog.svelte';
-import type { HDHomeRunGuideEntry, HDHomeRunChannel } from '$lib/api';
+import type { HDHomeRunGuideEntry, HDHomeRunChannel } from '#lib/api.ts';
 
 const airing: HDHomeRunGuideEntry = {
 	series_id: 'SH123',

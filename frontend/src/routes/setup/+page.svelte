@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import { user } from '$lib/stores/user';
-	import { needsSetup } from '$lib/stores/setup';
+	import { api } from '#lib/api.ts';
+	import { user } from '#lib/stores/user.ts';
+	import { needsSetup } from '#lib/stores/setup.ts';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

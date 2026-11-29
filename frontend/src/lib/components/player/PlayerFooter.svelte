@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { CommercialSegment, HDHomeRunRecordingAudioInfo } from '$lib/api';
+	import type { CommercialSegment, HDHomeRunRecordingAudioInfo } from '#lib/api.ts';
 	import PlayerIcon from './icons/PlayerIcon.svelte';
 	import PlayerScrubBar from './PlayerScrubBar.svelte';
 	import PlayerVolumeControl from './PlayerVolumeControl.svelte';
 	import PlayerSettingsMenu from './PlayerSettingsMenu.svelte';
-	import type { ThumbnailCue } from '$lib/vtt-parser';
+	import type { ThumbnailCue } from '#lib/vtt-parser.ts';
 
 	interface Props {
 		displayedPosition: number;

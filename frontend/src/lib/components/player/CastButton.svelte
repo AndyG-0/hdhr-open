@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
-	import { api } from '$lib/api';
+	import { api } from '#lib/api.ts';
 	import {
 		watchCastState,
 		requestCastSession,
@@ -10,7 +10,7 @@
 		getActiveCastSessionId,
 		setActiveCastSessionId,
 		type CastState,
-	} from '$lib/cast/cast-loader';
+	} from '#lib/cast/cast-loader.ts';
 
 	interface Props {
 		title: string;

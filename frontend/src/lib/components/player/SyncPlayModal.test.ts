@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import SyncPlayModal from './SyncPlayModal.svelte';
-import type { SyncPlayRoom } from '$lib/api';
+import type { SyncPlayRoom } from '#lib/api.ts';
 
 describe('SyncPlayModal', () => {
 	it('renders join and create options when not in a room', async () => {

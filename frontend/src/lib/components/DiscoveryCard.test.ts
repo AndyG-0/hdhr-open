@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import DiscoveryCard from './DiscoveryCard.svelte';
-import type { HDHomeRunGuideEntry } from '$lib/api';
+import type { HDHomeRunGuideEntry } from '#lib/api.ts';
 
 function makeAiring(overrides: Partial<HDHomeRunGuideEntry> = {}): HDHomeRunGuideEntry {
 	return {
