@@ -123,9 +123,54 @@ def update_recording_rule(rule_id: str, **fields: Any) -> None:
         conn.execute(f"UPDATE recording_rules SET {columns} WHERE id = ?", (*fields.values(), rule_id))
 
 
-def upsert_scheduled_recording(scheduled: dict[str, Any]) -> None:
+def add_series_watch_airing(airing: dict[str, Any]) -> None:
     with _connect() as conn:
+        _upsert(conn, "hdhomerun_series_watch_airings", airing, ("watch_id", "start_ts"))
+
+
+def list_series_watch_airings() -> list[dict[str, Any]]:
+    with _connect() as conn:
+        rows = conn.execute("SELECT * FROM hdhomerun_series_watch_airings ORDER BY start_ts").fetchall()
+    return [dict(row) for row in rows]
+
+
+def mark_series_watch_airings_stale(watch_id: str) -> None:
+    """The watch changed: whatever it has pending must be withdrawn."""
+    with _connect() as conn:
+        conn.execute("UPDATE hdhomerun_series_watch_airings SET stale = 1 WHERE watch_id = ?", (watch_id,))
+
+
+def delete_series_watch_airing(watch_id: str, start_ts: float) -> None:
+    with _connect() as conn:
+        conn.execute(
+            "DELETE FROM hdhomerun_series_watch_airings WHERE watch_id = ? AND start_ts = ?", (watch_id, start_ts)
+        )
+
+
+def prune_series_watch_airings(before_ts: float) -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM hdhomerun_series_watch_airings WHERE start_ts < ?", (before_ts,))
+
+
+def upsert_scheduled_recording(scheduled: dict[str, Any]) -> None:
+    """Insert or refresh a pending row. A row that has already been acted on
+    (in progress, completed, failed, ...) is never overwritten."""
+    with _connect() as conn:
+        row = conn.execute("SELECT status FROM scheduled_recordings WHERE id = ?", (scheduled["id"],)).fetchone()
+        if row is not None and row[0] != "scheduled":
+            return
         _upsert(conn, "scheduled_recordings", scheduled, ("id",))
+
+
+def requeue_scheduled_recording(scheduled_id: str, end_ts: float) -> None:
+    """Put an interrupted, still-airing recording back in the queue so the
+    engine records the remainder (as a second file) up to `end_ts`."""
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE scheduled_recordings SET status = 'scheduled', recording_id = NULL, end_ts = MAX(end_ts, ?) "
+            "WHERE id = ?",
+            (end_ts, scheduled_id),
+        )
 
 
 def list_scheduled_recordings(status: str | None = None) -> list[dict[str, Any]]:
@@ -243,14 +288,14 @@ def list_completed_recordings() -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
-def list_completed_recordings_by_title(normalized_title: str) -> list[dict[str, Any]]:
-    """`normalized_title` must already be trimmed/lowercased by the caller
-    (matches `LOWER(TRIM(title))`, backed by idx_recordings_status_title).
-    """
+def list_completed_recordings_for_rule(rule_id: str) -> list[dict[str, Any]]:
+    """Completed recordings produced by this rule, oldest first. Manual
+    recordings and other rules' recordings of the same show are excluded."""
     with _connect() as conn:
         rows = conn.execute(
-            "SELECT * FROM recordings WHERE status = 'completed' AND LOWER(TRIM(title)) = ? ORDER BY start_ts ASC",
-            (normalized_title,),
+            "SELECT r.* FROM recordings r JOIN scheduled_recordings sr ON sr.id = r.scheduled_recording_id "
+            "WHERE r.status = 'completed' AND sr.rule_id = ? ORDER BY r.start_ts ASC",
+            (rule_id,),
         ).fetchall()
     return [dict(row) for row in rows]
 

@@ -27,17 +27,6 @@ def test_list_completed_recordings_filters_status_and_orders_ascending(tmp_db):
     assert [r["id"] for r in result] == ["r2", "r1"]
 
 
-def test_list_completed_recordings_by_title_matches_case_and_whitespace_insensitively(tmp_db):
-    db.create_recording(_make_recording("r1", "  Daily News  ", 2000.0))
-    db.create_recording(_make_recording("r2", "DAILY NEWS", 1000.0))
-    db.create_recording(_make_recording("r3", "Other Show", 1500.0))
-    db.create_recording(_make_recording("r4", "Daily News", 500.0, status="recording"))
-
-    result = db.list_completed_recordings_by_title("daily news")
-
-    assert [r["id"] for r in result] == ["r2", "r1"]
-
-
 def test_search_recordings_matches_title_case_insensitively(tmp_db):
     db.create_recording(_make_recording("r1", "The Daily Show", 2000.0))
     db.create_recording(_make_recording("r2", "Other Program", 1000.0))
@@ -115,3 +104,23 @@ def test_update_recording_heartbeat_only_does_not_invalidate_cache(tmp_db):
     db.update_recording("r1", last_heartbeat_at=1234.0)
 
     assert cache.get("dvr_recordings:::None:0") == ["cached"]
+
+
+def test_list_completed_recordings_for_rule_is_scoped_and_oldest_first(tmp_db):
+    with db._connect() as conn:
+        conn.executemany(
+            "INSERT INTO scheduled_recordings (id, rule_id, channel_id, title, start_ts, end_ts, status) "
+            "VALUES (?, ?, 'ch1', 'Daily News', 0, 1, 'completed')",
+            [("s1", "rule_a"), ("s2", "rule_a"), ("s3", "rule_b")],
+        )
+    for rec_id, start_ts, scheduled_id, status in (
+        ("new", 2000.0, "s1", "completed"),
+        ("old", 1000.0, "s2", "completed"),
+        ("other_rule", 500.0, "s3", "completed"),
+        ("manual", 400.0, None, "completed"),
+        ("active", 3000.0, "s1", "recording"),
+    ):
+        rec = _make_recording(rec_id, "Daily News", start_ts, status=status)
+        db.create_recording({**rec, "scheduled_recording_id": scheduled_id})
+
+    assert [r["id"] for r in db.list_completed_recordings_for_rule("rule_a")] == ["old", "new"]

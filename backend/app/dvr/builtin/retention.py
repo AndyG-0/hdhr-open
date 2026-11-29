@@ -11,8 +11,11 @@ import contextlib
 import logging
 import shutil
 from pathlib import Path
+from typing import Any
 
+from app import async_utils
 from app.config import HDHOMERUN_MEDIA_CACHE_DIR, RECORDINGS_DIR
+from app.dvr.builtin.capture import capture_pipeline
 from app.storage import db
 
 logger = logging.getLogger(__name__)
@@ -51,6 +54,18 @@ def _clean_media_cache(recording_id: str) -> None:
                 cached_file.unlink()
 
 
+def is_being_written(row: dict[str, Any]) -> bool:
+    """Whether a writer - of this process, or one that survived a restart - still
+    has this recording open. Blocking."""
+    if capture_pipeline.owns_recording(row["id"]):
+        return True
+    # growing=True: a retuned writer's command line doesn't name the file. If it
+    # turns out to be an unrelated ffmpeg, the engine finalizes the row shortly.
+    return row.get("status") == "recording" and async_utils.pid_is_writing(
+        row.get("pid"), row.get("file_path"), growing=True
+    )
+
+
 def delete_local_recording_sync(recording_id: str, reason: str = "user requested") -> bool:
     """Delete a recording's video file on disk, cache artifacts, and database record.
 
@@ -58,20 +73,28 @@ def delete_local_recording_sync(recording_id: str, reason: str = "user requested
     deletion path (retention, disk-space safeguard, startup recovery) passes
     a specific one so "why did my recordings disappear" is answerable from
     the persisted log (see app/logging_config.py) instead of having to read
-    code to guess which caller ran.
+    code to guess which caller ran. Returns False, leaving the recording in
+    place, if it doesn't exist, is still being written, or can't be unlinked.
     """
     row = db.get_recording(recording_id)
     if not row:
+        return False
+    if is_being_written(row):
+        logger.warning("Not deleting recording [%s]: it is still being written", recording_id)
         return False
 
     file_path_str = row.get("file_path")
     file_size = row.get("file_size_bytes") or 0
     if file_path_str:
         file_path = Path(file_path_str)
-        if file_path.exists():
-            with contextlib.suppress(Exception):
-                file_path.unlink()
-                logger.info("Deleted recording file on disk: %s", file_path)
+        try:
+            file_path.unlink(missing_ok=True)
+        except OSError:
+            # Keep the row: without it the file would be invisible to both the
+            # user and the disk-space safeguard while still using space.
+            logger.exception("Could not delete recording file %s; keeping recording [%s]", file_path, recording_id)
+            return False
+        logger.info("Deleted recording file on disk: %s", file_path)
 
         edl_path = file_path.with_suffix(".edl")
         if edl_path.exists():
@@ -97,7 +120,11 @@ async def delete_local_recording(recording_id: str, reason: str = "user requeste
 
 
 def enforce_rule_retention_sync(rule_id: str, max_episodes: int) -> int:
-    """Ensure completed recordings for a rule do not exceed max_episodes."""
+    """Ensure completed recordings made by a rule do not exceed max_episodes.
+
+    A recording that was interrupted and resumed is several files for one
+    scheduled airing; those count, and are deleted, as one episode.
+    """
     if max_episodes <= 0:
         return 0
 
@@ -105,15 +132,17 @@ def enforce_rule_retention_sync(rule_id: str, max_episodes: int) -> int:
     if not rule:
         return 0
 
-    rule_title = rule.get("title", "").strip().lower()
-    matching = db.list_completed_recordings_by_title(rule_title)
+    rule_title = rule.get("title", "")
+    episodes: dict[str, list[dict[str, Any]]] = {}
+    for r in db.list_completed_recordings_for_rule(rule_id):
+        episodes.setdefault(r["scheduled_recording_id"], []).append(r)
 
-    excess = len(matching) - max_episodes
+    excess = len(episodes) - max_episodes
     if excess <= 0:
         return 0
 
     deleted_count = 0
-    for r in matching[:excess]:
+    for r in [part for parts in list(episodes.values())[:excess] for part in parts]:
         reason = f"per-rule retention limit ({max_episodes} episodes) for rule '{rule_title}'"
         if delete_local_recording_sync(r["id"], reason=reason):
             deleted_count += 1

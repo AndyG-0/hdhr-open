@@ -13,16 +13,22 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import threading
 import time
 from typing import Any
 
 from app.config import resolve_guide_provider_priority
+from app.dvr.channel_list import split_channels
 from app.storage import db
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_LOOKAHEAD_SECONDS = 14 * 24 * 3600  # 14 days
 _WHITESPACE_RE = re.compile(r"\s+")
+
+# Expansion runs on a worker thread from both the scheduler and the rules API;
+# overlapping runs would each miss the other's uncommitted rows.
+_expand_lock = threading.Lock()
 
 # Fallback grace period for a "single" rule that never produced a
 # scheduled_recording at all (e.g. the target airing dropped out of the
@@ -53,12 +59,18 @@ def _bucket(ts: float) -> int:
     return int(ts // _DEDUP_TOLERANCE_SECONDS)
 
 
+def _airing_start(s: dict[str, Any]) -> float:
+    """The airing's unpadded start (older rows may only have the padded one)."""
+    program_start = s.get("program_start_ts")
+    return float(program_start if program_start is not None else s["start_ts"])
+
+
 def _index_scheduled(
     s: dict[str, Any],
     by_channel_bucket: dict[tuple[str, int], list[dict[str, Any]]],
     by_rule_bucket: dict[tuple[str, int], list[dict[str, Any]]],
 ) -> None:
-    b = _bucket(s["start_ts"])
+    b = _bucket(_airing_start(s))
     by_channel_bucket.setdefault((s["channel_id"], b), []).append(s)
     rule_id = s.get("rule_id")
     if rule_id:
@@ -85,10 +97,10 @@ def _is_already_recorded_or_scheduled(
     b = _bucket(start_ts)
     for offset in (-1, 0, 1):
         for s in by_channel_bucket.get((channel_id, b + offset), ()):
-            if abs(s["start_ts"] - start_ts) < 300:
+            if abs(_airing_start(s) - start_ts) < _DEDUP_TOLERANCE_SECONDS:
                 return True
         for s in by_rule_bucket.get((rule_id, b + offset), ()):
-            if abs(s["start_ts"] - start_ts) < 300:
+            if abs(_airing_start(s) - start_ts) < _DEDUP_TOLERANCE_SECONDS:
                 return True
 
     # Check already completed recordings
@@ -196,8 +208,51 @@ def cleanup_expired_single_rules(
     return deleted
 
 
+def _index_episode(
+    entry: dict[str, Any],
+    by_season_episode: dict[tuple[str, int, int], dict[str, Any]],
+    by_episode_title: dict[tuple[str, str], dict[str, Any]],
+) -> None:
+    norm_title = normalize_title(entry.get("title") or "")
+    season, episode = entry.get("season_number"), entry.get("episode_number")
+    if season is not None and episode is not None:
+        by_season_episode[(norm_title, season, episode)] = entry
+    if entry.get("episode_title"):
+        by_episode_title[(norm_title, normalize_title(entry["episode_title"]))] = entry
+
+
+def _is_still_in_guide(s: dict[str, Any], programs: list[dict[str, Any]]) -> bool:
+    """Whether a pending row's airing is still listed in its slot. A show that
+    moved leaves a stale row behind, which must not hide the new airing."""
+    title = normalize_title(s.get("title") or "")
+    return any(
+        abs(p["start_ts"] - _airing_start(s)) < _DEDUP_TOLERANCE_SECONDS and normalize_title(p["title"]) == title
+        for p in programs
+    )
+
+
 def expand_rules_sync(lookahead_seconds: float = DEFAULT_LOOKAHEAD_SECONDS) -> list[dict[str, Any]]:
     """Synchronous rule expansion run against SQLite."""
+    with _expand_lock:
+        return _expand_rules_locked(lookahead_seconds)
+
+
+def remove_rule(rule_id: str) -> None:
+    """Delete a rule and what it has pending. Waits for a running expansion,
+    which could otherwise schedule the deleted rule again."""
+    with _expand_lock:
+        db.delete_recording_rule(rule_id)
+        db.delete_scheduled_recordings_for_rule(rule_id)
+
+
+def update_rule(rule_id: str, **fields: Any) -> None:
+    """Change a rule and drop what it has pending, for the next expansion to redo."""
+    with _expand_lock:
+        db.update_recording_rule(rule_id, **fields)
+        db.delete_scheduled_recordings_for_rule(rule_id)
+
+
+def _expand_rules_locked(lookahead_seconds: float) -> list[dict[str, Any]]:
     now = time.time()
     end_window = now + lookahead_seconds
 
@@ -241,32 +296,34 @@ def expand_rules_sync(lookahead_seconds: float = DEFAULT_LOOKAHEAD_SECONDS) -> l
     by_season_episode: dict[tuple[str, int, int], dict[str, Any]] = {}
     by_episode_title: dict[tuple[str, str], dict[str, Any]] = {}
     for r in existing_recordings:
-        norm_r_title = normalize_title(r.get("title", ""))
-        s_num, e_num = r.get("season_number"), r.get("episode_number")
-        if s_num is not None and e_num is not None:
-            by_season_episode[(norm_r_title, s_num, e_num)] = r
-        r_ep_title = r.get("episode_title")
-        if r_ep_title:
-            by_episode_title[(norm_r_title, normalize_title(r_ep_title))] = r
+        _index_episode(r, by_season_episode, by_episode_title)
 
     by_channel_bucket: dict[tuple[str, int], list[dict[str, Any]]] = {}
     by_rule_bucket: dict[tuple[str, int], list[dict[str, Any]]] = {}
     for s in existing_scheduled:
         _index_scheduled(s, by_channel_bucket, by_rule_bucket)
+        # A later airing of an episode that's already on its way is a repeat.
+        if s["status"] == "in_progress" or (
+            s["status"] == "scheduled"
+            and _is_still_in_guide(s, resolved_programs_by_channel.get(s["channel_id"], []))
+        ):
+            _index_episode(s, by_season_episode, by_episode_title)
 
     newly_scheduled: list[dict[str, Any]] = []
 
     for rule in rules:
         rule_id = rule["id"]
         rule_type = rule.get("type", "series")
-        rule_channel = rule.get("channel_id")  # may be channel_id UUID or channel_number
-        rule_channel_id = id_by_number.get(rule_channel, rule_channel) if rule_channel else None
+        rule_channels = split_channels(rule.get("channel_id"))  # channel_id UUIDs or channel_numbers
         start_padding = rule.get("start_padding_seconds", 0)
         end_padding = rule.get("end_padding_seconds", 0)
 
         # Target channels to inspect for this rule
-        if rule_channel_id and rule_channel_id in channels_by_id:
-            target_channels = [rule_channel_id]
+        if rule_channels:
+            # A channel that's gone from the lineup matches nothing; widening to
+            # every channel would record something the user never asked for.
+            candidate_ids = (id_by_number.get(c, c) for c in rule_channels)
+            target_channels = [c for c in candidate_ids if c in channels_by_id]
         else:
             target_channels = all_channel_ids
 
@@ -310,14 +367,16 @@ def expand_rules_sync(lookahead_seconds: float = DEFAULT_LOOKAHEAD_SECONDS) -> l
                     prog.get("episode_number"),
                     by_channel_bucket,
                     by_rule_bucket,
-                    by_season_episode,
-                    by_episode_title,
+                    # The user picked this exact airing, so an earlier copy of
+                    # the episode must not suppress it.
+                    {} if rule_type == "single" else by_season_episode,
+                    {} if rule_type == "single" else by_episode_title,
                 ):
                     continue
 
                 padded_start = max(0.0, start_ts - start_padding)
                 padded_end = end_ts + end_padding
-                scheduled_id = f"sched_{rule_id[:8]}_{ch_id[:8]}_{int(start_ts)}"
+                scheduled_id = f"sched_{rule_id}_{ch_id}_{int(start_ts)}"
 
                 scheduled_entry = {
                     "id": scheduled_id,
@@ -332,6 +391,7 @@ def expand_rules_sync(lookahead_seconds: float = DEFAULT_LOOKAHEAD_SECONDS) -> l
                     "image_url": prog.get("image_url"),
                     "original_air_date": prog.get("original_air_date"),
                     "category": prog.get("category"),
+                    "program_start_ts": start_ts,
                     "start_ts": padded_start,
                     "end_ts": padded_end,
                     "status": "scheduled",
@@ -341,6 +401,7 @@ def expand_rules_sync(lookahead_seconds: float = DEFAULT_LOOKAHEAD_SECONDS) -> l
                 db.upsert_scheduled_recording(scheduled_entry)
                 newly_scheduled.append(scheduled_entry)
                 _index_scheduled(scheduled_entry, by_channel_bucket, by_rule_bucket)
+                _index_episode(scheduled_entry, by_season_episode, by_episode_title)
 
     logger.info("Rule expansion completed (%d new airings scheduled)", len(newly_scheduled))
     return newly_scheduled

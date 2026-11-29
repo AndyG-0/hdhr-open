@@ -146,5 +146,9 @@ describe('recording-rule-actions', () => {
 		expect(fallbackTooltipKey(freeTier)).toBe('hdhomerun.detail.fallback_tooltip_free_tier_series');
 		expect(fallbackNotificationKey(missingId)).toBe('hdhomerun.detail.fallback_notification');
 		expect(fallbackTooltipKey(missingId)).toBe('hdhomerun.detail.fallback_tooltip');
+
+		const rejected = { ...missingId, FallbackReason: 'hdhomerun_rejected' };
+		expect(fallbackNotificationKey(rejected)).toBe('hdhomerun.detail.fallback_notification_rejected');
+		expect(fallbackTooltipKey(rejected)).toBe('hdhomerun.detail.fallback_tooltip_rejected');
 	});
 });

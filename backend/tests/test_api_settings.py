@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from unittest.mock import AsyncMock
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -79,3 +81,13 @@ def test_patch_settings_empty_string_clears_override(client, tmp_db):
 def test_patch_settings_rejects_unknown_key(client, tmp_db):
     response = client.patch("/api/settings", json={"nope": "x"})
     assert response.status_code == 422
+
+
+def test_changing_the_series_workaround_syncs_watches(client, tmp_db, monkeypatch):
+    sync = AsyncMock()
+    monkeypatch.setattr(settings_api.hdhomerun_series_watch, "sync_series_watches", sync)
+
+    client.patch("/api/settings", json={"timezone": "America/Phoenix"})
+    sync.assert_not_called()
+    client.patch("/api/settings", json={"hdhomerun_free_series_workaround_enabled": "false"})
+    sync.assert_called_once()

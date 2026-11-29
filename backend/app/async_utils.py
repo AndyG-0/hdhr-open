@@ -4,8 +4,10 @@ import asyncio
 import contextlib
 import os
 import signal
+import subprocess
 from collections.abc import Coroutine
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 # Fire-and-forget tasks (killing ffmpeg, draining stderr, poster backfills,
@@ -53,6 +55,32 @@ def pid_is_alive(pid: int | None) -> bool:
         # user) - still means it's alive.
         return True
     return True
+
+
+def _pid_command(pid: int) -> str:
+    try:
+        return Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+    except OSError:
+        pass
+    try:
+        result = subprocess.run(
+            ["ps", "-ww", "-p", str(pid), "-o", "command="], capture_output=True, text=True, timeout=5, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return result.stdout
+
+
+def pid_is_writing(pid: int | None, file_path: str | None, *, growing: bool) -> bool:
+    """Whether `pid` is the ffmpeg writer of `file_path`, rather than an
+    unrelated process that was since given the same pid. A retuned writer
+    appends via stdout, so its command line doesn't name the file; for that
+    case an ffmpeg process plus a `growing` file is accepted. Blocking."""
+    if not file_path or not pid_is_alive(pid):
+        return False
+    assert pid is not None
+    command = _pid_command(pid)
+    return file_path in command or (growing and "ffmpeg" in command)
 
 
 async def terminate_pid(pid: int, *, timeout: float, poll_interval: float = 0.2) -> None:

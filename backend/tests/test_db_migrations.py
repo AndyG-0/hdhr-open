@@ -368,3 +368,24 @@ def test_migration_18_adds_recordings_pid_column(tmp_path, monkeypatch):
     # (guarded by the PRAGMA table_info check before ALTER TABLE).
     with sqlite3.connect(test_db) as conn:
         db._apply_migrations(conn)
+
+
+def test_migration_19_backfills_the_unpadded_start_from_the_id(tmp_path, monkeypatch):
+    test_db = tmp_path / "migration19_test.db"
+    monkeypatch.setattr(db, "DB_PATH", test_db)
+
+    with sqlite3.connect(test_db) as conn:
+        conn.executescript("""
+            CREATE TABLE scheduled_recordings (
+                id TEXT PRIMARY KEY, title TEXT NOT NULL, start_ts REAL NOT NULL, end_ts REAL NOT NULL
+            );
+            INSERT INTO scheduled_recordings VALUES ('sched_rule_1_ch1_5000', 'Padded', 4400.0, 6000.0);
+            INSERT INTO scheduled_recordings VALUES ('manual', 'Other', 4400.0, 6000.0);
+            PRAGMA user_version = 18;
+        """)
+
+    with sqlite3.connect(test_db) as conn:
+        db._apply_migrations(conn)
+        rows = dict(conn.execute("SELECT id, program_start_ts FROM scheduled_recordings").fetchall())
+
+    assert rows == {"sched_rule_1_ch1_5000": 5000.0, "manual": None}

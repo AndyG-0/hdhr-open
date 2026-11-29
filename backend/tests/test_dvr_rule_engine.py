@@ -43,7 +43,7 @@ async def test_create_rule_with_fallback_falls_back_to_builtin_and_returns_reaso
     reason = await rule_engine.create_rule_with_fallback(payload, settings, ["hdhomerun", "builtin"])
 
     assert reason is not None
-    assert "Airing not found" in reason
+    assert reason == "hdhomerun_rejected"
     rules = db.list_recording_rules()
     assert len(rules) == 1
     assert rules[0]["provider"] == "builtin"

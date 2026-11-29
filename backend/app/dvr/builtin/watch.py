@@ -377,7 +377,7 @@ async def promote_watch(
     if not await tuner_allocator.acquire_tuner(recording_id, session.channel_number, settings):
         return None
 
-    fields: dict[str, Any] = {"is_temporary": 0}
+    fields: dict[str, Any] = {"is_temporary": False}
     if title is not None:
         fields["title"] = title
     if episode_title is not None:
@@ -450,7 +450,7 @@ async def promote_existing_capture_for_schedule(
         return False
 
     update_fields: dict[str, Any] = {
-        "is_temporary": 0,
+        "is_temporary": False,
         "scheduled_recording_id": scheduled_id,
         "title": title,
         "episode_title": episode_title,

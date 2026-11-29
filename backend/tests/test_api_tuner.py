@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -633,7 +634,10 @@ def test_terminate_tuner_kills_a_durable_orphan_pid_surviving_a_restart(client, 
     release_hw_mock = AsyncMock(return_value=True)
     monkeypatch.setattr(tuner_api.hdhomerun_client, "release_hardware_tuner", release_hw_mock)
 
-    proc = subprocess.Popen(["sleep", "30"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # Its command line names the file, as ffmpeg's does.
+    file_path = "/tmp/does-not-exist-rec_orphan_alive.ts"
+    writer = [sys.executable, "-c", "import time; time.sleep(30)", file_path]
+    proc = subprocess.Popen(writer, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         db.create_recording(
             {
@@ -644,7 +648,7 @@ def test_terminate_tuner_kills_a_durable_orphan_pid_surviving_a_restart(client, 
                 "channel_name_snapshot": "WCMH",
                 "start_ts": 1000.0,
                 "end_ts": 2000.0,
-                "file_path": "/tmp/does-not-exist-rec_orphan_alive.ts",
+                "file_path": file_path,
                 "status": "recording",
                 "pid": proc.pid,
             }
@@ -673,6 +677,36 @@ def test_terminate_tuner_kills_a_durable_orphan_pid_surviving_a_restart(client, 
                 "SELECT status FROM scheduled_recordings WHERE id = 'sched_orphan_alive'"
             ).fetchone()
             assert row[0] == "failed"
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+def test_terminate_tuner_does_not_kill_an_unrelated_process_reusing_the_pid(client, tmp_db, monkeypatch):
+    _configure_tuner(tmp_db)
+    busy = {"index": 0, "resource": "tuner0", "in_use": True, "channel_number": "4.1", "target_ip": "192.168.1.150"}
+    statuses = AsyncMock(side_effect=[[busy], [{**busy, "in_use": False}]])
+    monkeypatch.setattr(tuner_api.hdhomerun_client, "fetch_tuner_status", statuses)
+    monkeypatch.setattr(tuner_api.asyncio, "sleep", AsyncMock(return_value=None))
+    monkeypatch.setattr(tuner_api.hdhomerun_client, "release_hardware_tuner", AsyncMock(return_value=True))
+
+    proc = subprocess.Popen(["sleep", "30"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        db.create_recording(
+            {
+                "id": "rec_reused_pid",
+                "title": "Crashed Show",
+                "channel_id": "4.1",
+                "channel_name_snapshot": "WCMH",
+                "start_ts": 1000.0,
+                "end_ts": 2000.0,
+                "file_path": "/tmp/does-not-exist-rec_reused_pid.ts",
+                "status": "recording",
+                "pid": proc.pid,
+            }
+        )
+        assert client.post("/api/tuner/0/terminate").status_code == 200
+        assert proc.poll() is None
     finally:
         proc.kill()
         proc.wait()
