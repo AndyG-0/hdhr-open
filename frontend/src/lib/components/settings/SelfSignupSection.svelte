@@ -8,7 +8,7 @@
 	// Off by default: anyone who can reach the login page could otherwise make
 	// themselves a profile.
 	interface Props {
-		initialEnabled: string | null;
+		initialEnabled: boolean | null;
 	}
 
 	let { initialEnabled }: Props = $props();
@@ -19,14 +19,14 @@
 	loadOnceWhen(
 		() => initialEnabled !== null,
 		() => {
-			enabled = initialEnabled === 'true';
+			enabled = initialEnabled ?? false;
 		},
 	);
 
 	async function save() {
 		await saveState.run(async () => {
 			await api.updateSettings({
-				allow_self_signup: enabled ? 'true' : 'false',
+				allow_self_signup: enabled,
 			});
 		}, get(_)('settings.self_signup.error'));
 	}

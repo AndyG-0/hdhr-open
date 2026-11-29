@@ -1,5 +1,8 @@
 package org.hdhropen.app.ui.recordings
 
+import org.hdhropen.kit.networking.APIError
+import org.hdhropen.kit.models.RecordingProtection
+import io.mockk.coEvery
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import io.mockk.coVerify
@@ -101,5 +104,49 @@ class RecordingDetailBottomSheetTest {
 
         // Delete button should not exist for in-progress recording
         composeTestRule.onNodeWithText("Delete Recording").assertDoesNotExist()
+    }
+
+    private fun showSheet(apiClient: APIClient, recording: HDHomeRunRecording) {
+        val recordingsVm = RecordingsViewModel(apiClient)
+        composeTestRule.setContent {
+            HDHROpenTheme {
+                RecordingDetailBottomSheet(recording, recordingsVm, onDismiss = {}, onPlay = {})
+            }
+        }
+    }
+
+    @Test
+    fun testProtectSendsTheRequest() {
+        val apiClient = mockk<APIClient>(relaxed = true)
+        coEvery { apiClient.setRecordingProtected("rec-1", true) } returns RecordingProtection(listOf("rec-1"), true)
+        showSheet(apiClient, HDHomeRunRecording(recordingId = "rec-1", title = "Show", provider = "builtin"))
+
+        composeTestRule.onNodeWithText("Protect").performClick()
+
+        coVerify { apiClient.setRecordingProtected("rec-1", true) }
+    }
+
+    @Test
+    fun testFailedUnprotectShowsTheError() {
+        val apiClient = mockk<APIClient>(relaxed = true)
+        coEvery { apiClient.setRecordingProtected(any(), any()) } throws APIError.NotFound("Recording not found")
+        showSheet(
+            apiClient,
+            HDHomeRunRecording(recordingId = "rec-1", title = "Show", provider = "builtin", isProtected = true)
+        )
+
+        composeTestRule.onNodeWithText("Unprotect").performClick()
+
+        composeTestRule.onNodeWithText("Recording not found").assertExists()
+    }
+
+    @Test
+    fun testHDHomeRunRecordingCannotBeProtected() {
+        showSheet(
+            mockk(relaxed = true),
+            HDHomeRunRecording(recordingId = "rec-1", title = "Show", provider = "hdhomerun")
+        )
+
+        composeTestRule.onNodeWithText("Protect").assertDoesNotExist()
     }
 }

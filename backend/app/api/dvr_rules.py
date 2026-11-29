@@ -26,33 +26,12 @@ from app.dvr.rule_engine import (
     create_hdhomerun_series_watch_rule as _create_hdhomerun_series_watch_rule,
 )
 from app.dvr.rule_engine import (
-    lookup_guide_title as _lookup_guide_title,
-)
-from app.dvr.rule_engine import (
-    lookup_hdhomerun_series_id as _lookup_hdhomerun_series_id,
-)
-from app.dvr.rule_engine import (
-    reconcile_hdhomerun_fallback_rules,
-)
-from app.dvr.rule_engine import (
     resolve_hdhomerun_series_id as _resolve_hdhomerun_series_id,
 )
 from app.dvr.rule_models import RecordingRuleCreateRequest
 from app.integrations import hdhomerun_client, hdhomerun_series_watch
 from app.integrations.hdhomerun_settings import get_hdhomerun_settings_or_empty
 from app.storage import db
-
-# _lookup_guide_title/_lookup_hdhomerun_series_id/reconcile_hdhomerun_fallback_rules
-# are re-exported here (unused in this file otherwise) for app.ai.tools.recording
-# and existing tests, which reach them as module attributes of dvr_rules - the
-# actual dual-engine fallback/migration logic now lives in app.dvr.rule_engine
-# so the route handlers below stay thin wrappers around it.
-__all__ = [
-    "router",
-    "reconcile_hdhomerun_fallback_rules",
-    "_lookup_guide_title",
-    "_lookup_hdhomerun_series_id",
-]
 
 logger = logging.getLogger(__name__)
 

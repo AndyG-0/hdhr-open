@@ -9,7 +9,7 @@
 	// rebuilds recurring recordings for free SiliconDust accounts out of
 	// one-time HDHomeRun DVR rules. Off by default - it's unofficial.
 	interface Props {
-		initialEnabled: string | null;
+		initialEnabled: boolean | null;
 	}
 
 	let { initialEnabled }: Props = $props();
@@ -20,14 +20,14 @@
 	loadOnceWhen(
 		() => initialEnabled !== null,
 		() => {
-			enabled = initialEnabled === 'true';
+			enabled = initialEnabled ?? false;
 		},
 	);
 
 	async function save() {
 		await saveState.run(async () => {
 			await api.updateSettings({
-				hdhomerun_free_series_workaround_enabled: enabled ? 'true' : 'false',
+				hdhomerun_free_series_workaround_enabled: enabled,
 			});
 		}, get(_)('network_settings.free_series_workaround_error'));
 	}

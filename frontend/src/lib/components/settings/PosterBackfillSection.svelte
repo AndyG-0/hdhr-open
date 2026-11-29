@@ -4,7 +4,7 @@
 	import { loadOnceWhen } from '$lib/load-once.svelte';
 
 	interface Props {
-		initialEnabled: string | null;
+		initialEnabled: boolean | null;
 	}
 
 	let { initialEnabled }: Props = $props();
@@ -15,14 +15,14 @@
 	loadOnceWhen(
 		() => initialEnabled !== null,
 		() => {
-			enabled = initialEnabled === 'true';
+			enabled = initialEnabled ?? false;
 		},
 	);
 
 	async function savePosterBackfill() {
 		await posterBackfillState.run(async () => {
 			await api.updateSettings({
-				poster_backfill_enabled: enabled ? 'true' : 'false',
+				poster_backfill_enabled: enabled,
 			});
 		}, 'Could not save Poster Backfill settings.');
 	}

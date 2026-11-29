@@ -206,6 +206,7 @@ public struct HDHomeRunRecording: Identifiable, Codable, Sendable, Hashable {
     public let categoryType: String?
     public let isDvrFile: Bool?
     public let provider: String?
+    public var isProtected: Bool?
 
     enum CodingKeys: String, CodingKey {
         case recordingId = "recording_id"
@@ -236,6 +237,7 @@ public struct HDHomeRunRecording: Identifiable, Codable, Sendable, Hashable {
         case categoryType = "category_type"
         case isDvrFile = "is_dvr_file"
         case provider
+        case isProtected = "protected"
     }
 
     public init(
@@ -266,7 +268,8 @@ public struct HDHomeRunRecording: Identifiable, Codable, Sendable, Hashable {
         category: String? = nil,
         categoryType: String? = nil,
         isDvrFile: Bool? = nil,
-        provider: String? = nil
+        provider: String? = nil,
+        isProtected: Bool? = nil
     ) {
         self.recordingId = recordingId
         self.sessionId = sessionId
@@ -296,11 +299,17 @@ public struct HDHomeRunRecording: Identifiable, Codable, Sendable, Hashable {
         self.categoryType = categoryType
         self.isDvrFile = isDvrFile
         self.provider = provider
+        self.isProtected = isProtected
     }
 
     public var isInProgress: Bool {
         guard let end = recordEnd else { return false }
         return end > Date().timeIntervalSince1970
+    }
+
+    /// Only the built-in DVR deletes recordings on its own, so only its can be protected.
+    public var canProtect: Bool {
+        recordingId != nil && provider == "builtin"
     }
 
     public var isHDHomeRunNative: Bool {

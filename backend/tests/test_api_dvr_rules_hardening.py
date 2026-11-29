@@ -12,9 +12,9 @@ from fastapi.testclient import TestClient
 
 from app import config
 from app.api import dvr as dvr_api
-from app.api import dvr_rules
 from app.api._errors import install_error_handlers
 from app.auth import get_current_user
+from app.dvr import rule_engine
 from app.integrations import hdhomerun_client
 from app.storage import db
 
@@ -123,7 +123,7 @@ async def test_reconciliation_keeps_builtin_only_options(hdhr, monkeypatch):
     }
     db.create_recording_rule(rule)
 
-    await dvr_rules.reconcile_hdhomerun_fallback_rules()
+    await rule_engine.reconcile_hdhomerun_fallback_rules()
 
     (watch,) = db.list_recording_rules("hdhomerun_series_watch")
     assert (watch["max_episodes_to_keep"], watch["comskip_override"]) == (5, "never")
@@ -143,8 +143,8 @@ def test_series_id_lookup_needs_the_whole_title(tmp_db, title, expected):
     }
     db.upsert_guide_programs([airing])
 
-    assert dvr_rules._lookup_hdhomerun_series_id("4.1", None, title) == expected
-    assert dvr_rules._lookup_hdhomerun_series_id("4.1|9.1", None, title) == expected
+    assert rule_engine.lookup_hdhomerun_series_id("4.1", None, title) == expected
+    assert rule_engine.lookup_hdhomerun_series_id("4.1|9.1", None, title) == expected
 
 
 def _recording(file_path: Path, **fields) -> None:

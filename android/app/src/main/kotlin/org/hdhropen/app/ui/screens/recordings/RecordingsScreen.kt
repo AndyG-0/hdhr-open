@@ -221,7 +221,8 @@ fun RecordingsScreen(
             }
         }
 
-        selectedRecordingForSheet?.let { recording ->
+        selectedRecordingForSheet?.let { selected ->
+            val recording = recordings.firstOrNull { it.id == selected.id } ?: selected
             RecordingDetailBottomSheet(
                 recording = recording,
                 recordingsViewModel = recordingsViewModel,

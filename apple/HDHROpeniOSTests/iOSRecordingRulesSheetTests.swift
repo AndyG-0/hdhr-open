@@ -82,4 +82,38 @@ final class iOSRecordingRulesSheetTests: XCTestCase {
         XCTAssertNoThrow(try view.inspect().find(text: "Single Episode"))
         XCTAssertThrowsError(try view.inspect().find(textWhere: { value, _ in value.hasPrefix("• Ch") }))
     }
+
+    private func loadAiring(_ vm: RecordingsViewModel, status: String) async {
+        MockURLProtocol.handlers["/api/dvr/scheduled"] = (Data("""
+        [{"id": "a1", "title": "Nature", "episode_title": "Owls", "channel_number": "7.1", "start": 1700000000, "status": "\(status)"}]
+        """.utf8), 200)
+        await vm.loadScheduledAirings()
+    }
+
+    func testSkippingAnUpcomingAiring() async throws {
+        let vm = makeRecordingsViewModel()
+        await loadAiring(vm, status: "scheduled")
+        let view = iOSRecordingRulesSheet().environmentObject(vm)
+        XCTAssertNoThrow(try view.inspect().find(text: "Nature"))
+        XCTAssertNoThrow(try view.inspect().find(text: "Owls"))
+        MockURLProtocol.handlers["/api/dvr/scheduled/a1"] = (Data("""
+        [{"id": "a1", "title": "Nature", "channel_number": "7.1", "start": 1700000000, "status": "cancelled"}]
+        """.utf8), 200)
+
+        try view.inspect().find(button: "Skip this airing").tap()
+
+        for _ in 0..<100 where vm.scheduledAirings.first?.isSkipped != true {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertNoThrow(try view.inspect().find(button: "Record after all"))
+    }
+
+    func testAiringInProgressCannotBeSkipped() async throws {
+        let vm = makeRecordingsViewModel()
+        await loadAiring(vm, status: "in_progress")
+        let view = iOSRecordingRulesSheet().environmentObject(vm)
+
+        XCTAssertNoThrow(try view.inspect().find(text: "Recording"))
+        XCTAssertThrowsError(try view.inspect().find(button: "Skip this airing"))
+    }
 }

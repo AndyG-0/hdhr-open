@@ -108,7 +108,19 @@ fun RecordingCard(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                DvrProviderBadge(provider = recording.provider)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DvrProviderBadge(provider = recording.provider)
+                    if (recording.isProtected) {
+                        Text(
+                            text = "Protected",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = YellowAccent,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(4.dp))
 

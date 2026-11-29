@@ -19,6 +19,8 @@ from app.dvr.builtin.tuner_allocator import tuner_allocator
 from app.integrations import hdhomerun_client
 from app.storage import db
 
+pytestmark = pytest.mark.usefixtures("no_poster_search")
+
 
 @pytest.fixture
 def client():

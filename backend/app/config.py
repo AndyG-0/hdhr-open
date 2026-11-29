@@ -163,8 +163,8 @@ APP_SETTINGS_KEYS = (
     "hdhomerun_free_series_workaround_enabled",
 )
 
-# The subset of APP_SETTINGS_KEYS that are on/off switches. Stored, and returned
-# by the settings API, as "true"/"false".
+# The subset of APP_SETTINGS_KEYS that are on/off switches. Stored as
+# "true"/"false", and JSON booleans in the settings API.
 BOOLEAN_APP_SETTINGS_KEYS = (
     "allow_self_signup",
     "sports_extension_enabled",

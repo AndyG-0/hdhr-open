@@ -90,4 +90,32 @@ final class TVRecordingDetailViewTests: XCTestCase {
 
         XCTAssertTrue(dismissed)
     }
+
+    func testProtectButtonAsksToProtect() async throws {
+        let asked = expectation(description: "asked to protect")
+        let view = TVRecordingDetailView(
+            recording: makeRecording(provider: "builtin"), onPlay: {}, onDelete: {}, onDismiss: {},
+            onSetProtected: { isProtected in
+                XCTAssertTrue(isProtected)
+                asked.fulfill()
+            }
+        )
+
+        try view.inspect().find(button: "Protect").tap()
+
+        await fulfillment(of: [asked], timeout: 2)
+    }
+
+    func testShowsUnprotectForAProtectedRecording() throws {
+        let recording = HDHomeRunRecording(recordingId: "rec1", title: "Show", provider: "builtin", isProtected: true)
+        let view = TVRecordingDetailView(recording: recording, onPlay: {}, onDelete: {}, onDismiss: {})
+
+        XCTAssertNoThrow(try view.inspect().find(button: "Unprotect"))
+    }
+
+    func testHidesProtectWhenHDHomeRunNative() throws {
+        let view = TVRecordingDetailView(recording: makeRecording(provider: "hdhomerun"), onPlay: {}, onDelete: {}, onDismiss: {})
+
+        XCTAssertThrowsError(try view.inspect().find(button: "Protect"))
+    }
 }

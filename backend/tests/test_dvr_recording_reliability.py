@@ -18,6 +18,8 @@ from app.dvr.builtin.rule_expander import expand_rules_sync
 from app.dvr.builtin.tuner_allocator import tuner_allocator
 from app.storage import db
 
+pytestmark = pytest.mark.usefixtures("no_poster_search")
+
 CHANNEL = "0a1b2c3d4e5f60718293a4b5c6d7e8f9"
 
 

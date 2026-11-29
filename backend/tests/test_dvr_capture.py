@@ -13,6 +13,8 @@ from app.dvr.builtin.capture import CapturePipeline, sanitize_filename
 from app.integrations import tmdb
 from app.storage import db
 
+pytestmark = pytest.mark.usefixtures("no_poster_search")
+
 
 def test_sanitize_filename():
     assert sanitize_filename("The Office (US) - Special!") == "The_Office_US_Special"
