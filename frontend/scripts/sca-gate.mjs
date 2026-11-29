@@ -22,7 +22,7 @@
 // special-casing those in this script, `sca-exceptions.json` (next to this
 // script's parent directory) is a standing, reusable override list: each
 // entry names a GHSA advisory id and a documented reason, and any finding
-// whose advisory chain matches an entry is reported separately as EXEMPTED
+// whose advisories all match an entry is reported separately as EXEMPTED
 // instead of blocking. This is deliberately visible, not silent — exempted
 // findings are still printed on every run, and an exception that stops
 // matching anything (the finding got fixed upstream) is flagged as stale so
@@ -153,13 +153,17 @@ function main() {
     const entry = { name: pkgName, severity, fixAvailable };
 
     const advisoryIds = collectAdvisoryIds(info, vulnerabilities);
-    const matchedException = [...advisoryIds]
+    const matchedExceptions = [...advisoryIds]
       .map((id) => exceptionsById.get(id))
-      .find((e) => e !== undefined);
+      .filter((e) => e !== undefined);
+    for (const exception of matchedExceptions) {
+      usedExceptionIds.add(exception.id.toUpperCase());
+    }
 
-    if (matchedException) {
-      usedExceptionIds.add(matchedException.id.toUpperCase());
-      exempted.push({ ...entry, exception: matchedException });
+    // Every advisory has to be excepted. Accepting one must not also accept
+    // an unreviewed advisory that turns up on the same package later.
+    if (advisoryIds.size > 0 && matchedExceptions.length === advisoryIds.size) {
+      exempted.push({ ...entry, exceptions: matchedExceptions });
       continue;
     }
 
@@ -200,9 +204,12 @@ function main() {
   if (exempted.length === 0) {
     console.log("  (none)");
   } else {
-    for (const { name, severity, exception } of exempted) {
-      console.log(`  - ${name} [${severity}] -> exempted by ${exception.id} (added ${exception.addedDate} by ${exception.addedBy})`);
-      console.log(`      reason: ${exception.reason}`);
+    for (const { name, severity, exceptions: matched } of exempted) {
+      console.log(`  - ${name} [${severity}]`);
+      for (const exception of matched) {
+        console.log(`      exempted by ${exception.id} (added ${exception.addedDate} by ${exception.addedBy})`);
+        console.log(`      reason: ${exception.reason}`);
+      }
     }
   }
 
