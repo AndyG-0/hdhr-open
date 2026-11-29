@@ -1,6 +1,13 @@
 from __future__ import annotations
 
+import os
+import tempfile
+
 import pytest
+
+# Importing the app opens its log files, so this has to be set before that.
+_log_dir = tempfile.TemporaryDirectory(prefix="hdhr-open-test-logs-", ignore_cleanup_errors=True)
+os.environ["LOG_DIR"] = _log_dir.name
 
 from app import auth, config, crypto, hls_streaming, subprocess_streaming
 from app.storage import db
