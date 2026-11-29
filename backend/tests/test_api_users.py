@@ -152,7 +152,7 @@ def test_patch_me_can_set_and_then_clear_a_pin(client, open_signup):
     client.patch("/api/users/me", json={"pin": "4321"})
     assert db.get_user(profile["id"])["pin_hash"] is not None
 
-    client.patch("/api/users/me", json={"pin": ""})
+    client.patch("/api/users/me", json={"pin": "", "current_pin": "4321"})
     assert db.get_user(profile["id"])["pin_hash"] is None
 
 

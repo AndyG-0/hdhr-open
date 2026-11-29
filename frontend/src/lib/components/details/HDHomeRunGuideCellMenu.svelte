@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { HDHomeRunGuideEntry, HDHomeRunRecordingRule } from '$lib/api';
+	import type { HDHomeRunGuideEntry, HDHomeRunRecordingRule, ScheduledAiring } from '$lib/api';
 	import { splitCategoryTags } from '$lib/recording-category';
 
 	interface Props {
@@ -13,6 +13,8 @@
 		existingRule: HDHomeRunRecordingRule | null;
 		loading: boolean;
 		pending: boolean;
+		scheduledAiring?: ScheduledAiring | null;
+		onSetSkipped?: (airing: ScheduledAiring, skipped: boolean) => void;
 		onWatch?: () => void;
 		onAddToMultiView?: () => void;
 		onPopout?: () => void;
@@ -33,6 +35,8 @@
 		existingRule,
 		loading,
 		pending,
+		scheduledAiring = null,
+		onSetSkipped,
 		onWatch,
 		onAddToMultiView,
 		onPopout,
@@ -206,6 +210,18 @@
 			<button class="menu-item" disabled={loading} onclick={onOpenOptions} role="menuitem">
 				⚙️ {$_('hdhomerun.detail.recording_options')}
 			</button>
+			{#if onSetSkipped && scheduledAiring && scheduledAiring.status !== 'in_progress' && existingRule.DateTimeOnly == null}
+				{@const skip = scheduledAiring.status === 'scheduled'}
+				<button
+					class="menu-item"
+					disabled={loading}
+					onclick={() => onSetSkipped(scheduledAiring, skip)}
+					title={skip ? $_('hdhomerun.detail.skip_airing_hint') : undefined}
+					role="menuitem"
+				>
+					{skip ? $_('hdhomerun.detail.skip_airing') : $_('hdhomerun.detail.unskip_airing')}
+				</button>
+			{/if}
 			<button
 				class="menu-item danger"
 				disabled={loading}

@@ -9,6 +9,14 @@ const { updateUser, deleteUser, listUsers } = vi.hoisted(() => ({
 
 vi.mock('$lib/api', () => ({
 	api: { updateUser, deleteUser, listUsers },
+	ApiError: class extends Error {
+		constructor(
+			message: string,
+			readonly status: number,
+		) {
+			super(message);
+		}
+	},
 }));
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
@@ -20,6 +28,7 @@ vi.mock('$lib/stores/user', async () => {
 	return { ...actual, logout };
 });
 
+import { ApiError } from '$lib/api';
 import { user } from '$lib/stores/user';
 import ProfileSection from './ProfileSection.svelte';
 
@@ -65,6 +74,55 @@ describe('ProfileSection', () => {
 		user.set({ id: 'u1', name: 'Alice', avatar: null, role: 'admin', has_pin: true });
 		render(ProfileSection);
 		expect(screen.queryByRole('button', { name: 'Clear PIN' })).not.toBeInTheDocument();
+	});
+
+	describe('with a PIN already set', () => {
+		beforeEach(() => {
+			user.set({ id: 'u1', name: 'Alice', avatar: '🐱', role: 'member', has_pin: true });
+		});
+
+		async function fill(label: string, value: string) {
+			await fireEvent.input(await screen.findByLabelText(label), { target: { value } });
+		}
+
+		it('sends the current PIN with a new one', async () => {
+			updateUser.mockResolvedValue({ id: 'u1', name: 'Alice', avatar: '🐱', role: 'member', has_pin: true });
+			render(ProfileSection);
+			await fill('Current PIN', '1234');
+			await fill('PIN', '4321');
+			await fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+
+			await waitFor(() =>
+				expect(updateUser).toHaveBeenCalledWith({ name: 'Alice', avatar: '🐱', pin: '4321', current_pin: '1234' }),
+			);
+			await waitFor(() => expect(screen.getByLabelText('Current PIN')).toHaveValue(''));
+		});
+
+		it('leaves the current PIN out of other changes', async () => {
+			updateUser.mockResolvedValue({ id: 'u1', name: 'Alice', avatar: '🐱', role: 'member', has_pin: true });
+			render(ProfileSection);
+			await fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+
+			await waitFor(() => expect(updateUser).toHaveBeenCalledWith({ name: 'Alice', avatar: '🐱' }));
+		});
+
+		it('asks for the current PIN before clearing it', async () => {
+			render(ProfileSection);
+			await fireEvent.click(screen.getByRole('button', { name: 'Clear PIN' }));
+
+			expect(await screen.findByText(/Enter your current PIN/)).toBeInTheDocument();
+			expect(updateUser).not.toHaveBeenCalled();
+		});
+
+		it('says so when the current PIN is wrong', async () => {
+			updateUser.mockRejectedValue(new ApiError('Incorrect PIN', 403));
+			render(ProfileSection);
+			await fill('Current PIN', '0000');
+			await fireEvent.click(screen.getByRole('button', { name: 'Clear PIN' }));
+
+			expect(await screen.findByText('Current PIN is incorrect.')).toBeInTheDocument();
+			expect(updateUser).toHaveBeenCalledWith({ pin: '', current_pin: '0000' });
+		});
 	});
 
 	it('prompts an admin without a PIN to set one', async () => {

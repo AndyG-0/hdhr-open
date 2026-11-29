@@ -74,8 +74,9 @@ def duplicate_key(rec: dict[str, Any], now: float) -> tuple[str, ...] | None:
     return (category_type, title, episode_title, season, episode, air_date)
 
 
-def _keeper_rank(rec: dict[str, Any]) -> tuple[float, float, float, float]:
+def _keeper_rank(rec: dict[str, Any]) -> tuple[float, ...]:
     return (
+        1 if rec.get("protected") else 0,
         rec.get("file_size_bytes") or 0,
         rec.get("duration_seconds") or 0,
         rec.get("video_height") or 0,
@@ -86,8 +87,8 @@ def _keeper_rank(rec: dict[str, Any]) -> tuple[float, float, float, float]:
 def find_duplicate_groups(recordings: list[dict[str, Any]], now: float) -> list[dict[str, Any]]:
     """Groups of 2+ finished recordings of the same program.
 
-    Each group names a suggested keeper: the largest file, then the longest,
-    then the highest resolution, then the newest.
+    Each group names a suggested keeper: a protected copy, then the largest file,
+    then the longest, then the highest resolution, then the newest.
     """
     buckets: dict[tuple[str, ...], list[dict[str, Any]]] = {}
     seen_ids: set[str] = set()

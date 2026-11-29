@@ -113,7 +113,7 @@
 									<input
 										type="checkbox"
 										checked={selected.has(id)}
-										disabled={deleting}
+										disabled={deleting || rec.protected}
 										aria-label={$_('hdhomerun.detail.remove_duplicates_select_label', {
 											values: { title: group.title, date: formatDate(rec.start) },
 										})}
@@ -124,6 +124,9 @@
 											{formatDate(rec.start)}
 											{#if id === group.suggested_keep_id}
 												<span class="dup-tag keep">{$_('hdhomerun.detail.remove_duplicates_suggested_keep')}</span>
+											{/if}
+											{#if rec.protected}
+												<span class="dup-tag keep">{$_('hdhomerun.detail.protected_badge')}</span>
 											{/if}
 											<span class="dup-tag">
 												{rec.provider === 'hdhomerun'

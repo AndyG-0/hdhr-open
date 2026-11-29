@@ -20,9 +20,8 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
-from app.api._dvr_shared import _get_hdhomerun_settings_safe
 from app.async_utils import run_in_background
 from app.auth import get_current_user
 from app.config import RECORDINGS_DIR, resolve_dvr_server_priority
@@ -31,6 +30,7 @@ from app.dvr.builtin import capture, poster_lookup, retention
 from app.dvr.builtin.capture import capture_pipeline
 from app.dvr.media import thumbnails
 from app.integrations import hdhomerun_client
+from app.integrations.hdhomerun_settings import get_hdhomerun_settings_or_empty
 from app.storage import db
 from app.storage.cache import cache
 
@@ -41,7 +41,7 @@ router = APIRouter(prefix="/api/dvr", tags=["dvr"], dependencies=[Depends(get_cu
 
 @router.get("/info")
 async def get_dvr_info():
-    settings = await _get_hdhomerun_settings_safe()
+    settings = await get_hdhomerun_settings_or_empty()
     priority = resolve_dvr_server_priority()
     official_info = None
     if hdhomerun_client.is_dvr_configured(settings):
@@ -137,6 +137,7 @@ def _format_builtin_recording(r: dict[str, Any]) -> dict[str, Any]:
         "is_dvr_file": True,
         "status": r.get("status", "completed"),
         "provider": "builtin",
+        "protected": bool(r.get("protected")),
     }
 
 
@@ -169,7 +170,7 @@ async def list_recordings(
 
 async def _gather_recordings(*, search: str | None, limit: int | None, offset: int) -> list[dict[str, Any]]:
     """Builtin + official HDHomeRun DVR recordings, newest first."""
-    settings = await _get_hdhomerun_settings_safe()
+    settings = await get_hdhomerun_settings_or_empty()
     official_dvr_configured = hdhomerun_client.is_dvr_configured(settings)
     results: list[dict[str, Any]] = []
 
@@ -185,8 +186,9 @@ async def _gather_recordings(*, search: str | None, limit: int | None, offset: i
         builtin_rows = await asyncio.to_thread(db.search_recordings, search=search, limit=limit, offset=offset)
     else:
         builtin_rows = await asyncio.to_thread(db.search_recordings, search=search)
+    protected_ids = await asyncio.to_thread(db.list_protected_recording_ids)
     for row in builtin_rows:
-        results.append(_format_builtin_recording(row))
+        results.append({**_format_builtin_recording(row), "protected": row["id"] in protected_ids})
         # Best-effort background poster backfill for existing rows lacking image_url
         if not row.get("image_url"):
             run_in_background(
@@ -254,6 +256,24 @@ async def get_recording_poster(recording_id: str):
     raise HTTPException(status_code=404, detail="No poster available for this recording")
 
 
+class UpdateRecordingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    protected: bool
+
+
+@router.patch("/recordings/{recording_id}")
+async def update_recording(recording_id: str, body: UpdateRecordingRequest):
+    """Protect a built-in DVR recording from automatic deletion, or stop doing so."""
+    row = await asyncio.to_thread(db.get_recording, recording_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Recording not found")
+    if row["is_temporary"]:
+        raise HTTPException(status_code=409, detail="A live buffer can't be protected")
+    changed = await asyncio.to_thread(db.set_recording_protected, recording_id, body.protected)
+    return {"recording_ids": changed, "protected": body.protected}
+
+
 OfficialRecordingsLoader = Callable[[], Awaitable[list[dict[str, Any]]]]
 
 
@@ -280,8 +300,9 @@ async def _delete_one(recording_id: str, load_official_recs: OfficialRecordingsL
     official_recs = await load_official_recs()
     match = next((r for r in official_recs if r.get("recording_id") == recording_id), None)
     if match and match.get("cmd_url"):
+        settings = await get_hdhomerun_settings_or_empty()
         try:
-            await hdhomerun_client.delete_dvr_recording(match["cmd_url"])
+            await hdhomerun_client.delete_dvr_recording(settings, match["cmd_url"])
         except hdhomerun_client.HDHomeRunError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         dvr_streaming.invalidate_recording_cache(recording_id)
@@ -297,7 +318,7 @@ def _official_recs_loader() -> OfficialRecordingsLoader:
 
     async def load() -> list[dict[str, Any]]:
         if not fetched:
-            settings = await _get_hdhomerun_settings_safe()
+            settings = await get_hdhomerun_settings_or_empty()
             recs: list[dict[str, Any]] = []
             if hdhomerun_client.is_dvr_configured(settings):
                 try:
@@ -325,7 +346,11 @@ async def bulk_delete_recordings(body: BulkDeleteRequest):
     load_official_recs = _official_recs_loader()
     deleted: list[str] = []
     failed: list[dict[str, str]] = []
+    protected_ids = await asyncio.to_thread(db.list_protected_recording_ids)
     for recording_id in dict.fromkeys(body.recording_ids):
+        if recording_id in protected_ids:
+            failed.append({"recording_id": recording_id, "detail": "Recording is protected"})
+            continue
         try:
             await _delete_one(recording_id, load_official_recs)
         except HTTPException as exc:
@@ -335,7 +360,8 @@ async def bulk_delete_recordings(body: BulkDeleteRequest):
     return {"deleted": deleted, "failed": failed}
 
 
-from app.api import dvr_rules, dvr_streaming  # noqa: E402
+from app.api import dvr_rules, dvr_scheduled, dvr_streaming  # noqa: E402
 
 router.include_router(dvr_rules.router)
+router.include_router(dvr_scheduled.router)
 router.include_router(dvr_streaming.router)

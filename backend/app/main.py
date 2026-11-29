@@ -28,6 +28,7 @@ from app.api import theme as theme_api
 from app.api import tuner as tuner_api
 from app.api import users as users_api
 from app.api import watch as watch_api
+from app.api._errors import install_error_handlers
 from app.config import DB_PATH, SECRET_KEY_PATH, settings
 from app.dvr.builtin import comskip as comskip_sweep
 from app.dvr.builtin import engine as dvr_engine
@@ -38,7 +39,7 @@ from app.guide import schedules_direct as schedules_direct_guide
 from app.guide import service as hdhomerun_guide
 from app.guide import xmltv as xmltv_guide
 from app.integrations import hdhomerun_series_watch
-from app.logging_config import configure_logging, request_id_ctx
+from app.logging_config import configure_logging, redact_path, request_id_ctx
 from app.scheduler import scheduler
 from app.storage.db import init_db
 
@@ -90,6 +91,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="hdhr-open API", lifespan=lifespan)
+install_error_handlers(app)
 
 app.add_middleware(
     CORSMiddleware,
@@ -149,7 +151,8 @@ async def add_request_id(request: Request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "same-origin")
-    logger.info("%s %s -> %d (%.1fms)", request.method, request.url.path, response.status_code, elapsed_ms)
+    path = redact_path(request.url.path)
+    logger.info("%s %s -> %d (%.1fms)", request.method, path, response.status_code, elapsed_ms)
     return response
 
 

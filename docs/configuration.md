@@ -63,7 +63,9 @@ security perimeter.
   can reach the server. PINs are 4–8 digits and repeated wrong guesses are
   locked out, but a PIN is not a strong password. Admin profiles must have
   one. New profiles can only be created by an admin unless self-signup is
-  turned on in Settings.
+  turned on in Settings. Members can schedule and delete any recording, so
+  only give profiles to people you trust with them; settings and favorites
+  are admin only.
 - **TLS.** The app speaks plain HTTP. To reach it from outside your
   network, use a VPN or a reverse proxy that terminates TLS, and don't
   forward the app's own ports.
@@ -73,7 +75,8 @@ security perimeter.
   to `*` if clients can also reach the backend directly, since they could
   then choose the address they are counted under.
 - **HDHomeRun devices.** Devices are contacted over plain HTTP and their
-  answers are trusted, including the URLs they return.
+  answers are trusted. A DVR's recordings are only ever requested from the
+  address it is configured with, whatever host its own URLs name.
 - **DVR SSH.** The optional DVR SSH connection (used to list which clients
   are watching from a HDHomeRun DVR box) remembers the host key it first
   sees and refuses to connect if it later changes. Use "Forget host key" in

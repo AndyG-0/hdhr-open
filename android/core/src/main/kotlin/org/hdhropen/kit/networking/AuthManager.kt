@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,7 +14,8 @@ import org.hdhropen.kit.utilities.Log
 
 class AuthManager(
     private val apiClient: APIClient,
-    private val context: Context? = null
+    private val context: Context? = null,
+    private val storage: SharedPreferences? = null
 ) {
     private val _currentUser = MutableStateFlow<CurrentUser?>(null)
     val currentUser: StateFlow<CurrentUser?> = _currentUser.asStateFlow()
@@ -27,12 +29,15 @@ class AuthManager(
     private val _authError = MutableStateFlow<String?>(null)
     val authError: StateFlow<String?> = _authError.asStateFlow()
 
+    // A stored session couldn't be checked, so it's neither restored nor rejected.
+    private var restoreInterrupted = false
+
     private val tokenKey = "org.hdhropen.client.bearerToken"
     private val deviceIdKey = "org.hdhropen.client.deviceId"
     private val prefsName = "hdhr_open_auth_prefs"
 
     private val prefs: SharedPreferences? by lazy {
-        context?.let { buildPrefs(it) }
+        storage ?: context?.let { buildPrefs(it) }
     }
 
     private fun buildPrefs(context: Context): SharedPreferences? {
@@ -107,6 +112,11 @@ class AuthManager(
         }
         registerDeviceIfNeeded()
 
+        restoreUser()
+    }
+
+    private suspend fun restoreUser() {
+        restoreInterrupted = false
         val token = prefs?.getString(tokenKey, null) ?: return
         apiClient.bearerToken = token
 
@@ -114,11 +124,22 @@ class AuthManager(
             val user = apiClient.getCurrentUser()
             _currentUser.value = user
             Log.auth.info("Restored session for user: ${user.name} (${user.id})")
-        } catch (e: Exception) {
-            Log.auth.warning("Session restore failed, clearing token: ${e.localizedMessage}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: APIError.Unauthorized) {
+            // Unless the user logged in again while the request was running.
+            if (prefs?.getString(tokenKey, null) != token) return
+            Log.auth.warning("Stored session is no longer valid, clearing token: ${e.message}")
             prefs?.edit()?.remove(tokenKey)?.apply()
             apiClient.bearerToken = null
             _currentUser.value = null
+        } catch (e: Exception) {
+            // The server may just be unreachable, so the token is kept for the
+            // next attempt (see fetchProfiles).
+            if (prefs?.getString(tokenKey, null) != token) return
+            Log.auth.warning("Session restore failed, will retry: ${e.localizedMessage}")
+            restoreInterrupted = true
+            apiClient.bearerToken = null
         }
     }
 
@@ -140,6 +161,7 @@ class AuthManager(
         try {
             val list = apiClient.listProfiles()
             _profiles.value = list
+            if (restoreInterrupted) restoreUser()
         } catch (e: Exception) {
             _authError.value = e.localizedMessage
             Log.auth.error("Failed to load profiles: ${e.localizedMessage}", e)
@@ -176,6 +198,7 @@ class AuthManager(
                 prefs?.edit()?.putString(tokenKey, token)?.apply()
                 apiClient.bearerToken = token
             }
+            restoreInterrupted = false
             _currentUser.value = loggedInUser
             Log.auth.info("Successfully logged in as ${loggedInUser.name}")
         } catch (e: Exception) {
@@ -187,6 +210,7 @@ class AuthManager(
     }
 
     suspend fun logout() {
+        restoreInterrupted = false
         try {
             apiClient.logout()
         } catch (e: Exception) {

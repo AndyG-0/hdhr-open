@@ -13,6 +13,7 @@ import sqlite3
 from typing import Any
 
 from app.storage.db.connection import _connect, _upsert, _validate_update_columns
+from app.tokens import hash_token
 
 
 class AccountRuleError(Exception):
@@ -161,23 +162,27 @@ def _delete_user_rows(conn: sqlite3.Connection, user_id: str) -> None:
     conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
 
+# Like a bearer token, a session id is stored only as its hash: these take the
+# raw cookie value, and the `id` of a returned row is the hash.
+
+
 def create_session(id: str, user_id: str, created_at: str, expires_at: str) -> None:
     with _connect() as conn:
         conn.execute(
             "INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
-            (id, user_id, created_at, expires_at),
+            (hash_token(id), user_id, created_at, expires_at),
         )
 
 
 def get_session(session_id: str) -> dict[str, Any] | None:
     with _connect() as conn:
-        row = conn.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
+        row = conn.execute("SELECT * FROM sessions WHERE id = ?", (hash_token(session_id),)).fetchone()
     return None if row is None else dict(row)
 
 
 def delete_session(session_id: str) -> None:
     with _connect() as conn:
-        conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+        conn.execute("DELETE FROM sessions WHERE id = ?", (hash_token(session_id),))
 
 
 def delete_sessions_for_user(user_id: str) -> None:

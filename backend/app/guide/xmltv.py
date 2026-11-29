@@ -36,6 +36,9 @@ logger = logging.getLogger(__name__)
 
 SOURCE_PROVIDER = "xmltv"
 REFRESH_INTERVAL_SECONDS = 3600
+# Decoded size: a feed for hundreds of channels over two weeks is well under this.
+MAX_FEED_BYTES = 200 * 1024 * 1024
+MAX_REDIRECTS = 5
 _JOB_ID = "guide_refresh_xmltv"
 _ONSCREEN_EPISODE_RE = re.compile(r"^\s*(?:[Ss](\d+))?\s*[Ee](\d+)\s*$")
 _ONSCREEN_SEASON_DOT_EPISODE_RE = re.compile(r"^\s*(\d+)\s*\.\s*(\d+)\s*$")
@@ -116,17 +119,33 @@ def _parse_xmltv_time(value: str | None, default_tz: ZoneInfo | None = None) -> 
     return dt.replace(tzinfo=tz).timestamp()
 
 
+async def _download_feed(url: str) -> bytes | None:
+    async with (
+        # httpx only ever connects over http(s), so a redirect can't reach a local file.
+        httpx.AsyncClient(timeout=30, follow_redirects=True, max_redirects=MAX_REDIRECTS) as client,
+        client.stream("GET", url) as response,
+    ):
+        if response.status_code >= 400:
+            return None
+        body = bytearray()
+        async for chunk in response.aiter_bytes():
+            body += chunk
+            if len(body) > MAX_FEED_BYTES:
+                logger.warning("XMLTV feed is larger than %d MB; ignoring it", MAX_FEED_BYTES // (1024 * 1024))
+                return None
+        return bytes(body)
+
+
 async def _fetch_xmltv_root(url: str) -> ElementTree.Element | None:
     try:
-        async with httpx.AsyncClient(timeout=30) as client:
-            response = await client.get(url)
-        if response.status_code >= 400:
+        body = await _download_feed(url)
+        if body is None:
             return None
         # Untrusted external feed - defusedxml guards against XXE/entity-
         # expansion ("billion laughs") attacks that the stdlib parser alone
-        # does not.
-        return DefusedElementTree.fromstring(response.content)
-    except (httpx.HTTPError, ElementTree.ParseError, DefusedXmlException):
+        # does not. Off the event loop: a large feed takes seconds to parse.
+        return await asyncio.to_thread(DefusedElementTree.fromstring, body)
+    except (httpx.HTTPError, httpx.InvalidURL, ElementTree.ParseError, DefusedXmlException):
         logger.debug("Could not fetch/parse XMLTV guide from '%s'", url, exc_info=True)
         return None
 
@@ -337,6 +356,24 @@ def _auto_map_unmapped_channels(xmltv_channels: dict[str, list[str]]) -> None:
             already_mapped.add(channel["id"])
 
 
+def _rows_by_channel(
+    root: ElementTree.Element, channel_id_by_xmltv_id: dict[str, str], default_tz: ZoneInfo
+) -> tuple[dict[str, list[dict[str, Any]]], int]:
+    """The feed's programmes as guide rows per mapped channel, and how many had no mapping."""
+    rows_by_channel: dict[str, list[dict[str, Any]]] = {}
+    skipped = 0
+    for programme_el in root.findall("programme"):
+        xmltv_channel_id = programme_el.get("channel")
+        channel_id = channel_id_by_xmltv_id.get(xmltv_channel_id) if xmltv_channel_id else None
+        if channel_id is None:
+            skipped += 1
+            continue
+        row = _programme_to_row(channel_id, programme_el, default_tz)
+        if row is not None:
+            rows_by_channel.setdefault(channel_id, []).append(row)
+    return rows_by_channel, skipped
+
+
 class XMLTVError(Exception):
     """Raised when XMLTV guide reload fails."""
 
@@ -369,17 +406,8 @@ async def reload_xmltv_guide() -> dict[str, Any]:
     app_settings = await asyncio.to_thread(effective_settings)
     default_tz = resolve_timezone(app_settings.get("timezone", "UTC"))
 
-    rows_by_channel: dict[str, list[dict[str, Any]]] = {}
-    skipped = 0
-    for programme_el in root.findall("programme"):
-        xmltv_channel_id = programme_el.get("channel")
-        channel_id = channel_id_by_xmltv_id.get(xmltv_channel_id) if xmltv_channel_id else None
-        if channel_id is None:
-            skipped += 1
-            continue
-        row = _programme_to_row(channel_id, programme_el, default_tz)
-        if row is not None:
-            rows_by_channel.setdefault(channel_id, []).append(row)
+    # Off the event loop, like the parse: a large feed has hundreds of thousands of programmes.
+    rows_by_channel, skipped = await asyncio.to_thread(_rows_by_channel, root, channel_id_by_xmltv_id, default_tz)
 
     def _write() -> None:
         db.delete_guide_programs_by_provider(SOURCE_PROVIDER)

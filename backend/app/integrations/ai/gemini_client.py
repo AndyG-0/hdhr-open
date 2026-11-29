@@ -1,8 +1,8 @@
 """Google Gemini `generateContent` client.
 
-Differs from OpenAI/Anthropic in a few load-bearing ways: the API key is a
-query parameter, not a header; roles are "user"/"model" (a tool result goes
-back as role "function"); the system prompt is a separate top-level
+Differs from OpenAI/Anthropic in a few load-bearing ways: the API key has its
+own header; roles are "user"/"model" (a tool result goes back as role
+"function"); the system prompt is a separate top-level
 `systemInstruction` field; and Gemini has no call-id concept at all, so this
 client synthesizes one (`uuid4()`) per function call it sees streamed back —
 that id only needs to round-trip within this backend's own transcript
@@ -85,6 +85,9 @@ class GeminiClient(BaseAIClient):
     def __init__(self, *, api_key: str, base_url: str | None, model: str) -> None:
         super().__init__(api_key=api_key, base_url=(base_url or DEFAULT_BASE_URL).rstrip("/"), model=model)
 
+    def _headers(self) -> dict[str, str]:
+        return {"x-goog-api-key": self.api_key}
+
     async def test_connection(self) -> tuple[bool, str]:
         body = {
             "contents": [{"role": "user", "parts": [{"text": "ping"}]}],
@@ -93,7 +96,7 @@ class GeminiClient(BaseAIClient):
         url = f"{self.base_url}/models/{self.model}:generateContent"
         try:
             async with httpx.AsyncClient(timeout=TEST_CONNECTION_TIMEOUT) as client:
-                resp = await client.post(url, params={"key": self.api_key}, json=body)
+                resp = await client.post(url, headers=self._headers(), json=body)
         except httpx.HTTPError as exc:
             return False, f"Connection failed: {exc}"
 
@@ -105,7 +108,7 @@ class GeminiClient(BaseAIClient):
     async def list_models(self) -> tuple[bool, list[str], str]:
         try:
             async with httpx.AsyncClient(timeout=TEST_CONNECTION_TIMEOUT) as client:
-                resp = await client.get(f"{self.base_url}/models", params={"key": self.api_key})
+                resp = await client.get(f"{self.base_url}/models", headers=self._headers())
         except httpx.HTTPError as exc:
             return False, [], f"Connection failed: {exc}"
 
@@ -145,7 +148,9 @@ class GeminiClient(BaseAIClient):
 
         try:
             async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT) as client:
-                async with client.stream("POST", url, params={"alt": "sse", "key": self.api_key}, json=body) as resp:
+                async with client.stream(
+                    "POST", url, params={"alt": "sse"}, headers=self._headers(), json=body
+                ) as resp:
                     if resp.status_code != 200:
                         await resp.aread()
                         detail = _extract_error_detail(resp)

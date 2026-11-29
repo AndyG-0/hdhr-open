@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import HDHomeRunGuideCellMenu from './HDHomeRunGuideCellMenu.svelte';
-import type { HDHomeRunGuideEntry } from '$lib/api';
+import type { HDHomeRunGuideEntry, ScheduledAiring } from '$lib/api';
 
 describe('HDHomeRunGuideCellMenu.svelte', () => {
 	const mockAiring: HDHomeRunGuideEntry = {
@@ -107,5 +107,45 @@ describe('HDHomeRunGuideCellMenu.svelte', () => {
 
 		await fireEvent.keyDown(window, { key: 'Escape' });
 		expect(onClose).toHaveBeenCalled();
+	});
+
+	describe('skipping one airing', () => {
+		const scheduledAiring: ScheduledAiring = {
+			id: 'sched_1',
+			rule_id: 'rule_1',
+			title: 'Evening Show',
+			episode_title: null,
+			season_number: null,
+			episode_number: null,
+			channel_number: '4.1',
+			start: mockAiring.start!,
+			record_start: mockAiring.start!,
+			record_end: mockAiring.end!,
+			status: 'scheduled',
+		};
+		const seriesRule = { RecordingRuleID: 'rule_1', SeriesID: 'EP1', Title: 'Evening Show' };
+
+		it('is offered for an airing of a series rule, and can be undone', async () => {
+			const onSetSkipped = vi.fn();
+			const props = { ...defaultProps, existingRule: seriesRule, scheduledAiring, onSetSkipped };
+			const { rerender } = render(HDHomeRunGuideCellMenu, { props });
+			await fireEvent.click(screen.getByText('Skip this airing'));
+			expect(onSetSkipped).toHaveBeenLastCalledWith(scheduledAiring, true);
+
+			const skipped: ScheduledAiring = { ...scheduledAiring, status: 'cancelled' };
+			await rerender({ ...props, scheduledAiring: skipped });
+			await fireEvent.click(screen.getByText('Record after all'));
+			expect(onSetSkipped).toHaveBeenLastCalledWith(skipped, false);
+		});
+
+		it('is not offered once it is recording or for a single airing rule', async () => {
+			const props = { ...defaultProps, existingRule: seriesRule, scheduledAiring, onSetSkipped: vi.fn() };
+			const { rerender } = render(HDHomeRunGuideCellMenu, {
+				props: { ...props, scheduledAiring: { ...scheduledAiring, status: 'in_progress' as const } },
+			});
+			expect(screen.queryByText('Skip this airing')).toBeNull();
+			await rerender({ ...props, existingRule: { ...seriesRule, DateTimeOnly: mockAiring.start! } });
+			expect(screen.queryByText('Skip this airing')).toBeNull();
+		});
 	});
 });

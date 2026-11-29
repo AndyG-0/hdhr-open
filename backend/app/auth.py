@@ -20,6 +20,7 @@ from fastapi import Depends, HTTPException, Request, Response
 
 from app.config import settings
 from app.storage.db import get_auth_token_by_hash, get_session, get_user, touch_auth_token
+from app.tokens import hash_token
 
 # [0-9], not \d: pydantic's regex engine matches any Unicode digit with \d.
 PIN_PATTERN = r"^[0-9]{4,8}$"
@@ -46,17 +47,6 @@ def hash_pin(pin: str) -> tuple[str, str, int]:
 def verify_pin(pin: str, pin_hash: str, pin_salt: str, iterations: int) -> bool:
     digest = hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), bytes.fromhex(pin_salt), iterations)
     return hmac.compare_digest(digest.hex(), pin_hash)
-
-
-def hash_token(token: str) -> str:
-    """A plain, unsalted SHA-256 digest for bearer-token storage.
-
-    Unlike a PIN, a bearer token is `new_token()` output — 256 bits of
-    CSPRNG entropy — so it isn't brute-forceable from its hash the way a
-    short numeric PIN would be; PBKDF2's per-guess slowdown buys nothing
-    here and would only slow down every authenticated request.
-    """
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 # In-memory sliding-window lockout for PIN login. A household kiosk doesn't
@@ -194,8 +184,8 @@ def caller_credentials(request: Request) -> dict[str, str | None]:
 
 
 def new_token() -> str:
-    """A random, unguessable id used as both a row's primary key and its
-    bearer credential (session ids double as cookie values).
+    """A random, unguessable credential: a bearer token or a session cookie's
+    value. Only its hash is stored.
     """
     return secrets.token_urlsafe(32)
 

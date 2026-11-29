@@ -16,10 +16,20 @@
 		onImageError: (recording: HDHomeRunRecording) => void;
 		onPlay: (recording: HDHomeRunRecording) => void;
 		onPopout: (recording: HDHomeRunRecording) => void;
+		onToggleProtected: (recording: HDHomeRunRecording) => void;
 		onDelete: (recording: HDHomeRunRecording) => void;
 	}
 
-	let { items, failedImages, deletingRecordingId, onImageError, onPlay, onPopout, onDelete }: Props = $props();
+	let {
+		items,
+		failedImages,
+		deletingRecordingId,
+		onImageError,
+		onPlay,
+		onPopout,
+		onToggleProtected,
+		onDelete,
+	}: Props = $props();
 
 	let gridEl: HTMLDivElement | null = $state(null);
 	let containerWidthPx = $state(0);
@@ -100,6 +110,9 @@
 			onImageError={() => onImageError(recording)}
 			onPlay={() => onPlay(recording)}
 			onPopout={() => onPopout(recording)}
+			onToggleProtected={recording.recording_id && recording.provider === 'builtin'
+				? () => onToggleProtected(recording)
+				: undefined}
 			onDelete={() => onDelete(recording)}
 			deleting={deletingRecordingId === recording.recording_id}
 		/>

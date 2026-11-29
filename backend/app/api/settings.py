@@ -1,18 +1,39 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, BeforeValidator, ConfigDict
 
 from app.async_utils import run_in_background
 from app.auth import get_current_admin
-from app.config import APP_SETTINGS_KEYS, SECRET_APP_SETTINGS_KEYS, effective_settings
+from app.config import (
+    APP_SETTINGS_KEYS,
+    BOOLEAN_APP_SETTINGS_KEYS,
+    SECRET_APP_SETTINGS_KEYS,
+    effective_settings,
+    is_on,
+)
 from app.integrations import hdhomerun_series_watch
 from app.storage.db import save_app_settings
 
 router = APIRouter(prefix="/api/settings", tags=["settings"], dependencies=[Depends(get_current_admin)])
+
+
+def _switch(value: Any) -> Any:
+    """A JSON boolean, or any of the strings that mean one, as "true"/"false".
+    null and "" pass through: both reset the setting to its default."""
+    if value is None or value == "":
+        return value
+    if is_on(value):
+        return "true"
+    if str(value).strip().lower() in ("false", "0", "no", "off"):
+        return "false"
+    raise ValueError("must be true or false")
+
+
+Switch = Annotated[str | None, BeforeValidator(_switch, json_schema_input_type=bool | str | None)]
 
 
 class UpdateSettingsRequest(BaseModel):
@@ -21,17 +42,17 @@ class UpdateSettingsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     timezone: str | None = None
-    allow_self_signup: str | None = None
+    allow_self_signup: Switch = None
     guide_provider_priority: str | None = None
     dvr_server_priority: str | None = None
-    sports_extension_enabled: str | None = None
+    sports_extension_enabled: Switch = None
     sports_extension_max_minutes: str | None = None
     comskip_mode: str | None = None
-    discovery_enabled: str | None = None
-    poster_backfill_enabled: str | None = None
-    sports_autorecord_enabled: str | None = None
-    sports_autorecord_top25_enabled: str | None = None
-    hdhomerun_free_series_workaround_enabled: str | None = None
+    discovery_enabled: Switch = None
+    poster_backfill_enabled: Switch = None
+    sports_autorecord_enabled: Switch = None
+    sports_autorecord_top25_enabled: Switch = None
+    hdhomerun_free_series_workaround_enabled: Switch = None
 
 
 assert set(UpdateSettingsRequest.model_fields) == set(APP_SETTINGS_KEYS), (
@@ -44,17 +65,11 @@ def _public_shape(current: dict[str, Any]) -> dict[str, Any]:
     # raw value, so the key can't leak back out over the API.
     return {
         "timezone": current["timezone"],
-        "allow_self_signup": current.get("allow_self_signup", "false"),
         "guide_provider_priority": current.get("guide_provider_priority", "xmltv,schedules_direct,hdhomerun_cloud"),
         "dvr_server_priority": current.get("dvr_server_priority", "builtin,hdhomerun"),
-        "sports_extension_enabled": current.get("sports_extension_enabled", "false"),
         "sports_extension_max_minutes": current.get("sports_extension_max_minutes", "240"),
         "comskip_mode": current.get("comskip_mode", "all"),
-        "discovery_enabled": current.get("discovery_enabled", "false"),
-        "poster_backfill_enabled": current.get("poster_backfill_enabled", "true"),
-        "sports_autorecord_enabled": current.get("sports_autorecord_enabled", "false"),
-        "sports_autorecord_top25_enabled": current.get("sports_autorecord_top25_enabled", "false"),
-        "hdhomerun_free_series_workaround_enabled": current.get("hdhomerun_free_series_workaround_enabled", "false"),
+        **{key: "true" if is_on(current[key]) else "false" for key in BOOLEAN_APP_SETTINGS_KEYS},
         **{f"has_{key}": bool(current.get(key)) for key in SECRET_APP_SETTINGS_KEYS},
     }
 

@@ -11,11 +11,23 @@
 		onWatchLive?: () => void;
 		onPlay?: () => void;
 		onPopout?: () => void;
+		onToggleProtected?: () => void;
 		onDelete?: () => void;
 		deleting?: boolean;
 	}
 
-	let { recording, variant, failed, onImageError, onWatchLive, onPlay, onPopout, onDelete, deleting }: Props = $props();
+	let {
+		recording,
+		variant,
+		failed,
+		onImageError,
+		onWatchLive,
+		onPlay,
+		onPopout,
+		onToggleProtected,
+		onDelete,
+		deleting,
+	}: Props = $props();
 
 	function formatBytes(bytes: number | null | undefined): string {
 		if (bytes === null || bytes === undefined) return get(_)('common.unknown');
@@ -229,6 +241,9 @@
 						? $_('hdhomerun.detail.server_badge_hdhomerun')
 						: $_('hdhomerun.detail.server_badge_builtin')}
 				</span>
+				{#if recording.protected}
+					<span class="rec-media-tag">🔒 {$_('hdhomerun.detail.protected_badge')}</span>
+				{/if}
 				{#if recording.channel_name}<span class="rec-channel">{recording.channel_name}</span>{/if}
 				{#if recording.start}<span class="rec-end">{formatDate(recording.start)}</span>{/if}
 				{#if recording.duration_seconds}
@@ -284,6 +299,24 @@
 				>
 					{$_('hdhomerun.detail.open_external')}
 				</a>
+			{/if}
+			{#if onToggleProtected}
+				<button
+					type="button"
+					class="popout small"
+					onclick={(e) => {
+						e.stopPropagation();
+						onToggleProtected?.();
+					}}
+					aria-label={recording.protected
+						? $_('hdhomerun.detail.unprotect_button')
+						: $_('hdhomerun.detail.protect_button')}
+					title={`${
+						recording.protected ? $_('hdhomerun.detail.unprotect_button') : $_('hdhomerun.detail.protect_button')
+					}. ${$_('hdhomerun.detail.protect_hint')}`}
+				>
+					{recording.protected ? '🔓' : '🔒'}
+				</button>
 			{/if}
 			{#if onDelete}
 				<button

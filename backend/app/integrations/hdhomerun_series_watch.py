@@ -39,10 +39,10 @@ from typing import Any
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from app.api._dvr_shared import _get_hdhomerun_settings_safe
 from app.config import resolve_hdhomerun_free_series_workaround_enabled
 from app.dvr.channel_list import split_channels
 from app.integrations import hdhomerun_client
+from app.integrations.hdhomerun_settings import get_hdhomerun_settings_or_empty
 from app.storage import db
 
 logger = logging.getLogger(__name__)
@@ -56,7 +56,7 @@ _JOB_ID = "hdhomerun_series_watch_sync"
 CHECK_INTERVAL_SECONDS = 3600
 # Stay safely inside the documented free-tier "up to 3 days in advance"
 # scheduling ceiling (vs. 14 for full subscribers) — see
-# hdhomerun_client._FREE_TIER_GUIDE_WINDOW_THRESHOLD_DAYS.
+# hdhomerun.guide._FREE_TIER_GUIDE_WINDOW_THRESHOLD_DAYS.
 _MAX_ADVANCE_DAYS = 2.5
 # Don't bother creating a one-time rule for something airing this soon;
 # there's little point and it's an easy way to spam the API every hour on a
@@ -267,7 +267,7 @@ async def _sync_locked() -> None:
     if not (enabled and watches) and not any(a["start_ts"] > time.time() for a in airings):
         return
 
-    settings = await _get_hdhomerun_settings_safe()
+    settings = await get_hdhomerun_settings_or_empty()
     if not (hdhomerun_client.is_dvr_configured(settings) or hdhomerun_client.is_tuner_configured(settings)):
         return
 

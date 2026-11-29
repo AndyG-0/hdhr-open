@@ -33,11 +33,11 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from app.api.guide import row_to_airing
 from app.config import resolve_guide_provider_priority
 from app.dvr.builtin.network_affiliates import is_major_network
 from app.dvr.builtin.poster_lookup import classify_category
 from app.dvr.builtin.rule_expander import DEFAULT_LOOKAHEAD_SECONDS, _match_airing, normalize_title
+from app.guide.airings import row_to_airing
 from app.storage import db
 
 # A completed recording from this many seconds ago counts for half as much

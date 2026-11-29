@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
-from app.api.dvr_rules import RecordingRuleCreateRequest
 from app.dvr import rule_engine
+from app.dvr.rule_models import RecordingRuleCreateRequest
 from app.integrations import hdhomerun_client
 from app.storage import db
 
@@ -54,12 +54,13 @@ async def test_create_rule_with_fallback_raises_for_unsatisfiable_keyword_rule_o
     official DVR via `server="hdhomerun"` has no engine that can satisfy it,
     so this must raise rather than silently creating nothing."""
     import pytest
-    from fastapi import HTTPException
+
+    from app.errors import InvalidRequestError
 
     payload = RecordingRuleCreateRequest(keyword_query="weather", server="hdhomerun")
     settings = {"tuner_host": "hdhomerun.local", "dvr_host": "dvr.local", "dvr_port": 50000}
 
-    with pytest.raises(HTTPException) as exc_info:
+    with pytest.raises(InvalidRequestError) as exc_info:
         await rule_engine.create_rule_with_fallback(payload, settings, ["hdhomerun", "builtin"])
 
     assert exc_info.value.status_code == 400

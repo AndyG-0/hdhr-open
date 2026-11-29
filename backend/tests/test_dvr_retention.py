@@ -167,3 +167,99 @@ def test_enforce_disk_space_limit_caps_deletions_per_pass(tmp_db, tmp_path, monk
     assert db.get_recording("r1") is None
     assert db.get_recording("r2") is not None
     assert db.get_recording("r3") is not None
+
+
+def _add_recording(tmp_path, rec_id: str, start: float, **fields):
+    f = tmp_path / f"{rec_id}.ts"
+    f.write_bytes(b"DATA")
+    db.create_recording(
+        {
+            "id": rec_id,
+            "title": "Daily News",
+            "channel_id": "4.1",
+            "channel_name_snapshot": "WNBC",
+            "start_ts": start,
+            "end_ts": start + 1800,
+            "file_path": str(f),
+            "status": "completed",
+            **fields,
+        }
+    )
+
+
+def _add_rule_episodes(tmp_path, parts_by_episode: dict[str, list[str]]):
+    db.create_recording_rule({"id": "rule", "provider": "builtin", "type": "series", "title": "Daily News"})
+    start = 1000.0
+    for sched_id, rec_ids in parts_by_episode.items():
+        db.upsert_scheduled_recording(
+            {
+                "id": sched_id,
+                "rule_id": "rule",
+                "channel_id": "4.1",
+                "title": "Daily News",
+                "start_ts": start,
+                "end_ts": start + 1800,
+                "status": "completed",
+            }
+        )
+        for rec_id in rec_ids:
+            _add_recording(tmp_path, rec_id, start, scheduled_recording_id=sched_id)
+            start += 2000
+
+
+def _remaining() -> set[str]:
+    return {r["id"] for r in db.list_recordings()}
+
+
+def test_rule_retention_neither_deletes_nor_counts_protected_episodes(tmp_db, tmp_path, monkeypatch):
+    monkeypatch.setattr(retention, "RECORDINGS_DIR", tmp_path)
+    _add_rule_episodes(tmp_path, {"s1": ["r1"], "s2": ["r2"], "s3": ["r3"], "s4": ["r4"]})
+    db.set_recording_protected("r1", True)
+
+    assert retention.enforce_rule_retention_sync("rule", max_episodes=2) == 1
+
+    assert _remaining() == {"r1", "r3", "r4"}
+
+
+def test_protecting_one_part_of_a_resumed_airing_protects_every_part(tmp_db, tmp_path, monkeypatch):
+    monkeypatch.setattr(retention, "RECORDINGS_DIR", tmp_path)
+    _add_rule_episodes(tmp_path, {"s1": ["r1a", "r1b"], "s2": ["r2"]})
+    db.set_recording_protected("r1a", True)
+    # Recorded after the first part was protected.
+    _add_recording(tmp_path, "r1c", 9000.0, scheduled_recording_id="s1")
+
+    assert retention.enforce_rule_retention_sync("rule", max_episodes=1) == 0
+    assert _remaining() == {"r1a", "r1b", "r1c", "r2"}
+
+    db.set_recording_protected("r1c", False)
+    assert db.list_protected_recording_ids() == set()
+
+
+def test_disk_space_limit_skips_protected_recordings(tmp_db, tmp_path, monkeypatch):
+    monkeypatch.setattr(retention, "RECORDINGS_DIR", tmp_path)
+    monkeypatch.setattr(retention.shutil, "disk_usage", lambda path: MagicMock(free=0))
+    for i in range(1, 5):
+        _add_recording(tmp_path, f"r{i}", i * 1000.0)
+    db.set_recording_protected("r1", True)
+    db.set_recording_protected("r2", True)
+
+    # Half of the two that may be deleted, not half of all four.
+    assert retention.enforce_disk_space_limit_sync(min_free_bytes=1) == 1
+    assert _remaining() == {"r1", "r2", "r4"}
+
+
+def test_disk_space_limit_with_everything_protected_deletes_nothing(tmp_db, tmp_path, monkeypatch):
+    monkeypatch.setattr(retention, "RECORDINGS_DIR", tmp_path)
+    monkeypatch.setattr(retention.shutil, "disk_usage", lambda path: MagicMock(free=0))
+    _add_recording(tmp_path, "r1", 1000.0)
+    db.set_recording_protected("r1", True)
+
+    assert retention.enforce_disk_space_limit_sync(min_free_bytes=1) == 0
+    assert _remaining() == {"r1"}
+
+
+def test_a_protected_recording_can_still_be_deleted_by_hand(tmp_db, tmp_path):
+    _add_recording(tmp_path, "r1", 1000.0)
+    db.set_recording_protected("r1", True)
+
+    assert retention.delete_local_recording_sync("r1") is True

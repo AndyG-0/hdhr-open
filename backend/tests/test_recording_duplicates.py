@@ -88,3 +88,8 @@ def test_suggested_keeper_tie_breaks():
     group = find_duplicate_groups([_rec("old", start=1000.0), _rec("new", start=1500.0)], NOW)[0]
     assert group["suggested_keep_id"] == "new"
     assert [r["recording_id"] for r in group["recordings"]] == ["new", "old"]
+
+
+def test_a_protected_copy_is_the_suggested_keeper():
+    group = find_duplicate_groups([_rec("kept", file_size_bytes=10, protected=True), _rec("big")], NOW)[0]
+    assert group["suggested_keep_id"] == "kept"

@@ -20,6 +20,8 @@ self-hosted LAN app, not bugs to report:
 
 - There is no authentication in front of the HTTP server beyond the app's
   own PIN-based profile login.
+- Every profile, including members, can schedule, stop and delete any
+  recording. Settings, profiles and favorites are admin only.
 - It is built for a trusted LAN. Traffic is plain HTTP unless you put a TLS
   reverse proxy in front of it, and it is not meant to face the internet.
 - The optional DVR SSH connection trusts the host key it sees first and

@@ -6,6 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app import config
 from app.api import settings as settings_api
 from app.auth import get_current_admin
 
@@ -76,6 +77,43 @@ def test_patch_settings_empty_string_clears_override(client, tmp_db):
     assert response.json()["timezone"] == "UTC"
     assert response.json()["guide_provider_priority"] == "xmltv,schedules_direct,hdhomerun_cloud"
     assert response.json()["dvr_server_priority"] == "builtin,hdhomerun"
+
+
+@pytest.mark.parametrize(
+    "value, stored",
+    [(True, "true"), (False, "false"), ("true", "true"), ("false", "false"), ("ON", "true"), ("0", "false")],
+)
+def test_patch_settings_takes_booleans_and_their_string_forms(client, tmp_db, value, stored):
+    response = client.patch("/api/settings", json={"poster_backfill_enabled": value})
+
+    assert response.status_code == 200
+    assert response.json()["poster_backfill_enabled"] == stored
+    assert settings_api.effective_settings()["poster_backfill_enabled"] == stored
+
+
+@pytest.mark.parametrize("value", ["", None])
+def test_patch_settings_resets_a_switch_to_its_default(client, tmp_db, value):
+    client.patch("/api/settings", json={"poster_backfill_enabled": False})
+
+    response = client.patch("/api/settings", json={"poster_backfill_enabled": value})
+
+    assert response.json()["poster_backfill_enabled"] == "true"
+
+
+@pytest.mark.parametrize("value", ["maybe", 2, [True]])
+def test_patch_settings_rejects_a_switch_that_is_neither_on_nor_off(client, tmp_db, value):
+    assert client.patch("/api/settings", json={"discovery_enabled": value}).status_code == 422
+
+
+def test_get_settings_reports_a_switch_set_in_the_environment(client, tmp_db, monkeypatch):
+    monkeypatch.setattr(config.settings, "discovery_enabled", "yes")
+
+    assert client.get("/api/settings").json()["discovery_enabled"] == "true"
+
+
+def test_every_switch_has_a_boolean_default():
+    for key in config.BOOLEAN_APP_SETTINGS_KEYS:
+        assert config.Settings.model_fields[key].default in ("true", "false")
 
 
 def test_patch_settings_rejects_unknown_key(client, tmp_db):

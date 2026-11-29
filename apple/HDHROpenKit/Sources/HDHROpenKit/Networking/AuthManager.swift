@@ -8,6 +8,9 @@ public final class AuthManager: ObservableObject {
     @Published public private(set) var isLoading = false
     @Published public private(set) var authError: String?
 
+    /// A stored session couldn't be checked, so it's neither restored nor rejected.
+    private var restoreInterrupted = false
+
     private let apiClient: APIClient
     private let tokenKey = "org.hdhropen.client.bearerToken"
     private let userIdKey = "org.hdhropen.client.userId"
@@ -27,6 +30,11 @@ public final class AuthManager: ObservableObject {
         }
         await registerDeviceIfNeeded()
 
+        await restoreUser()
+    }
+
+    private func restoreUser() async {
+        restoreInterrupted = false
         guard let token = loadKeychainString(key: tokenKey) else {
             return
         }
@@ -36,9 +44,18 @@ public final class AuthManager: ObservableObject {
             let user = try await apiClient.getCurrentUser()
             currentUser = user
             Log.auth.info("Restored session for user: \(user.name) (\(user.id))")
-        } catch {
-            Log.auth.warning("Session restore failed, clearing token: \(error.localizedDescription)")
+        } catch APIError.unauthorized {
+            // Unless the user logged in again while the request was running.
+            guard loadKeychainString(key: tokenKey) == token else { return }
+            Log.auth.warning("Stored session is no longer valid, clearing token")
             clearKeychain(key: tokenKey)
+            await apiClient.setBearerToken(nil)
+        } catch {
+            // The server may just be unreachable, so the token is kept for the
+            // next attempt (see fetchProfiles).
+            guard loadKeychainString(key: tokenKey) == token else { return }
+            Log.auth.warning("Session restore failed, will retry: \(error.localizedDescription)")
+            restoreInterrupted = true
             await apiClient.setBearerToken(nil)
         }
     }
@@ -68,6 +85,9 @@ public final class AuthManager: ObservableObject {
         do {
             let list = try await apiClient.listProfiles()
             profiles = list
+            if restoreInterrupted {
+                await restoreUser()
+            }
         } catch {
             authError = error.localizedDescription
             Log.auth.error("Failed to load profiles: \(error.localizedDescription)")
@@ -94,6 +114,7 @@ public final class AuthManager: ObservableObject {
                 }
                 await apiClient.setBearerToken(token)
             }
+            restoreInterrupted = false
             currentUser = loggedInUser
             Log.auth.info("Successfully logged in as \(loggedInUser.name)")
         } catch let APIError.unauthorized(detail) where detail.lowercased().contains("device") {
@@ -107,6 +128,7 @@ public final class AuthManager: ObservableObject {
                     }
                     await apiClient.setBearerToken(token)
                 }
+                restoreInterrupted = false
                 currentUser = loggedInUser
                 Log.auth.info("Successfully logged in as \(loggedInUser.name) after auto-registration")
                 return
@@ -120,6 +142,7 @@ public final class AuthManager: ObservableObject {
     }
 
     public func logout() async {
+        restoreInterrupted = false
         do {
             try await apiClient.logout()
         } catch {

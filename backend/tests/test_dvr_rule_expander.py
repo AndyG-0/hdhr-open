@@ -12,10 +12,15 @@ from app.dvr.builtin.rule_expander import (
     _keyword_matches,
     _match_airing,
     _title_matches,
+    cancel_airing,
     cleanup_expired_single_rules,
     expand_rules_sync,
     normalize_title,
+    remove_rule,
+    restore_airing,
+    update_rule,
 )
+from app.errors import ConflictError, NotFoundError
 from app.storage import db
 
 
@@ -848,3 +853,137 @@ def test_expand_rules_series_not_new_only_records_reruns(tmp_db):
     assert len(scheduled) == 2
     assert {s["episode_title"] for s in scheduled} == {"My First Day", "My Mentor"}
 
+
+
+def _series_airing(channel_id: str, start_ts: float, **overrides) -> dict:
+    return {
+        "channel_id": channel_id,
+        "source_provider": "xmltv",
+        "external_program_id": None,
+        "title": "Nightly Show",
+        "episode_title": "Episode A",
+        "season_number": 1,
+        "episode_number": 1,
+        "synopsis": None,
+        "start_ts": start_ts,
+        "end_ts": start_ts + 3600,
+        "original_air_date": None,
+        "image_url": None,
+        "is_new": 1,
+        "category": "Series",
+        **overrides,
+    }
+
+
+def _nightly_rule(rule_id: str = "rule_nightly", **overrides) -> None:
+    db.create_recording_rule(
+        {
+            "id": rule_id,
+            "provider": "builtin",
+            "type": "series",
+            "title": "Nightly Show",
+            "series_match_key": None,
+            "channel_id": "7.1",
+            **overrides,
+        }
+    )
+
+
+@pytest.fixture
+def cancelled_airing(tmp_db):
+    """A series rule whose one upcoming airing was cancelled."""
+    db.upsert_channel("ch7", "7.1", "KABC", True)
+    start = time.time() + 7200
+    db.upsert_guide_programs([_series_airing("ch7", start)])
+    _nightly_rule()
+    [row] = expand_rules_sync()
+    cancel_airing(row["id"])
+    return row
+
+
+def _by_status(status: str) -> list[dict]:
+    return db.list_scheduled_recordings(status)
+
+
+def test_a_cancelled_airing_is_not_scheduled_again(cancelled_airing):
+    assert expand_rules_sync() == []
+    assert [s["id"] for s in _by_status("cancelled")] == [cancelled_airing["id"]]
+    assert _by_status("scheduled") == []
+
+
+def test_another_rule_does_not_schedule_a_cancelled_airing(cancelled_airing):
+    _nightly_rule("rule_other", channel_id=None)
+    assert expand_rules_sync() == []
+
+
+def test_a_later_airing_of_a_cancelled_episode_still_records(cancelled_airing):
+    repeat = cancelled_airing["program_start_ts"] + 86400
+    db.upsert_guide_programs([_series_airing("ch7", repeat)])
+    assert [s["program_start_ts"] for s in expand_rules_sync()] == [repeat]
+
+
+def test_a_different_show_in_a_cancelled_slot_still_records(cancelled_airing):
+    _nightly_rule("rule_other", title="Special Report")
+    db.upsert_guide_programs(
+        [_series_airing("ch7", cancelled_airing["program_start_ts"] + 60, title="Special Report")]
+    )
+    assert "Special Report" in [s["title"] for s in expand_rules_sync()]
+
+
+def test_recording_just_a_cancelled_airing_overrides_the_cancellation(cancelled_airing):
+    start = cancelled_airing["program_start_ts"]
+    _nightly_rule("rule_single", type="single", series_match_key=str(int(start)))
+    assert [s["rule_id"] for s in expand_rules_sync()] == ["rule_single"]
+    with pytest.raises(ConflictError):
+        restore_airing(cancelled_airing["id"])
+
+
+def test_editing_a_rule_keeps_its_cancelled_airings(cancelled_airing):
+    update_rule("rule_nightly", end_padding_seconds=600)
+    assert expand_rules_sync() == []
+    assert _by_status("cancelled") != []
+
+
+def test_removing_a_rule_forgets_its_cancelled_airings(cancelled_airing):
+    remove_rule("rule_nightly")
+    assert db.list_scheduled_recordings() == []
+
+
+def test_restoring_an_airing_replaces_the_repeat_scheduled_instead(cancelled_airing):
+    repeat = cancelled_airing["program_start_ts"] + 86400
+    db.upsert_guide_programs([_series_airing("ch7", repeat)])
+    expand_rules_sync()
+    restore_airing(cancelled_airing["id"])
+    assert [s["id"] for s in _by_status("scheduled")] == [cancelled_airing["id"]]
+
+
+def test_cancelling_the_airing_of_a_single_rule_removes_the_rule(tmp_db):
+    db.upsert_channel("ch7", "7.1", "KABC", True)
+    start = time.time() + 7200
+    db.upsert_guide_programs([_series_airing("ch7", start)])
+    _nightly_rule(type="single", series_match_key=str(int(start)))
+    [row] = expand_rules_sync()
+    cancel_airing(row["id"])
+    assert db.get_recording_rule("rule_nightly") is None
+    assert db.list_scheduled_recordings() == []
+
+
+@pytest.mark.parametrize("status", ["in_progress", "completed", "missed"])
+def test_only_a_pending_airing_can_be_cancelled(cancelled_airing, status):
+    db.update_scheduled_recording_status(cancelled_airing["id"], status)
+    with pytest.raises(ConflictError):
+        cancel_airing(cancelled_airing["id"])
+    with pytest.raises(ConflictError):
+        restore_airing(cancelled_airing["id"])
+
+
+def test_an_airing_that_has_ended_cannot_be_restored(cancelled_airing):
+    with db.connection._connect() as conn:
+        conn.execute("UPDATE scheduled_recordings SET end_ts = ?", (time.time() - 1,))
+    with pytest.raises(ConflictError):
+        restore_airing(cancelled_airing["id"])
+
+
+def test_cancelling_an_unknown_airing_is_not_found(tmp_db):
+    with pytest.raises(NotFoundError):
+        cancel_airing("nope")

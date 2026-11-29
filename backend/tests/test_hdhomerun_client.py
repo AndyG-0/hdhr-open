@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import time
 
+import asyncssh
 import httpx
 import pytest
 import respx
 
 from app.integrations import hdhomerun_client
+from app.integrations.hdhomerun import recordings, ssh, tuner
 from app.storage import db
 from app.storage.cache import cache
 
@@ -360,8 +362,70 @@ async def test_fetch_dvr_recordings_handles_relative_storage_and_episodes_urls()
     assert recordings[0]["play_url"] == "/recorded/101_1"
 
 
+@pytest.mark.parametrize(
+    "storage_url, episodes_url",
+    [
+        ("http://elsewhere.local:50000/recorded_files.json", "/episodes.json"),
+        ("http://user@elsewhere.local:50000/recorded_files.json", "http://elsewhere.local:50000/episodes.json"),
+        ("//elsewhere.local:50000/recorded_files.json", "//elsewhere.local:50000/episodes.json"),
+        ("recorded_files.json", "episodes.json"),
+    ],
+)
+@respx.mock
+async def test_fetch_dvr_recordings_only_contacts_the_configured_dvr(storage_url, episodes_url):
+    respx.get("http://dvr.local:50000/discover.json").mock(
+        return_value=httpx.Response(200, json={"StorageURL": storage_url})
+    )
+    respx.get("http://dvr.local:50000/recorded_files.json").mock(
+        return_value=httpx.Response(200, json=[{"EpisodesURL": episodes_url}])
+    )
+    respx.get("http://dvr.local:50000/episodes.json").mock(
+        return_value=httpx.Response(200, json=[{"Title": "Episode 1"}])
+    )
+
+    recordings = await hdhomerun_client.fetch_dvr_recordings(DVR_SETTINGS)
+
+    assert [r["title"] for r in recordings] == ["Episode 1"]
+
+
+@pytest.mark.parametrize("url", ["file:///etc/passwd", "ftp://dvr.local/x", "http://dvr.local:notaport/x"])
+@respx.mock
+async def test_fetch_dvr_recordings_skips_urls_it_cannot_use(url):
+    respx.get("http://dvr.local:50000/discover.json").mock(
+        return_value=httpx.Response(200, json={"StorageURL": "/recorded_files.json"})
+    )
+    respx.get("http://dvr.local:50000/recorded_files.json").mock(
+        return_value=httpx.Response(200, json=[{"EpisodesURL": url}, {"Title": "Movie"}])
+    )
+
+    recordings = await hdhomerun_client.fetch_dvr_recordings(DVR_SETTINGS)
+
+    assert [r["title"] for r in recordings] == ["Movie"]
+
+
+@respx.mock
+async def test_trigger_dvr_sync_only_contacts_the_configured_dvr():
+    respx.get("http://dvr.local:50000/discover.json").mock(
+        return_value=httpx.Response(200, json={"StorageURL": "http://elsewhere.local/recorded_files.json"})
+    )
+    sync = respx.get("http://dvr.local/recorded_files.json").mock(return_value=httpx.Response(200))
+
+    await hdhomerun_client.trigger_dvr_sync(DVR_SETTINGS)
+
+    assert sync.called
+
+
+@respx.mock
+async def test_delete_dvr_recording_only_contacts_the_configured_dvr():
+    command = respx.post("http://dvr.local:50000/recorded/cmd").mock(return_value=httpx.Response(200))
+
+    await hdhomerun_client.delete_dvr_recording(DVR_SETTINGS, "http://elsewhere.local:50000/recorded/cmd?id=abc")
+
+    assert dict(command.calls.last.request.url.params) == {"id": "abc", "cmd": "delete", "rerecord": "0"}
+
+
 def test_build_getset_req_packet():
-    packet = hdhomerun_client._build_getset_req_packet("/tuner0/target", "none")
+    packet = tuner._build_getset_req_packet("/tuner0/target", "none")
     assert len(packet) > 8
     # Packet starts with big-endian type 0x0004
     assert packet[:2] == b"\x00\x04"
@@ -397,7 +461,7 @@ async def test_set_tuner_variable_success_with_mock_socket(monkeypatch):
 async def test_release_hardware_tuner_calls_channel_and_target(monkeypatch):
     from unittest.mock import AsyncMock
     mock_set = AsyncMock(return_value=True)
-    monkeypatch.setattr(hdhomerun_client, "set_tuner_variable", mock_set)
+    monkeypatch.setattr(tuner, "set_tuner_variable", mock_set)
 
     ok = await hdhomerun_client.release_hardware_tuner(TUNER_SETTINGS, 0)
     assert ok is True
@@ -431,7 +495,7 @@ async def test_fetch_dvr_ssh_clients_not_configured_skips_ssh(monkeypatch):
     from unittest.mock import AsyncMock
 
     connect_mock = AsyncMock()
-    monkeypatch.setattr(hdhomerun_client.asyncssh, "connect", connect_mock)
+    monkeypatch.setattr(asyncssh, "connect", connect_mock)
 
     clients = await hdhomerun_client.fetch_dvr_ssh_clients(DVR_SETTINGS)
     assert clients == []
@@ -451,8 +515,8 @@ async def test_fetch_dvr_ssh_clients_ss_format(monkeypatch):
     conn.close = MagicMock()
     conn.get_server_host_key = MagicMock(return_value=None)
     conn.wait_closed = AsyncMock()
-    monkeypatch.setattr(hdhomerun_client.asyncssh, "connect", AsyncMock(return_value=conn))
-    monkeypatch.setattr(hdhomerun_client, "resolve_hostname", AsyncMock(return_value="roku.local"))
+    monkeypatch.setattr(asyncssh, "connect", AsyncMock(return_value=conn))
+    monkeypatch.setattr(ssh, "resolve_hostname", AsyncMock(return_value="roku.local"))
 
     clients = await hdhomerun_client.fetch_dvr_ssh_clients(SSH_SETTINGS)
     assert clients == [{"ip": "192.168.1.50", "hostname": "roku.local"}]
@@ -478,8 +542,8 @@ async def test_fetch_dvr_ssh_clients_falls_back_to_lsof(monkeypatch):
     conn.close = MagicMock()
     conn.get_server_host_key = MagicMock(return_value=None)
     conn.wait_closed = AsyncMock()
-    monkeypatch.setattr(hdhomerun_client.asyncssh, "connect", AsyncMock(return_value=conn))
-    monkeypatch.setattr(hdhomerun_client, "resolve_hostname", AsyncMock(return_value=None))
+    monkeypatch.setattr(asyncssh, "connect", AsyncMock(return_value=conn))
+    monkeypatch.setattr(ssh, "resolve_hostname", AsyncMock(return_value=None))
 
     clients = await hdhomerun_client.fetch_dvr_ssh_clients(SSH_SETTINGS)
     assert clients == [{"ip": "192.168.1.51", "hostname": None}]
@@ -502,8 +566,8 @@ async def test_fetch_dvr_ssh_clients_falls_back_to_netstat(monkeypatch):
     conn.close = MagicMock()
     conn.get_server_host_key = MagicMock(return_value=None)
     conn.wait_closed = AsyncMock()
-    monkeypatch.setattr(hdhomerun_client.asyncssh, "connect", AsyncMock(return_value=conn))
-    monkeypatch.setattr(hdhomerun_client, "resolve_hostname", AsyncMock(return_value=None))
+    monkeypatch.setattr(asyncssh, "connect", AsyncMock(return_value=conn))
+    monkeypatch.setattr(ssh, "resolve_hostname", AsyncMock(return_value=None))
 
     clients = await hdhomerun_client.fetch_dvr_ssh_clients(SSH_SETTINGS)
     assert clients == [{"ip": "192.168.1.52", "hostname": None}]
@@ -514,7 +578,7 @@ async def test_fetch_dvr_ssh_clients_falls_back_to_netstat(monkeypatch):
 async def test_fetch_dvr_ssh_clients_swallows_connection_error(monkeypatch):
     from unittest.mock import AsyncMock
 
-    monkeypatch.setattr(hdhomerun_client.asyncssh, "connect", AsyncMock(side_effect=OSError("unreachable")))
+    monkeypatch.setattr(asyncssh, "connect", AsyncMock(side_effect=OSError("unreachable")))
 
     clients = await hdhomerun_client.fetch_dvr_ssh_clients(SSH_SETTINGS)
     assert clients == []
@@ -529,7 +593,7 @@ async def test_test_dvr_ssh_connection_success(monkeypatch):
     conn.close = MagicMock()
     conn.get_server_host_key = MagicMock(return_value=None)
     conn.wait_closed = AsyncMock()
-    monkeypatch.setattr(hdhomerun_client.asyncssh, "connect", AsyncMock(return_value=conn))
+    monkeypatch.setattr(asyncssh, "connect", AsyncMock(return_value=conn))
 
     result = await hdhomerun_client.test_dvr_ssh_connection(SSH_SETTINGS)
     assert "dvr.local" in result
@@ -543,7 +607,7 @@ async def test_test_dvr_ssh_connection_requires_configuration():
 async def test_test_dvr_ssh_connection_raises_on_unreachable_host(monkeypatch):
     from unittest.mock import AsyncMock
 
-    monkeypatch.setattr(hdhomerun_client.asyncssh, "connect", AsyncMock(side_effect=OSError("no route to host")))
+    monkeypatch.setattr(asyncssh, "connect", AsyncMock(side_effect=OSError("no route to host")))
 
     with pytest.raises(hdhomerun_client.HDHomeRunError):
         await hdhomerun_client.test_dvr_ssh_connection(SSH_SETTINGS)
@@ -781,12 +845,12 @@ def test_recording_ids_are_unique_when_program_id_repeats():
     first = {"ProgramID": "EP0001", "CmdURL": "http://dvr.local/recorded/cmd?id=aaa1", "Filename": "Show/a.mpg"}
     second = {"ProgramID": "EP0001", "CmdURL": "http://dvr.local/recorded/cmd?id=bbb2", "Filename": "Show/b.mpg"}
 
-    assert hdhomerun_client._recording_dict(first)["recording_id"] == "aaa1"
-    assert hdhomerun_client._recording_dict(second)["recording_id"] == "bbb2"
+    assert recordings._recording_dict(first)["recording_id"] == "aaa1"
+    assert recordings._recording_dict(second)["recording_id"] == "bbb2"
 
 
 def test_recording_id_fallback_order():
-    rid = hdhomerun_client._recording_id
+    rid = recordings._recording_id
     assert rid({"RecordingID": "r1", "CmdURL": "http://x/cmd?id=c1", "ProgramID": "p1"}) == "r1"
     assert rid({"CmdURL": "http://x/cmd?id=c1", "Filename": "a.mpg", "ProgramID": "p1"}) == "c1"
 
@@ -799,5 +863,5 @@ def test_recording_id_fallback_order():
 
 
 def test_play_url_fallback_still_uses_program_id():
-    rec = hdhomerun_client._recording_dict({"ProgramID": "EP0001", "Filename": "Show/a.mpg"})
+    rec = recordings._recording_dict({"ProgramID": "EP0001", "Filename": "Show/a.mpg"})
     assert rec["play_url"] == "/recorded/EP0001"
