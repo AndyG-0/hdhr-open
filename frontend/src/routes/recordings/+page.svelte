@@ -11,6 +11,7 @@
 		type RecordingRuleOptions,
 	} from '$lib/api';
 	import RecordingCard from '$lib/components/RecordingCard.svelte';
+	import UpcomingAirings from '$lib/components/UpcomingAirings.svelte';
 	import VirtualizedRecordingGrid from '$lib/components/VirtualizedRecordingGrid.svelte';
 	import { openPopoutPlayer } from '$lib/popout';
 	import HDHomeRunKeywordRuleDialog, {
@@ -825,6 +826,12 @@
 			</div>
 		{:else}
 			<p class="hint">{$_('hdhomerun.detail.no_scheduled_recordings')}</p>
+		{/if}
+		{#if serverFilter !== 'hdhomerun'}
+			<UpcomingAirings
+				rules={recordingRules}
+				onRulesChanged={async () => (recordingRules = await api.listRecordingRules())}
+			/>
 		{/if}
 	{/if}
 </div>

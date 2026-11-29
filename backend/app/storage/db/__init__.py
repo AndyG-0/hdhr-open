@@ -67,6 +67,7 @@ from .poster_cache import (
 )
 from .recordings import (
     add_series_watch_airing,
+    cancel_scheduled_recording,
     create_recording,
     create_recording_rule,
     delete_recording,
@@ -78,6 +79,7 @@ from .recordings import (
     get_hdhomerun_comskip_status_by_filename,
     get_recording,
     get_recording_rule,
+    get_scheduled_recording,
     list_completed_recordings,
     list_completed_recordings_for_rule,
     list_protected_recording_ids,
@@ -237,7 +239,9 @@ __all__ = [
     "prune_series_watch_airings",
     "upsert_scheduled_recording",
     "list_scheduled_recordings",
+    "cancel_scheduled_recording",
     "delete_scheduled_recordings_for_rule",
+    "get_scheduled_recording",
     "mark_scheduled_recording_in_progress",
     "requeue_scheduled_recording",
     "update_scheduled_recording_status",

@@ -360,7 +360,8 @@ async def bulk_delete_recordings(body: BulkDeleteRequest):
     return {"deleted": deleted, "failed": failed}
 
 
-from app.api import dvr_rules, dvr_streaming  # noqa: E402
+from app.api import dvr_rules, dvr_scheduled, dvr_streaming  # noqa: E402
 
 router.include_router(dvr_rules.router)
+router.include_router(dvr_scheduled.router)
 router.include_router(dvr_streaming.router)

@@ -184,9 +184,29 @@ def list_scheduled_recordings(status: str | None = None) -> list[dict[str, Any]]
     return [dict(row) for row in rows]
 
 
-def delete_scheduled_recordings_for_rule(rule_id: str) -> None:
+def get_scheduled_recording(scheduled_id: str) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM scheduled_recordings WHERE id = ?", (scheduled_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def cancel_scheduled_recording(scheduled_id: str) -> bool:
+    """Returns False when it is no longer pending."""
+    with _connect() as conn:
+        cur = conn.execute(
+            "UPDATE scheduled_recordings SET status = 'cancelled' WHERE id = ? AND status = 'scheduled'",
+            (scheduled_id,),
+        )
+    return cur.rowcount > 0
+
+
+def delete_scheduled_recordings_for_rule(rule_id: str, *, keep_cancelled: bool = False) -> None:
+    """Delete what a rule has pending and, unless `keep_cancelled`, what was
+    cancelled for it."""
     with _connect() as conn:
         conn.execute("DELETE FROM scheduled_recordings WHERE rule_id = ? AND status = 'scheduled'", (rule_id,))
+        if not keep_cancelled:
+            conn.execute("DELETE FROM scheduled_recordings WHERE rule_id = ? AND status = 'cancelled'", (rule_id,))
 
 
 def mark_scheduled_recording_in_progress(scheduled_id: str, recording_id: str) -> None:

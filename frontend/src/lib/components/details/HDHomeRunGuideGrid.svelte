@@ -6,8 +6,10 @@
 		HDHomeRunGuideEntry,
 		HDHomeRunRecording,
 		HDHomeRunRecordingRule,
+		ScheduledAiring,
 		RecordingRuleOptions,
 	} from '$lib/api';
+	import { findScheduledAiring, indexScheduledAirings } from '$lib/scheduled-airings';
 	import { buildRecordingRuleIndex, findMatchingRecordingRuleIndexed } from '$lib/recording-rules';
 	import { fallbackTooltipKey } from '$lib/recording-rule-actions';
 	import HDHomeRunGuideCellMenu from './HDHomeRunGuideCellMenu.svelte';
@@ -21,6 +23,8 @@
 		fullGuide: HDHomeRunFullGuideChannel[] | null;
 		recordingRules: HDHomeRunRecordingRule[];
 		activeRecordings?: HDHomeRunRecording[];
+		scheduledAirings?: ScheduledAiring[];
+		onSetAiringSkipped?: (airing: ScheduledAiring, skipped: boolean) => void;
 		pendingRuleIds: Set<string>;
 		favoriteChannels: Set<string>;
 		savingFavorite: boolean;
@@ -46,6 +50,8 @@
 		fullGuide,
 		recordingRules,
 		activeRecordings = [],
+		scheduledAirings = [],
+		onSetAiringSkipped,
 		pendingRuleIds,
 		favoriteChannels,
 		savingFavorite,
@@ -411,6 +417,16 @@
 		return findMatchingRecordingRuleIndexed(ruleIndex, channel.channel_number, airing);
 	}
 
+	const scheduledIndex = $derived(indexScheduledAirings(scheduledAirings));
+
+	function scheduledFor(airing: HDHomeRunGuideEntry, channel: HDHomeRunChannel): ScheduledAiring | null {
+		return findScheduledAiring(scheduledIndex, channel.channel_number, airing.start);
+	}
+
+	function isSkipped(airing: HDHomeRunGuideEntry, channel: HDHomeRunChannel): boolean {
+		return scheduledFor(airing, channel)?.status === 'cancelled';
+	}
+
 	// A capture in progress isn't necessarily tied to a recording rule — a
 	// user can promote a live-watch session straight to a standalone
 	// recording without ever creating one. Index actively-recording captures
@@ -508,7 +524,7 @@
 					channel,
 					airing,
 					isLive: isLive(airing),
-					isRecording: rule !== null || hasActiveRecording(airing, channel),
+					isRecording: (rule !== null && !isSkipped(airing, channel)) || hasActiveRecording(airing, channel),
 					isPending: rule !== null && pendingRuleIds.has(rule.RecordingRuleID),
 				});
 			}
@@ -918,6 +934,8 @@
 							<span class="cell-title">{cell.airing.title}</span>
 							{#if existingRule && pendingRuleIds.has(existingRule.RecordingRuleID)}
 								<span class="cell-live-badge cell-pending-badge">{$_('hdhomerun.detail.pending_recording_badge')}</span>
+							{:else if existingRule && isSkipped(cell.airing, channel)}
+								<span class="cell-live-badge cell-pending-badge">{$_('hdhomerun.detail.skipped_badge')}</span>
 							{:else if existingRule}
 								<span class="cell-live-badge">{$_('hdhomerun.tile.recording_badge')}</span>
 								{#if existingRule.fallback_reason || existingRule.FallbackReason}
@@ -989,6 +1007,13 @@
 			closeContextMenu();
 			ruleToCancelTarget = { ruleId, title };
 		}}
+		scheduledAiring={scheduledFor(menuState.airing, menuState.channel)}
+		onSetSkipped={onSetAiringSkipped
+			? (airing, skipped) => {
+					closeContextMenu();
+					onSetAiringSkipped(airing, skipped);
+				}
+			: undefined}
 		onClose={closeContextMenu}
 	/>
 {/if}

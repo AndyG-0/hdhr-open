@@ -7,6 +7,8 @@ const {
 	getNetworkIntegration,
 	updateNetworkIntegration,
 	listRecordingRules,
+	listScheduledAirings,
+	setAiringSkipped,
 	addHDHomeRunRecordingRule,
 	deleteHDHomeRunRecordingRule,
 	getDvrInfo,
@@ -26,6 +28,8 @@ const {
 	getNetworkIntegration: vi.fn(),
 	updateNetworkIntegration: vi.fn(),
 	listRecordingRules: vi.fn(),
+	listScheduledAirings: vi.fn(),
+	setAiringSkipped: vi.fn(),
 	addHDHomeRunRecordingRule: vi.fn(),
 	deleteHDHomeRunRecordingRule: vi.fn(),
 	getDvrInfo: vi.fn(),
@@ -72,6 +76,8 @@ vi.mock('$lib/api', () => ({
 		getNetworkIntegration,
 		updateNetworkIntegration,
 		listRecordingRules,
+		listScheduledAirings,
+		setAiringSkipped,
 		addHDHomeRunRecordingRule,
 		deleteHDHomeRunRecordingRule,
 		getDvrInfo,
@@ -147,6 +153,7 @@ describe('home +page.svelte (guide)', () => {
 		getHDHomeRunGuide.mockResolvedValue([]);
 		getNetworkIntegration.mockResolvedValue(integration());
 		listRecordingRules.mockResolvedValue([]);
+		listScheduledAirings.mockResolvedValue([]);
 		getDvrInfo.mockResolvedValue({ is_builtin: true });
 	});
 

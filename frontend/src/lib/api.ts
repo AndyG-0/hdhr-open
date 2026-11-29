@@ -179,6 +179,21 @@ export interface HDHomeRunRecordingRule {
 	paused?: boolean;
 }
 
+/** An airing the built-in DVR's rules are going to record, or that was skipped. */
+export interface ScheduledAiring {
+	id: string;
+	rule_id: string | null;
+	title: string;
+	episode_title: string | null;
+	season_number: number | null;
+	episode_number: number | null;
+	channel_number: string;
+	start: number;
+	record_start: number;
+	record_end: number;
+	status: 'scheduled' | 'in_progress' | 'cancelled';
+}
+
 export interface RecordingRuleOptions {
 	startPadding?: number;
 	endPadding?: number;
@@ -1122,6 +1137,9 @@ export const api = {
 		const qs = query.toString();
 		return getJSON<HDHomeRunRecording[]>(`/api/dvr/recordings${qs ? `?${qs}` : ''}`);
 	},
+	listScheduledAirings: () => getJSON<ScheduledAiring[]>('/api/dvr/scheduled'),
+	setAiringSkipped: (scheduledId: string, cancelled: boolean) =>
+		patchJSON<ScheduledAiring[]>(`/api/dvr/scheduled/${encodeURIComponent(scheduledId)}`, { cancelled }),
 	listRecordingRules: () => getJSON<HDHomeRunRecordingRule[]>('/api/dvr/recording-rules'),
 	getTunerStatus: () => getJSON<HDHomeRunTuner[]>('/api/tuner/status'),
 	getTunerInfo: () => getJSON<HDHomeRunTunerInfo>('/api/tuner/info'),

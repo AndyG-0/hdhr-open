@@ -295,6 +295,10 @@ class DVREngine:
     async def _start_scheduled(
         self, sched: dict[str, Any], ch_num: str, ch_name: str, settings: dict[str, Any], now: float
     ) -> None:
+        # Cancelled since the list was read?
+        current = await asyncio.to_thread(db.get_scheduled_recording, sched["id"])
+        if current is None or current["status"] != "scheduled":
+            return
         existing = await capture_pipeline.get_active_capture_by_channel(ch_num)
         if existing is not None and existing.scheduled_id and existing.scheduled_id != sched["id"]:
             if await self._should_wait_for(existing, sched, now):

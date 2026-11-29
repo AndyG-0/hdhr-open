@@ -5,6 +5,7 @@
 		type HDHomeRunFullGuideChannel,
 		type HDHomeRunRecording,
 		type HDHomeRunRecordingRule,
+		type ScheduledAiring,
 		type RecordingRuleOptions,
 	} from '$lib/api';
 	import HDHomeRunGuideGrid from '$lib/components/details/HDHomeRunGuideGrid.svelte';
@@ -160,6 +161,25 @@
 		}
 	}
 
+	let scheduledAirings = $state<ScheduledAiring[]>([]);
+
+	async function loadScheduledAirings() {
+		try {
+			scheduledAirings = await api.listScheduledAirings();
+		} catch {
+			// Non-critical — airings just can't be skipped from the grid.
+		}
+	}
+
+	async function setAiringSkipped(airing: ScheduledAiring, skipped: boolean) {
+		error = null;
+		try {
+			scheduledAirings = await api.setAiringSkipped(airing.id, skipped);
+		} catch (err) {
+			error = err instanceof Error && err.message ? err.message : get(_)('common.connection_save_error');
+		}
+	}
+
 	onMount(() => {
 		loadChannels();
 		loadGuide();
@@ -167,8 +187,12 @@
 		loadRecordingRules();
 		loadDvrInfo();
 		loadActiveRecordings();
-		const activeRecordingsInterval = setInterval(loadActiveRecordings, 30_000);
-		return () => clearInterval(activeRecordingsInterval);
+		loadScheduledAirings();
+		const pollInterval = setInterval(() => {
+			loadActiveRecordings();
+			loadScheduledAirings();
+		}, 30_000);
+		return () => clearInterval(pollInterval);
 	});
 
 	function buildPlaybackContext() {
@@ -290,7 +314,7 @@
 			});
 		}
 
-		await loadRecordingRules();
+		await Promise.all([loadRecordingRules(), loadScheduledAirings()]);
 
 		const confirmedIds = new Set(recordingRules.map((r) => r.RecordingRuleID));
 		const stillUnconfirmed = newlyCreated.filter((r) => !confirmedIds.has(r.RecordingRuleID));
@@ -404,6 +428,8 @@
 			{fullGuide}
 			recordingRules={displayedRecordingRules}
 			{activeRecordings}
+			{scheduledAirings}
+			onSetAiringSkipped={setAiringSkipped}
 			{pendingRuleIds}
 			{favoriteChannels}
 			{savingFavorite}
