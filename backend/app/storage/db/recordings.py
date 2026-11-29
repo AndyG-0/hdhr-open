@@ -184,9 +184,29 @@ def list_scheduled_recordings(status: str | None = None) -> list[dict[str, Any]]
     return [dict(row) for row in rows]
 
 
-def delete_scheduled_recordings_for_rule(rule_id: str) -> None:
+def get_scheduled_recording(scheduled_id: str) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM scheduled_recordings WHERE id = ?", (scheduled_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def cancel_scheduled_recording(scheduled_id: str) -> bool:
+    """Returns False when it is no longer pending."""
+    with _connect() as conn:
+        cur = conn.execute(
+            "UPDATE scheduled_recordings SET status = 'cancelled' WHERE id = ? AND status = 'scheduled'",
+            (scheduled_id,),
+        )
+    return cur.rowcount > 0
+
+
+def delete_scheduled_recordings_for_rule(rule_id: str, *, keep_cancelled: bool = False) -> None:
+    """Delete what a rule has pending and, unless `keep_cancelled`, what was
+    cancelled for it."""
     with _connect() as conn:
         conn.execute("DELETE FROM scheduled_recordings WHERE rule_id = ? AND status = 'scheduled'", (rule_id,))
+        if not keep_cancelled:
+            conn.execute("DELETE FROM scheduled_recordings WHERE rule_id = ? AND status = 'cancelled'", (rule_id,))
 
 
 def mark_scheduled_recording_in_progress(scheduled_id: str, recording_id: str) -> None:
@@ -239,6 +259,29 @@ def update_recording(recording_id: str, **fields: Any) -> None:
     # recordings while a recording is being actively watched.
     if set(fields.keys()) != {"last_heartbeat_at"}:
         cache.delete_prefix(_RECORDINGS_CACHE_PREFIX)
+
+
+def set_recording_protected(recording_id: str, protected: bool) -> list[str]:
+    """Keep a recording, and every other part of a resumed airing, from being
+    deleted automatically - or stop doing so. Returns the ids of those parts."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "UPDATE recordings SET protected = ? WHERE id = ? OR scheduled_recording_id = "
+            "(SELECT scheduled_recording_id FROM recordings WHERE id = ?) RETURNING id",
+            (int(protected), recording_id, recording_id),
+        ).fetchall()
+    cache.delete_prefix(_RECORDINGS_CACHE_PREFIX)
+    return [row["id"] for row in rows]
+
+
+def list_protected_recording_ids() -> set[str]:
+    """Includes parts of a protected airing recorded after it was protected."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id FROM recordings WHERE protected = 1 OR scheduled_recording_id IN "
+            "(SELECT scheduled_recording_id FROM recordings WHERE protected = 1)"
+        ).fetchall()
+    return {row["id"] for row in rows}
 
 
 def _escape_like(term: str) -> str:
@@ -343,7 +386,7 @@ def get_hdhomerun_comskip_status(recording_id: str) -> dict[str, Any] | None:
 def get_hdhomerun_comskip_status_by_filename(filename: str) -> dict[str, Any] | None:
     """Same as `get_hdhomerun_comskip_status`, matched on the DVR filename -
     finds rows written under an older recording-ID scheme (see
-    `hdhomerun_client._recording_id`) so the sweep can re-key them.
+    `hdhomerun.recordings._recording_id`) so the sweep can re-key them.
     """
     with _connect() as conn:
         row = conn.execute(

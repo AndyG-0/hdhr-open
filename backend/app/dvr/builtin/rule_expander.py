@@ -19,6 +19,7 @@ from typing import Any
 
 from app.config import resolve_guide_provider_priority
 from app.dvr.channel_list import split_channels
+from app.errors import ConflictError, NotFoundError
 from app.storage import db
 
 logger = logging.getLogger(__name__)
@@ -89,6 +90,8 @@ def _is_already_recorded_or_scheduled(
     by_rule_bucket: dict[tuple[str, int], list[dict[str, Any]]],
     by_season_episode: dict[tuple[str, int, int], dict[str, Any]],
     by_episode_title: dict[tuple[str, str], dict[str, Any]],
+    *,
+    ignore_cancelled: bool = False,
 ) -> bool:
     """Check if this airing is already scheduled or recorded, via the
     prebuilt lookup structures (see expand_rules_sync)."""
@@ -96,10 +99,13 @@ def _is_already_recorded_or_scheduled(
     # within +/-300s falls in the same or an adjacent bucket.
     b = _bucket(start_ts)
     for offset in (-1, 0, 1):
-        for s in by_channel_bucket.get((channel_id, b + offset), ()):
-            if abs(_airing_start(s) - start_ts) < _DEDUP_TOLERANCE_SECONDS:
-                return True
-        for s in by_rule_bucket.get((rule_id, b + offset), ()):
+        nearby = (*by_channel_bucket.get((channel_id, b + offset), ()), *by_rule_bucket.get((rule_id, b + offset), ()))
+        for s in nearby:
+            # Cancelling a show doesn't cancel what later replaces it in its slot.
+            if s.get("status") == "cancelled" and (
+                ignore_cancelled or normalize_title(s.get("title") or "") != normalize_title(title)
+            ):
+                continue
             if abs(_airing_start(s) - start_ts) < _DEDUP_TOLERANCE_SECONDS:
                 return True
 
@@ -249,7 +255,51 @@ def update_rule(rule_id: str, **fields: Any) -> None:
     """Change a rule and drop what it has pending, for the next expansion to redo."""
     with _expand_lock:
         db.update_recording_rule(rule_id, **fields)
-        db.delete_scheduled_recordings_for_rule(rule_id)
+        db.delete_scheduled_recordings_for_rule(rule_id, keep_cancelled=True)
+
+
+def _get_airing(scheduled_id: str) -> dict[str, Any]:
+    row = db.get_scheduled_recording(scheduled_id)
+    if row is None:
+        raise NotFoundError("Scheduled airing not found")
+    return row
+
+
+def cancel_airing(scheduled_id: str) -> None:
+    """Skip one airing and keep it skipped. Its rule still records the others;
+    a rule for this airing alone goes with it."""
+    with _expand_lock:
+        row = _get_airing(scheduled_id)
+        if row["status"] == "cancelled":
+            return
+        if not db.cancel_scheduled_recording(scheduled_id):
+            raise ConflictError("Only an upcoming airing can be cancelled")
+        rule = db.get_recording_rule(row["rule_id"]) if row.get("rule_id") else None
+        if rule and rule.get("type") == "single":
+            db.delete_recording_rule(rule["id"])
+            db.delete_scheduled_recordings_for_rule(rule["id"])
+
+
+def restore_airing(scheduled_id: str) -> None:
+    """Record a cancelled airing after all."""
+    with _expand_lock:
+        row = _get_airing(scheduled_id)
+        if row["status"] == "scheduled":
+            return
+        if row["status"] != "cancelled" or row["end_ts"] <= time.time():
+            raise ConflictError("Only an upcoming airing can be restored")
+        for other in db.list_scheduled_recordings():
+            if (
+                other["status"] in ("scheduled", "in_progress")
+                and other["channel_id"] == row["channel_id"]
+                and abs(_airing_start(other) - _airing_start(row)) < _DEDUP_TOLERANCE_SECONDS
+            ):
+                raise ConflictError("This airing is already scheduled by another rule")
+        # Redo what the rule has pending: a repeat may have taken this one's place.
+        if row.get("rule_id"):
+            db.delete_scheduled_recordings_for_rule(row["rule_id"], keep_cancelled=True)
+        db.update_scheduled_recording_status(scheduled_id, "scheduled")
+        _expand_rules_locked(DEFAULT_LOOKAHEAD_SECONDS)
 
 
 def _expand_rules_locked(lookahead_seconds: float) -> list[dict[str, Any]]:
@@ -285,11 +335,12 @@ def _expand_rules_locked(lookahead_seconds: float) -> list[dict[str, Any]]:
     # (which fires immediately on every startup, per engine.py's scheduler
     # registration) schedules a duplicate for the same still-airing episode,
     # stacking a second tuner grab on a surviving orphan, or silently
-    # undoing a manual force-terminate.
+    # undoing a manual force-terminate. "cancelled" is an airing the user
+    # skipped.
     existing_scheduled = [
         s
         for s in existing_scheduled_raw
-        if s.get("status") in ("scheduled", "in_progress", "completed", "interrupted", "failed")
+        if s.get("status") in ("scheduled", "in_progress", "completed", "interrupted", "failed", "cancelled")
     ]
     existing_recordings = db.list_completed_recordings()
 
@@ -371,6 +422,7 @@ def _expand_rules_locked(lookahead_seconds: float) -> list[dict[str, Any]]:
                     # the episode must not suppress it.
                     {} if rule_type == "single" else by_season_episode,
                     {} if rule_type == "single" else by_episode_title,
+                    ignore_cancelled=rule_type == "single",
                 ):
                     continue
 

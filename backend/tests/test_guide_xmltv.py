@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import gzip
+import threading
 import time
 from unittest.mock import AsyncMock
 from xml.etree import ElementTree
+
+import httpx
 
 from app.guide import xmltv as guide_xmltv
 from app.storage import db
@@ -410,3 +414,75 @@ async def test_refresh_parses_audio_subtitles_and_subtitle(tmp_db, monkeypatch):
     assert rows[0]["category"] == "news"
 
 
+
+
+# --- fetching the feed -----------------------------------------------------
+
+
+def _serve(monkeypatch, handler) -> None:
+    real_client = httpx.AsyncClient
+
+    def client(**kwargs):
+        return real_client(transport=httpx.MockTransport(handler), **kwargs)
+
+    monkeypatch.setattr(guide_xmltv.httpx, "AsyncClient", client)
+
+
+async def test_fetch_follows_redirects(monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/old.xml":
+            return httpx.Response(301, headers={"location": "https://feeds.example/new.xml"})
+        return httpx.Response(200, content=b"<tv><channel id='1'/></tv>")
+
+    _serve(monkeypatch, handler)
+
+    root = await guide_xmltv._fetch_xmltv_root("http://feeds.example/old.xml")
+
+    assert root is not None
+    assert root.find("channel") is not None
+
+
+async def test_fetch_gives_up_on_a_redirect_loop(monkeypatch):
+    _serve(monkeypatch, lambda r: httpx.Response(302, headers={"location": str(r.url)}))
+
+    assert await guide_xmltv._fetch_xmltv_root("http://feeds.example/guide.xml") is None
+
+
+async def test_fetch_rejects_a_feed_over_the_size_limit(monkeypatch):
+    """The limit is on the decoded size, so a small compressed body can't expand past it."""
+    body = gzip.compress(b"<tv>" + b" " * 10_000 + b"</tv>")
+    assert len(body) < 1000
+    monkeypatch.setattr(guide_xmltv, "MAX_FEED_BYTES", 1000)
+    _serve(monkeypatch, lambda _r: httpx.Response(200, content=body, headers={"content-encoding": "gzip"}))
+
+    assert await guide_xmltv._fetch_xmltv_root("http://feeds.example/guide.xml") is None
+
+
+async def test_fetch_accepts_a_feed_at_the_size_limit(monkeypatch):
+    body = b"<tv></tv>"
+    monkeypatch.setattr(guide_xmltv, "MAX_FEED_BYTES", len(body))
+    _serve(monkeypatch, lambda _r: httpx.Response(200, content=body))
+
+    assert await guide_xmltv._fetch_xmltv_root("http://feeds.example/guide.xml") is not None
+
+
+async def test_fetch_rejects_entity_expansion(monkeypatch):
+    body = b'<!DOCTYPE tv [<!ENTITY a "aaaa">]><tv>&a;</tv>'
+    _serve(monkeypatch, lambda _r: httpx.Response(200, content=body))
+
+    assert await guide_xmltv._fetch_xmltv_root("http://feeds.example/guide.xml") is None
+
+
+async def test_feed_is_parsed_off_the_event_loop(monkeypatch):
+    threads: list[int] = []
+    real = guide_xmltv.DefusedElementTree.fromstring
+
+    def spy(*args, **kwargs):
+        threads.append(threading.get_ident())
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(guide_xmltv.DefusedElementTree, "fromstring", spy)
+    _serve(monkeypatch, lambda _r: httpx.Response(200, content=b"<tv/>"))
+
+    assert await guide_xmltv._fetch_xmltv_root("http://feeds.example/guide.xml") is not None
+    assert threads and threads[0] != threading.get_ident()

@@ -7,17 +7,18 @@ IDs, fallback, commercial detection), see the [DVR Guide](dvr.md).
 ## First run
 
 The first time you open HDHR Open, the setup screen walks you through
-creating your household's first profile — this becomes the admin. A PIN is
-optional at this step but recommended once other household members get
-their own profiles.
+creating your household's first profile — this becomes the admin, and needs
+a PIN. Members' profiles can go without one.
 
 ## Signing in — "Who's watching?"
 
 HDHR Open uses PIN-protected household profiles rather than a single login:
 pick a profile, enter its PIN (if it has one), and you're in. Each browser
 session is tied to one device. An admin can add further profiles from the
-same screen; member profiles have reduced access compared to the admin
-role (e.g. settings that affect the whole household).
+same screen. Members share the household's recordings: they can watch,
+schedule and delete them like an admin can. Anything else that affects
+everyone is admin only: settings, profiles, guide refreshes, and channel and
+team favorites, which are one list for the whole household.
 
 ## The Guide
 

@@ -13,10 +13,9 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from fastapi import HTTPException
-
 from app import config
 from app.dvr.builtin.capture import capture_pipeline
+from app.errors import InvalidRequestError, NotFoundError
 from app.integrations import hdhomerun_client
 from app.storage import db
 
@@ -86,10 +85,7 @@ def resolve_target_media_url(
             # concatenate it onto http://{dvr_host}:{dvr_port}/, producing a
             # nonsensical URL that ffmpeg then fails to open with an opaque
             # 404. Raise a clear, specific error instead.
-            raise HTTPException(
-                status_code=404,
-                detail="Recording file no longer exists on disk",
-            )
+            raise NotFoundError("Recording file no longer exists on disk")
 
         # No local builtin-DVR row for this ID. If the client told us this is
         # a builtin recording, that's authoritative - never fall through to
@@ -103,15 +99,12 @@ def resolve_target_media_url(
         # hdhomerun_client.is_dvr_configured() is true, so if it's false here
         # this recording_id can't legitimately be one either.
         if provider == "builtin" or (provider is None and not hdhomerun_client.is_dvr_configured(settings)):
-            raise HTTPException(
-                status_code=404,
-                detail=f"Recording not found: {recording_id}",
-            )
+            raise NotFoundError(f"Recording not found: {recording_id}")
 
     try:
         return hdhomerun_client.resolve_recording_url(settings, url)
     except hdhomerun_client.HDHomeRunError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise InvalidRequestError(str(exc)) from exc
 
 
 def resolve_local_media_path_for_edl(

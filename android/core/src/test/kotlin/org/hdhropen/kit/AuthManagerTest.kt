@@ -1,8 +1,13 @@
 package org.hdhropen.kit
 
+import android.content.SharedPreferences
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -175,5 +180,71 @@ class AuthManagerTest {
         coEvery { apiClient.registerDevice() } returns DeviceRegisterResult(id = "dev-1", name = "Dev 1")
         authManager.restoreSession()
         assertNull(authManager.currentUser.value)
+    }
+
+    private val tokenKey = "org.hdhropen.client.bearerToken"
+    private val editor = mockk<SharedPreferences.Editor>(relaxed = true) {
+        every { remove(any()) } returns this
+    }
+
+    private fun managerWithStoredToken(): AuthManager {
+        val prefs = mockk<SharedPreferences>(relaxed = true) {
+            every { getString(any(), any()) } returns null
+            every { getString(tokenKey, any()) } returns "valid-token"
+            every { edit() } returns editor
+        }
+        return AuthManager(apiClient, storage = prefs)
+    }
+
+    @Test
+    fun testRestoreSessionClearsTokenOnUnauthorized() = runTest {
+        coEvery { apiClient.getCurrentUser() } throws APIError.Unauthorized("Invalid or revoked token")
+        val manager = managerWithStoredToken()
+
+        manager.restoreSession()
+
+        assertFalse(manager.isAuthenticated)
+        verify { editor.remove(tokenKey) }
+        verify { apiClient.bearerToken = null }
+    }
+
+    @Test
+    fun testRestoreSessionKeepsTokenOnOtherErrors() = runTest {
+        coEvery { apiClient.getCurrentUser() } throws IOException("Network down")
+        val manager = managerWithStoredToken()
+
+        manager.restoreSession()
+
+        assertFalse(manager.isAuthenticated)
+        verify(exactly = 0) { editor.remove(tokenKey) }
+    }
+
+    @Test
+    fun testFetchProfilesRetriesAnInterruptedRestore() = runTest {
+        val user = CurrentUser(id = "u1", name = "Alice")
+        coEvery { apiClient.getCurrentUser() } throws IOException("Network down") andThen user
+        coEvery { apiClient.listProfiles() } returns emptyList()
+        val manager = managerWithStoredToken()
+        manager.restoreSession()
+
+        manager.fetchProfiles()
+
+        assertEquals(user, manager.currentUser.value)
+    }
+
+    @Test
+    fun testRestoreSessionDoesNotSwallowCancellation() = runTest {
+        coEvery { apiClient.getCurrentUser() } throws CancellationException("gone")
+        val manager = managerWithStoredToken()
+
+        var cancelled = false
+        try {
+            manager.restoreSession()
+        } catch (e: CancellationException) {
+            cancelled = true
+        }
+
+        assertTrue(cancelled)
+        verify(exactly = 0) { editor.remove(tokenKey) }
     }
 }

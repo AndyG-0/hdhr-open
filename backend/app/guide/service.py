@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 SOURCE_PROVIDER = "hdhomerun_cloud"
 REFRESH_INTERVAL_SECONDS = 3600  # matches the previous fetch_full_guide TTL assumption
-QUERY_WINDOW_SECONDS = 14 * 24 * 3600  # matches hdhomerun_client._FULL_GUIDE_MAX_DAYS
+QUERY_WINDOW_SECONDS = 14 * 24 * 3600  # matches hdhomerun.guide._FULL_GUIDE_MAX_DAYS
 _JOB_ID = "guide_refresh_hdhomerun_cloud"
 _EPISODE_NUMBER_RE = re.compile(r"^(\d+)\.(\d+)$")
 
@@ -195,7 +195,7 @@ async def refresh_hdhomerun_guide() -> None:
     # New guide data just landed - retry any builtin rules that fell back
     # from the official DVR for lack of a resolvable SeriesID, in case this
     # refresh's wider window now covers the airing they need.
-    from app.api.dvr_rules import reconcile_hdhomerun_fallback_rules
+    from app.dvr.rule_engine import reconcile_hdhomerun_fallback_rules
 
     try:
         await reconcile_hdhomerun_fallback_rules()

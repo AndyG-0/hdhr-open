@@ -15,19 +15,16 @@ import logging
 import time
 import uuid
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from fastapi import HTTPException
-
-from app.api._dvr_shared import _get_hdhomerun_settings_safe
 from app.async_utils import run_in_background
 from app.dvr.builtin.rule_expander import expand_rules, remove_rule
 from app.dvr.channel_list import split_channels
+from app.dvr.rule_models import RecordingRuleCreateRequest
+from app.errors import InvalidRequestError
 from app.integrations import hdhomerun_client, hdhomerun_series_watch
+from app.integrations.hdhomerun_settings import get_hdhomerun_settings_or_empty
 from app.storage import db
-
-if TYPE_CHECKING:
-    from app.api.dvr_rules import RecordingRuleCreateRequest
 
 logger = logging.getLogger(__name__)
 
@@ -266,8 +263,8 @@ async def create_rule_with_fallback(
     the next engine when the preferred one rejects the rule. Returns the
     fallback_reason string if the rule ended up on a non-preferred engine
     (for the caller to surface as a response header), or None if it was
-    created on the first engine tried with no fallback. Raises HTTPException
-    for a request that no engine can satisfy.
+    created on the first engine tried with no fallback. Raises
+    InvalidRequestError for a request that no engine can satisfy.
     """
     preferred_server = payload.server if payload.server in ("builtin", "hdhomerun") else None
 
@@ -276,9 +273,7 @@ async def create_rule_with_fallback(
     # would make the rule over-record.
     is_keyword_rule = bool(payload.keyword_query) or payload.title_match_mode == "contains"
     if is_keyword_rule and preferred_server == "hdhomerun":
-        raise HTTPException(
-            status_code=400, detail="Keyword/contains-match rules are only supported by the builtin DVR"
-        )
+        raise InvalidRequestError("Keyword/contains-match rules are only supported by the builtin DVR")
 
     target_servers = [preferred_server] if preferred_server else (["builtin"] if is_keyword_rule else list(priority))
 
@@ -305,10 +300,7 @@ async def create_rule_with_fallback(
                     # pick just moves on to the next engine.
                     if not hdhomerun_series_watch.is_enabled():
                         if preferred_server == "hdhomerun":
-                            raise HTTPException(
-                                status_code=400,
-                                detail=hdhomerun_series_watch.FREE_TIER_SERIES_DISABLED_DETAIL,
-                            )
+                            raise InvalidRequestError(hdhomerun_series_watch.FREE_TIER_SERIES_DISABLED_DETAIL)
                         fallback_reason = hdhomerun_series_watch.FREE_TIER_SERIES_FALLBACK_REASON
                         continue
                     if series_id and series_id != "auto":
@@ -348,7 +340,7 @@ async def create_rule_with_fallback(
                     )
                     continue
             elif preferred_server == "hdhomerun":
-                raise HTTPException(status_code=400, detail="HDHomeRun DVR is not configured")
+                raise InvalidRequestError("HDHomeRun DVR is not configured")
 
         elif target_server == "builtin" or fallback_reason is not None:
             await create_builtin_recording_rule(
@@ -384,7 +376,7 @@ async def create_rule_with_fallback(
         )
         return fallback_reason
 
-    raise HTTPException(status_code=400, detail="No suitable DVR recording engine available")
+    raise InvalidRequestError("No suitable DVR recording engine available")
 
 
 async def attempt_migrate_builtin_fallback_rule(rule: dict[str, Any], settings: dict[str, Any]) -> bool:
@@ -473,7 +465,7 @@ async def reconcile_hdhomerun_fallback_rules() -> None:
     promoted to the official engine once the relevant airing's SeriesID
     actually shows up.
     """
-    settings = await _get_hdhomerun_settings_safe()
+    settings = await get_hdhomerun_settings_or_empty()
     if not (hdhomerun_client.is_dvr_configured(settings) or hdhomerun_client.is_tuner_configured(settings)):
         return
 

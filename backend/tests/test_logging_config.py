@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import logging
 
+import pytest
+
+from app import logging_config
 from app.logging_config import RequestIdFilter, request_id_ctx
 
 
@@ -27,8 +30,6 @@ def test_request_urls_are_not_logged(monkeypatch, tmp_path):
     every request URL at INFO."""
     import httpx
 
-    from app import logging_config
-
     monkeypatch.setattr(logging_config, "LOG_DIR", tmp_path)
     root = logging.getLogger()
     saved = root.handlers[:], root.level
@@ -43,3 +44,40 @@ def test_request_urls_are_not_logged(monkeypatch, tmp_path):
             if handler not in saved[0]:
                 handler.close()
         root.handlers, root.level = saved[0], saved[1]
+
+
+@pytest.mark.parametrize(
+    ("path", "logged"),
+    [
+        ("/api/hls/sess/tok123/playlist.m3u8", "/api/hls/sess/[redacted]/playlist.m3u8"),
+        ("/api/hls/sess/tok123/segment00000.ts?x=1", "/api/hls/sess/[redacted]/segment00000.ts?x=1"),
+        ("/api/hls/sess/tok123/heartbeat", "/api/hls/sess/[redacted]/heartbeat"),
+        ("/api/hls/sess/playlist.m3u8", "/api/hls/sess/playlist.m3u8"),
+        ("/api/hls/sess/playlist.m3u8?a=/b", "/api/hls/sess/playlist.m3u8?a=/b"),
+        ("/api/guide", "/api/guide"),
+    ],
+)
+def test_redact_path(path, logged):
+    assert logging_config.redact_path(path) == logged
+
+
+def test_uvicorn_access_log_leaves_out_cast_tokens(monkeypatch, tmp_path, caplog):
+    monkeypatch.setattr(logging_config, "LOG_DIR", tmp_path)
+    access = logging.getLogger("uvicorn.access")
+    root = logging.getLogger()
+    saved = root.handlers[:], root.level, access.filters[:]
+    try:
+        logging_config.configure_logging()
+        logging_config.configure_logging()
+        with caplog.at_level("INFO", logger="uvicorn.access"):
+            access.info(
+                '%s - "%s %s HTTP/%s" %d', "10.0.0.1:5", "GET", "/api/hls/sess/tok123/playlist.m3u8", "1.1", 200
+            )
+        logged = (tmp_path / "backend.log").read_text()
+        assert "/api/hls/sess/[redacted]/playlist.m3u8" in logged
+        assert "tok123" not in logged
+    finally:
+        for handler in root.handlers:
+            if handler not in saved[0]:
+                handler.close()
+        root.handlers, root.level, access.filters = saved[0], saved[1], saved[2]

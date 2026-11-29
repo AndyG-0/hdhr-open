@@ -122,6 +122,38 @@ final class AuthManagerTests: XCTestCase {
         XCTAssertNil(keychainGet(authTokenKeychainKey), "expired token should be purged from the keychain")
     }
 
+    func testRestoreSessionKeepsTokenWhenServerFails() async {
+        keychainSet(authTokenKeychainKey, "valid-token")
+        MockURLProtocol.handlers["/api/devices/register"] = (
+            Data("{\"id\":\"dev-1\",\"name\":\"Test Device\",\"is_new\":false}".utf8), 200
+        )
+        MockURLProtocol.handlers["/api/users/me"] = (Data("{\"detail\":\"starting up\"}".utf8), 503)
+
+        let manager = makeManager()
+        await manager.restoreSession()
+
+        XCTAssertFalse(manager.isAuthenticated)
+        XCTAssertEqual(keychainGet(authTokenKeychainKey), "valid-token")
+    }
+
+    func testFetchProfilesRetriesAnInterruptedRestore() async {
+        keychainSet(authTokenKeychainKey, "valid-token")
+        MockURLProtocol.handlers["/api/devices/register"] = (
+            Data("{\"id\":\"dev-1\",\"name\":\"Test Device\",\"is_new\":false}".utf8), 200
+        )
+        MockURLProtocol.handlers["/api/users/me"] = (Data("{\"detail\":\"starting up\"}".utf8), 503)
+        let manager = makeManager()
+        await manager.restoreSession()
+
+        MockURLProtocol.handlers["/api/users"] = (Data("[]".utf8), 200)
+        MockURLProtocol.handlers["/api/users/me"] = (
+            Data("{\"id\":\"u1\",\"name\":\"Alice\",\"avatar\":null,\"role\":\"member\",\"token\":null}".utf8), 200
+        )
+        await manager.fetchProfiles()
+
+        XCTAssertEqual(manager.currentUser?.id, "u1")
+    }
+
     // MARK: - registerDeviceIfNeeded
 
     func testRegisterDeviceIfNeededSuccessReturnsTrueAndStoresDeviceId() async {

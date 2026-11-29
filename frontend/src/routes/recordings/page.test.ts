@@ -5,10 +5,13 @@ const {
 	getDvrInfo,
 	listRecordings,
 	listRecordingRules,
+	listScheduledAirings,
+	setAiringSkipped,
 	getHDHomeRunChannels,
 	getNetworkIntegration,
 	deleteHDHomeRunRecordingRule,
 	deleteRecording,
+	setRecordingProtected,
 	findDuplicateRecordings,
 	bulkDeleteRecordings,
 	addHDHomeRunRecordingRule,
@@ -26,10 +29,13 @@ const {
 	getDvrInfo: vi.fn(),
 	listRecordings: vi.fn(),
 	listRecordingRules: vi.fn(),
+	listScheduledAirings: vi.fn(),
+	setAiringSkipped: vi.fn(),
 	getHDHomeRunChannels: vi.fn(),
 	getNetworkIntegration: vi.fn(),
 	deleteHDHomeRunRecordingRule: vi.fn(),
 	deleteRecording: vi.fn(),
+	setRecordingProtected: vi.fn(),
 	findDuplicateRecordings: vi.fn(),
 	bulkDeleteRecordings: vi.fn(),
 	addHDHomeRunRecordingRule: vi.fn(),
@@ -80,10 +86,13 @@ vi.mock('$lib/api', () => ({
 		getDvrInfo,
 		listRecordings,
 		listRecordingRules,
+		listScheduledAirings,
+		setAiringSkipped,
 		getHDHomeRunChannels,
 		getNetworkIntegration,
 		deleteHDHomeRunRecordingRule,
 		deleteRecording,
+		setRecordingProtected,
 		findDuplicateRecordings,
 		bulkDeleteRecordings,
 		addHDHomeRunRecordingRule,
@@ -131,6 +140,7 @@ describe('recordings +page.svelte', () => {
 		getDvrInfo.mockResolvedValue(null);
 		listRecordings.mockResolvedValue([]);
 		listRecordingRules.mockResolvedValue([]);
+		listScheduledAirings.mockResolvedValue([]);
 		getHDHomeRunChannels.mockResolvedValue({ channels: [channel], guide_available: true });
 		getNetworkIntegration.mockResolvedValue(integration());
 		getTunerInfo.mockResolvedValue(null);
@@ -235,6 +245,57 @@ describe('recordings +page.svelte', () => {
 
 		expect(deleteRecording).toHaveBeenCalledWith('rec-done');
 		await vi.waitFor(() => expect(screen.queryByText('Finished Show')).not.toBeInTheDocument());
+	});
+
+	it('protects and unprotects every part of a recording', async () => {
+		const part = (id: string) => ({
+			recording_id: id,
+			title: 'Finished Show',
+			channel_name: 'KDFW',
+			channel_number: '4.1',
+			start: nowSeconds() - 7200,
+			record_end: nowSeconds() - 3600,
+			is_dvr_file: true,
+			provider: 'builtin',
+			protected: false,
+		});
+		listRecordings.mockResolvedValue([part('part-1'), part('part-2'), { ...part('official'), provider: 'hdhomerun' }]);
+		setRecordingProtected.mockImplementation(async (_id: string, isProtected: boolean) => ({
+			recording_ids: ['part-1', 'part-2'],
+			protected: isProtected,
+		}));
+
+		render(PlayerHostHarness, { props: { page: Page } });
+		await vi.waitFor(() => expect(screen.getAllByRole('button', { name: 'Protect' })).toHaveLength(2));
+
+		await fireEvent.click(screen.getAllByRole('button', { name: 'Protect' })[0]);
+
+		expect(setRecordingProtected).toHaveBeenCalledWith('part-1', true);
+		await vi.waitFor(() => expect(screen.getAllByText(/Protected/)).toHaveLength(2));
+
+		await fireEvent.click(screen.getAllByRole('button', { name: 'Unprotect' })[1]);
+
+		expect(setRecordingProtected).toHaveBeenLastCalledWith('part-2', false);
+		await vi.waitFor(() => expect(screen.queryByText(/Protected/)).not.toBeInTheDocument());
+	});
+
+	it('shows an error when protecting fails', async () => {
+		listRecordings.mockResolvedValue([
+			{
+				recording_id: 'rec-done',
+				title: 'Finished Show',
+				channel_name: 'KDFW',
+				start: nowSeconds() - 7200,
+				record_end: nowSeconds() - 3600,
+				provider: 'builtin',
+			},
+		]);
+		setRecordingProtected.mockRejectedValue(new Error('Recording not found'));
+
+		render(PlayerHostHarness, { props: { page: Page } });
+		await fireEvent.click(await screen.findByRole('button', { name: 'Protect' }));
+
+		expect(await screen.findByText('Recording not found')).toBeInTheDocument();
 	});
 
 	it('removes duplicate recordings chosen in the duplicates modal', async () => {

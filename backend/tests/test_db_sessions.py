@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import sqlite3
+
 from app.storage import db
+from app.tokens import hash_token
 
 
 def _seed_user(user_id="alice"):
@@ -15,9 +18,19 @@ def test_create_then_get_session_round_trips(tmp_db):
     _seed_user()
     db.create_session("sess1", "alice", "2026-01-01T00:00:00Z", "2026-04-01T00:00:00Z")
     session = db.get_session("sess1")
-    assert session["id"] == "sess1"
+    assert session["id"] == hash_token("sess1")
     assert session["user_id"] == "alice"
     assert session["expires_at"] == "2026-04-01T00:00:00Z"
+
+
+def test_the_stored_id_is_not_a_usable_credential(tmp_db):
+    """A copy of the database must not let anyone resume a session."""
+    _seed_user()
+    db.create_session("sess1", "alice", "2026-01-01T00:00:00Z", "2026-04-01T00:00:00Z")
+    with sqlite3.connect(tmp_db) as conn:
+        (stored,) = conn.execute("SELECT id FROM sessions").fetchone()
+    assert stored != "sess1"
+    assert db.get_session(stored) is None
 
 
 def test_delete_session_removes_it(tmp_db):

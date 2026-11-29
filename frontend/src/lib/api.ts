@@ -179,6 +179,21 @@ export interface HDHomeRunRecordingRule {
 	paused?: boolean;
 }
 
+/** An airing the built-in DVR's rules are going to record, or that was skipped. */
+export interface ScheduledAiring {
+	id: string;
+	rule_id: string | null;
+	title: string;
+	episode_title: string | null;
+	season_number: number | null;
+	episode_number: number | null;
+	channel_number: string;
+	start: number;
+	record_start: number;
+	record_end: number;
+	status: 'scheduled' | 'in_progress' | 'cancelled';
+}
+
 export interface RecordingRuleOptions {
 	startPadding?: number;
 	endPadding?: number;
@@ -421,6 +436,8 @@ export interface HDHomeRunRecording {
 	is_dvr_file?: boolean;
 	provider?: 'builtin' | 'hdhomerun';
 	status?: string;
+	// Built-in DVR only: never deleted automatically.
+	protected?: boolean;
 }
 
 export interface HDHomeRunRecordingDuplicateGroup {
@@ -1097,6 +1114,10 @@ export const api = {
 		getJSON<HDHomeRunRecordingDuplicateGroup[]>('/api/dvr/recordings/duplicates'),
 	bulkDeleteRecordings: (recordingIds: string[]) =>
 		postJSON<BulkDeleteRecordingsResult>('/api/dvr/recordings/bulk-delete', { recording_ids: recordingIds }),
+	setRecordingProtected: (recordingId: string, isProtected: boolean) =>
+		patchJSON<{ recording_ids: string[]; protected: boolean }>(`/api/dvr/recordings/${recordingId}`, {
+			protected: isProtected,
+		}),
 	deleteRecording: (recordingId: string) => deleteJSON<{ status: string }>(`/api/dvr/recordings/${recordingId}`),
 	getHDHomeRunGuide: (start?: number, end?: number) => {
 		const params = new URLSearchParams();
@@ -1116,6 +1137,9 @@ export const api = {
 		const qs = query.toString();
 		return getJSON<HDHomeRunRecording[]>(`/api/dvr/recordings${qs ? `?${qs}` : ''}`);
 	},
+	listScheduledAirings: () => getJSON<ScheduledAiring[]>('/api/dvr/scheduled'),
+	setAiringSkipped: (scheduledId: string, cancelled: boolean) =>
+		patchJSON<ScheduledAiring[]>(`/api/dvr/scheduled/${encodeURIComponent(scheduledId)}`, { cancelled }),
 	listRecordingRules: () => getJSON<HDHomeRunRecordingRule[]>('/api/dvr/recording-rules'),
 	getTunerStatus: () => getJSON<HDHomeRunTuner[]>('/api/tuner/status'),
 	getTunerInfo: () => getJSON<HDHomeRunTunerInfo>('/api/tuner/info'),
@@ -1164,7 +1188,7 @@ export const api = {
 	loginUser: (id: string, pin?: string) => postJSON<CurrentUser>(`/api/users/${id}/login`, { pin }),
 	logoutUser: () => postJSON<{ status: string }>('/api/users/logout'),
 	currentUser: () => getJSON<CurrentUser>('/api/users/me'),
-	updateUser: (partial: { name?: string; avatar?: string; pin?: string }) =>
+	updateUser: (partial: { name?: string; avatar?: string; pin?: string; current_pin?: string }) =>
 		patchJSON<CurrentUser>('/api/users/me', partial),
 	deleteUser: () => deleteJSON<{ status: string }>('/api/users/me'),
 	getPreferences: () => getJSON<UserPreferences>('/api/users/me/preferences'),

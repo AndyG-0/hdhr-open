@@ -5,9 +5,7 @@ Built directly on `db.list_channels`/`db.list_guide_programs`/
 `db.resolve_guide_programs` and `tuner_allocator`, deliberately *not* on
 `app.api.guide`'s `get_channels()` — that route does a live, exception-
 raising tuner HTTP call (404s when no tuner is configured), and a tool must
-never raise. `row_to_airing` is imported from `app.api.guide` since it's
-stable, private shaping logic already used by three other guide/dvr call
-sites — duplicating it here would be worse than the minor layering smell.
+never raise.
 """
 
 from __future__ import annotations
@@ -18,10 +16,11 @@ import time
 from typing import Any
 
 from app.ai.tools.registry import ToolDefinition, register
-from app.api.guide import row_to_airing
 from app.config import resolve_guide_provider_priority
 from app.dvr.builtin.poster_lookup import CATEGORY_TYPES
 from app.dvr.builtin.tuner_allocator import tuner_allocator
+from app.guide.airings import row_to_airing
+from app.integrations.hdhomerun_settings import get_hdhomerun_settings_or_empty
 from app.storage import db
 
 _SEARCH_WINDOW_PAST_SECONDS = 3600
@@ -42,15 +41,6 @@ _MIN_FALLBACK_TOKEN_LENGTH = 3
 
 def _query_tokens(query: str) -> list[str]:
     return [chunk.strip() for chunk in _QUERY_SPLIT_RE.split(query) if chunk.strip()]
-
-
-async def get_hdhomerun_settings_or_empty() -> dict[str, Any]:
-    """Like `app.api._hdhomerun_settings.get_hdhomerun_settings`, but never
-    raises — returns `{}` (treated as "not configured" by every
-    `tuner_allocator`/`hdhomerun_client` call) instead of a 404, since a
-    tool must never raise for something as ordinary as "no tuner yet"."""
-    row = await asyncio.to_thread(db.get_network_integration, "hdhomerun")
-    return row["settings"] if row else {}
 
 
 async def _channels_and_resolved_airings(

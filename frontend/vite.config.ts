@@ -13,6 +13,27 @@ export default defineConfig({
 
 			// adapter-node builds a standalone Node server.
 			adapter: adapter(),
+
+			// Scripts get a per-response nonce. src/lib/server/security-headers.ts adds
+			// the directives that depend on where the backend is.
+			csp: {
+				mode: 'nonce',
+				directives: {
+					'default-src': ['self'],
+					// The Google Cast sender SDK, which loads the rest of itself over the
+					// page's own scheme.
+					'script-src': ['self', 'www.gstatic.com/cv/', 'www.gstatic.com/cast/', 'www.gstatic.com/eureka/'],
+					// The guide and recordings grids position rows with style attributes.
+					'style-src': ['self', 'unsafe-inline'],
+					// Artwork comes from whichever hosts the guide providers name.
+					'img-src': ['self', 'data:', 'blob:', 'http:', 'https:'],
+					'worker-src': ['self', 'blob:'],
+					'object-src': ['none'],
+					'base-uri': ['none'],
+					'form-action': ['self'],
+					'frame-ancestors': ['none'],
+				},
+			},
 		}),
 		svelteTesting(),
 	],

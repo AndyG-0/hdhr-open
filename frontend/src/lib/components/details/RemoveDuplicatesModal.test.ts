@@ -47,6 +47,18 @@ describe('RemoveDuplicatesModal', () => {
 		expect(screen.getByRole('button', { name: /Delete 2 recordings/ })).toBeTruthy();
 	});
 
+	it('cannot check a protected copy', () => {
+		const [group] = groups;
+		const [keep, dup1, dup2] = group.recordings;
+		renderModal({ groups: [{ ...group, recordings: [keep, { ...dup1, protected: true }, dup2] }] });
+		expect(checkboxes().map((c) => [c.checked, c.disabled])).toEqual([
+			[false, false],
+			[false, true],
+			[true, false],
+		]);
+		expect(screen.getByText('Protected')).toBeTruthy();
+	});
+
 	it('updates the count when a copy is unchecked', async () => {
 		renderModal();
 		await fireEvent.click(checkboxes()[1]);

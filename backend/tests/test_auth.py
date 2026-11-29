@@ -69,7 +69,7 @@ async def test_get_current_session_returns_the_session_when_valid(tmp_db):
 
     session = await auth.get_current_session(_FakeRequest({auth.SESSION_COOKIE_NAME: "sess1"}))
 
-    assert session["id"] == "sess1"
+    assert session["id"] == auth.hash_token("sess1")
     assert session["user_id"] == "alice"
 
 
