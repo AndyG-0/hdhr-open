@@ -282,3 +282,9 @@ async def get_current_admin(user: dict[str, Any] = Depends(get_current_user)) ->
 
 def session_expiry() -> str:
     return (datetime.now(UTC) + timedelta(seconds=SESSION_COOKIE_MAX_AGE)).isoformat()
+
+
+def may_control(owner_id: str | None, user: dict[str, Any]) -> bool:
+    """Whether `user` may act on a session started by `owner_id`. Admins may
+    act on anyone's, so a stuck tuner can be freed."""
+    return owner_id is None or owner_id == user["id"] or user["role"] == "admin"

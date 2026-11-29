@@ -10,7 +10,8 @@ and tears a session down early on request.
 Two parallel sets of GET routes serve the same playlist/segment files under
 different auth:
 - `/{session_id}/playlist.m3u8` and `/{session_id}/{name}` require the
-  normal `get_current_user` session cookie/bearer auth — used by native
+  normal `get_current_user` session cookie/bearer auth from whoever started
+  the session (or an admin) — used by native
   Apple playback and by the *sender* (browser tab, Android app) itself.
 - `/{session_id}/{cast_token}/playlist.m3u8` and
   `/{session_id}/{cast_token}/{name}` are gated by `verify_cast_token`
@@ -27,20 +28,24 @@ different auth:
 from __future__ import annotations
 
 import hmac
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 
 from app import hls_streaming
-from app.auth import get_current_user
+from app.auth import get_current_user, may_control
 
 router = APIRouter(prefix="/api/hls", tags=["hls"])
 
 
-async def _get_session_or_404(session_id: str) -> hls_streaming.HLSSession:
-    session = await hls_streaming.touch(session_id)
-    if session is None:
+async def _own_session(
+    session_id: str, user: dict[str, Any] = Depends(get_current_user)
+) -> hls_streaming.HLSSession:
+    session = await hls_streaming.get(session_id)
+    if session is None or not may_control(session.user_id, user):
         raise HTTPException(status_code=404, detail="HLS session not found")
+    await hls_streaming.touch(session_id)
     return session
 
 
@@ -73,24 +78,26 @@ def _segment_response(session: hls_streaming.HLSSession, name: str) -> FileRespo
     return FileResponse(segment_path, media_type="video/mp2t")
 
 
-@router.get("/{session_id}/playlist.m3u8", dependencies=[Depends(get_current_user)])
-async def get_playlist(session_id: str):
-    return _playlist_response(await _get_session_or_404(session_id))
+@router.get("/{session_id}/playlist.m3u8")
+async def get_playlist(session: hls_streaming.HLSSession = Depends(_own_session)):
+    return _playlist_response(session)
 
 
-@router.get("/{session_id}/{name}", dependencies=[Depends(get_current_user)])
-async def get_segment(session_id: str, name: str):
-    return _segment_response(await _get_session_or_404(session_id), name)
+@router.get("/{session_id}/{name}")
+async def get_segment(name: str, session: hls_streaming.HLSSession = Depends(_own_session)):
+    return _segment_response(session, name)
 
 
-@router.post("/{session_id}/heartbeat", dependencies=[Depends(get_current_user)])
-async def heartbeat(session_id: str):
-    await _get_session_or_404(session_id)
+@router.post("/{session_id}/heartbeat")
+async def heartbeat(session: hls_streaming.HLSSession = Depends(_own_session)):
     return Response(status_code=204)
 
 
-@router.post("/{session_id}/stop", dependencies=[Depends(get_current_user)])
-async def stop_session(session_id: str):
+@router.post("/{session_id}/stop")
+async def stop_session(session_id: str, user: dict[str, Any] = Depends(get_current_user)):
+    session = await hls_streaming.get(session_id)
+    if session is not None and not may_control(session.user_id, user):
+        raise HTTPException(status_code=404, detail="HLS session not found")
     await hls_streaming.teardown_session(session_id)
     return Response(status_code=204)
 

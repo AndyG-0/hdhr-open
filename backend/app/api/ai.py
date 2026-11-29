@@ -35,6 +35,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.ai.tools import registry
+from app.api.network_settings import AIUpdate
 from app.auth import get_current_admin, get_current_user
 from app.integrations.ai import (
     ChatMessage,
@@ -241,7 +242,7 @@ def _sse(payload: dict[str, Any]) -> str:
 
 
 async def _run_chat(
-    messages: list[ChatMessage], *, ai_settings: dict[str, Any], context: dict[str, Any]
+    messages: list[ChatMessage], *, ai_settings: dict[str, Any], context: dict[str, Any], user_id: str
 ) -> AsyncIterator[str]:
     provider = ai_settings.get("provider", "openai")
     api_key = ai_settings.get("api_key", "")
@@ -294,7 +295,9 @@ async def _run_chat(
         for call in tool_calls:
             yield _sse({"type": "tool_call", "id": call.id, "tool": call.name, "arguments": call.arguments})
             yield _sse({"type": "tool_status", "tool": call.name, "status": "running"})
-            dispatch_result = await registry.dispatch(call.name, call.arguments, ai_settings=ai_settings)
+            dispatch_result = await registry.dispatch(
+                call.name, call.arguments, ai_settings=ai_settings, user_id=user_id
+            )
 
             if dispatch_result.kind == "result":
                 yield _sse({"type": "tool_status", "tool": call.name, "status": "done"})
@@ -328,8 +331,8 @@ async def _run_chat(
 
 
 @router.post("/test-connection")
-async def test_ai_connection(payload: dict[str, Any], admin: dict[str, Any] = Depends(get_current_admin)):
-    ai_settings = await _get_ai_settings(payload)
+async def test_ai_connection(payload: AIUpdate, admin: dict[str, Any] = Depends(get_current_admin)):
+    ai_settings = await _get_ai_settings(payload.model_dump(exclude_unset=True))
     provider = ai_settings.get("provider", "openai")
     api_key = ai_settings.get("api_key", "")
     base_url = ai_settings.get("base_url") or None
@@ -352,8 +355,8 @@ async def test_ai_connection(payload: dict[str, Any], admin: dict[str, Any] = De
 
 
 @router.post("/list-models")
-async def list_ai_models(payload: dict[str, Any], admin: dict[str, Any] = Depends(get_current_admin)):
-    ai_settings = await _get_ai_settings(payload)
+async def list_ai_models(payload: AIUpdate, admin: dict[str, Any] = Depends(get_current_admin)):
+    ai_settings = await _get_ai_settings(payload.model_dump(exclude_unset=True))
     provider = ai_settings.get("provider", "openai")
     api_key = ai_settings.get("api_key", "")
     base_url = ai_settings.get("base_url") or None
@@ -375,18 +378,21 @@ async def list_ai_models(payload: dict[str, Any], admin: dict[str, Any] = Depend
 
 
 @router.post("/chat")
-async def chat(payload: ChatRequest) -> StreamingResponse:
+async def chat(payload: ChatRequest, user: dict[str, Any] = Depends(get_current_user)) -> StreamingResponse:
     ai_settings = await _get_ai_settings()
     messages = _parse_messages(payload.messages)
     return StreamingResponse(
-        _run_chat(messages, ai_settings=ai_settings, context=payload.context or {}), media_type="text/event-stream"
+        _run_chat(messages, ai_settings=ai_settings, context=payload.context or {}, user_id=user["id"]),
+        media_type="text/event-stream",
     )
 
 
 @router.post("/actions/{action_id}/confirm")
-async def confirm_ai_action(action_id: str) -> dict[str, Any]:
+async def confirm_ai_action(
+    action_id: str, user: dict[str, Any] = Depends(get_current_user)
+) -> dict[str, Any]:
     ai_settings = await _get_ai_settings()
-    result = await registry.execute_pending_action(action_id, ai_settings=ai_settings)
+    result = await registry.execute_pending_action(action_id, ai_settings=ai_settings, user_id=user["id"])
     if result.kind == "error":
         if result.error and result.error.endswith("is not enabled"):
             raise HTTPException(status_code=403, detail=result.error)
@@ -397,6 +403,8 @@ async def confirm_ai_action(action_id: str) -> dict[str, Any]:
 
 
 @router.post("/actions/{action_id}/cancel")
-async def cancel_ai_action(action_id: str) -> dict[str, Any]:
-    registry.clear_pending_action(action_id)
+async def cancel_ai_action(
+    action_id: str, user: dict[str, Any] = Depends(get_current_user)
+) -> dict[str, Any]:
+    registry.clear_pending_action(action_id, user_id=user["id"])
     return {"ok": True}

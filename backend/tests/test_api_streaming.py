@@ -370,6 +370,29 @@ def test_stream_channel_hls_falls_back_to_raw_url_when_no_capture(client, tmp_db
     # so `title` must still be present even with no capture behind it.
     assert body["title"]
     assert create_session_mock.await_args.kwargs["stdin_pipe"] is False
+    assert create_session_mock.await_args.kwargs["user_id"] == "u1"
+
+
+def test_stream_channel_hls_ends_the_session_when_its_recording_is_gone(client, tmp_db, tmp_path, monkeypatch):
+    """The client never learns the session id, so nothing else would stop it."""
+    _configure_tuner("software")
+    video_file = tmp_path / "live.ts"
+    video_file.write_bytes(b"x" * 64_000)
+    capture_pipeline._active_captures["rec_gone"] = _make_active_capture("rec_gone", "4.1", video_file)
+    monkeypatch.setattr(watch, "start_fallback_capture", AsyncMock(return_value="rec_gone"))
+    monkeypatch.setattr(watch, "release_fallback_capture", AsyncMock())
+
+    async def _fake_create_session(*args, **kwargs):
+        kwargs["on_process_spawned"](MagicMock())
+        return MagicMock(session_id=args[0])
+
+    teardown = AsyncMock()
+    monkeypatch.setattr(streaming_api.hls_streaming, "create_session", _fake_create_session)
+    monkeypatch.setattr(streaming_api.hls_streaming, "teardown_session", teardown)
+    monkeypatch.setattr(streaming_api, "pump_tail_follow", AsyncMock(return_value=None))
+
+    assert client.post("/api/streaming/hls/4.1").status_code == 404
+    teardown.assert_awaited_once()
 
 
 def test_stream_channel_hls_releases_fallback_capture_when_create_session_fails(client, tmp_db, tmp_path, monkeypatch):

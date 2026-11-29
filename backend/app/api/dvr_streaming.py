@@ -17,13 +17,14 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from app import hls_streaming, media_probe, transcoding
 from app.api._hdhomerun_settings import get_hdhomerun_settings
 from app.async_utils import drain_stderr_tail, run_in_background, terminate_process
+from app.auth import get_current_user
 from app.dvr import edl_parser
 from app.dvr.builtin.capture import ActiveCapture, capture_pipeline
 from app.dvr.builtin.tail_follow import pump_tail_follow
@@ -447,7 +448,9 @@ class RecordingStreamHLSRequest(BaseModel):
 
 
 @router.post("/recording-stream-hls")
-async def stream_recording_hls(body: RecordingStreamHLSRequest, request: Request):
+async def stream_recording_hls(
+    body: RecordingStreamHLSRequest, request: Request, user: dict[str, Any] = Depends(get_current_user)
+):
     """HLS entry point for native (Apple) clients and Google Cast senders -
     the primary playback path (see PlayerViewModel.playChannel). Unlike
     /recording-stream, this always transcodes: AVFoundation (iOS/tvOS's only
@@ -558,6 +561,7 @@ async def stream_recording_hls(body: RecordingStreamHLSRequest, request: Request
             on_process_spawned=_start_pump,
             min_segments=1 if active_capture is None else hls_streaming.HLS_READY_MIN_SEGMENTS,
             cast_token=cast_token,
+            user_id=user["id"],
         )
     except hls_streaming.HLSStartupError as exc:
         if pump_stop_event is not None:

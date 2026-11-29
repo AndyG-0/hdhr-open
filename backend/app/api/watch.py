@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from app.api._hdhomerun_settings import get_hdhomerun_settings
 from app.api.dvr import _format_builtin_recording
-from app.auth import get_current_user
+from app.auth import get_current_user, may_control
 from app.dvr.builtin import watch
 from app.integrations import hdhomerun_client
 from app.storage import db
@@ -39,7 +39,7 @@ async def start_watch(
 
     client_ip = request.client.host if request.client else None
     user_id = user.get("id")
-    user_name = user.get("display_name") or user.get("username") or user.get("id")
+    user_name = user.get("name") or user_id
 
     result = await watch.start_watch(
         channel_number,
@@ -61,14 +61,21 @@ async def start_watch(
     return body
 
 
-@router.post("/{session_id}/heartbeat", status_code=204)
+async def _require_own_session(session_id: str, user: dict[str, Any] = Depends(get_current_user)) -> None:
+    """Unknown ids pass through: each route has its own answer for those."""
+    session = await watch.get_watch_session(session_id)
+    if session is not None and not may_control(session.user_id, user):
+        raise HTTPException(status_code=404, detail="Watch session not found")
+
+
+@router.post("/{session_id}/heartbeat", status_code=204, dependencies=[Depends(_require_own_session)])
 async def heartbeat_watch(session_id: str):
     ok = await watch.heartbeat_watch(session_id)
     if not ok:
         raise HTTPException(status_code=404, detail="Watch session not found")
 
 
-@router.post("/{session_id}/stop", status_code=204)
+@router.post("/{session_id}/stop", status_code=204, dependencies=[Depends(_require_own_session)])
 async def stop_watch(session_id: str):
     await watch.stop_watch(session_id)
 
@@ -85,7 +92,7 @@ class PromoteWatchRequest(BaseModel):
     end_ts: float | None = None
 
 
-@router.post("/{session_id}/promote")
+@router.post("/{session_id}/promote", dependencies=[Depends(_require_own_session)])
 async def promote_watch(session_id: str, payload: PromoteWatchRequest):
     settings = await get_hdhomerun_settings()
     recording_id = await watch.promote_watch(
