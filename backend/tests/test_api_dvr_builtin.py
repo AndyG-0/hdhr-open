@@ -866,8 +866,9 @@ async def test_reconcile_hdhomerun_fallback_rules_redirects_to_series_watch_on_f
 
     # A free account's auto-record API would silently accept-but-never-execute
     # this, so reconciliation must not call it directly - it should instead
-    # hand off to a local hdhomerun_series_watch row.
-    assert not mock_add.called
+    # hand off to a local hdhomerun_series_watch row, which schedules single
+    # airings (in the background, so maybe not yet).
+    assert all(call.args[1].get("date_time") for call in mock_add.call_args_list)
 
     assert db.list_recording_rules(provider="builtin") == []
     watch_rules = db.list_recording_rules(provider="hdhomerun_series_watch")
