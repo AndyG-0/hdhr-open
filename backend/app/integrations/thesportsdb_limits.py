@@ -20,6 +20,7 @@ from collections import deque
 from dataclasses import asdict, dataclass
 from datetime import UTC
 from email.utils import parsedate_to_datetime
+from functools import lru_cache
 from typing import Literal
 
 from app.storage import db
@@ -40,6 +41,7 @@ _REFUSED_SECONDS, _MAX_REFUSED_SECONDS = 300, 3600
 _UNAVAILABLE_SECONDS, _MAX_UNAVAILABLE_SECONDS = 30, 600
 _MAX_RETRY_AFTER_SECONDS = 24 * 3600
 _SETTING = "thesportsdb_pauses"
+_KEY_ID_ITERATIONS = 210_000
 
 
 class BusyError(Exception):
@@ -99,8 +101,10 @@ def is_busy(use: Use) -> bool:
     return _delay(use) > 0
 
 
+@lru_cache(maxsize=16)
 def _key_id(key: str) -> str:
-    return hashlib.sha256(key.encode()).hexdigest()[:16]
+    # Saved, and keys are short enough to be guessed from a fast hash.
+    return hashlib.pbkdf2_hmac("sha256", key.encode(), _SETTING.encode(), _KEY_ID_ITERATIONS).hex()[:16]
 
 
 async def _load() -> dict[str, Pause]:
