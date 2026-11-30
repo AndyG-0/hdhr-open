@@ -10,6 +10,7 @@ few fields their screens use (see `_MEMBER_FIELDS`).
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,7 +18,8 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
 from app.auth import get_current_admin, get_current_user
-from app.integrations import hdhomerun_client, schedules_direct
+from app.guide import xmltv
+from app.integrations import espn, hdhomerun_client, health, schedules_direct, thesportsdb, tmdb
 from app.storage.db import (
     NETWORK_INTEGRATION_SECRET_KEYS,
     get_network_integration,
@@ -61,6 +63,12 @@ KNOWN_INTEGRATION_TYPES: dict[str, dict[str, Any]] = {
     },
     "tmdb": {
         "name": "TMDB",
+        "defaults": {
+            "api_key": "",
+        },
+    },
+    "thesportsdb": {
+        "name": "TheSportsDB",
         "defaults": {
             "api_key": "",
         },
@@ -136,6 +144,15 @@ class TmdbUpdate(_Update):
     api_key: Text = ""
 
 
+class ThesportsdbUpdate(_Update):
+    # Blank means the public free key.
+    api_key: Text = ""
+
+
+class EspnTest(_Update):
+    """ESPN has no settings."""
+
+
 class AIUpdate(_Update):
     provider: Literal["openai", "ollama", "custom", "anthropic", "gemini"] = "openai"
     api_key: Text = ""
@@ -151,6 +168,7 @@ _UPDATE_MODELS: dict[str, type[_Update]] = {
     "schedules_direct": SchedulesDirectUpdate,
     "xmltv": XmltvUpdate,
     "tmdb": TmdbUpdate,
+    "thesportsdb": ThesportsdbUpdate,
     "ai": AIUpdate,
 }
 
@@ -195,6 +213,12 @@ async def list_all_network_settings(user: dict[str, Any] = Depends(get_current_u
     ]
 
 
+@router.get("/health")
+async def get_services_health(admin: dict[str, Any] = Depends(get_current_admin)):
+    """Which outside services answered when they were last used."""
+    return health.snapshot()
+
+
 @router.get("/{type}")
 async def get_network_settings(type: str, user: dict[str, Any] = Depends(get_current_user)):
     info = KNOWN_INTEGRATION_TYPES.get(type)
@@ -223,6 +247,7 @@ async def update_network_settings(
     merged = await asyncio.to_thread(
         update_network_integration, type, info["name"], changes, defaults=info["defaults"]
     )
+    health.forget(type)
     return {"id": type, "type": type, "name": info["name"], "settings": _mask(merged)}
 
 
@@ -280,6 +305,35 @@ async def test_hdhomerun_recordings_mount(
     except hdhomerun_client.HDHomeRunError as exc:
         return {"ok": False, "detail": None, "error": exc.detail}
     return {"ok": True, "detail": detail, "error": None}
+
+
+async def _test_result(test: Awaitable[str], *errors: type[Exception]) -> dict[str, Any]:
+    try:
+        detail = await test
+    except errors as exc:
+        return {"ok": False, "detail": None, "error": str(exc)}
+    return {"ok": True, "detail": detail, "error": None}
+
+
+@router.post("/tmdb/test-connection")
+async def test_tmdb_connection(payload: TmdbUpdate, admin: dict[str, Any] = Depends(get_current_admin)):
+    return await _test_result(tmdb.test_connection(payload.api_key), tmdb.TMDBError)
+
+
+@router.post("/thesportsdb/test-connection")
+async def test_thesportsdb_connection(payload: ThesportsdbUpdate, admin: dict[str, Any] = Depends(get_current_admin)):
+    return await _test_result(thesportsdb.test_connection(payload.api_key), thesportsdb.SportsDBError)
+
+
+@router.post("/espn/test-connection")
+async def test_espn_connection(payload: EspnTest, admin: dict[str, Any] = Depends(get_current_admin)):
+    return await _test_result(espn.test_connection(), espn.EspnError)
+
+
+@router.post("/xmltv/test-connection")
+async def test_xmltv_connection(payload: XmltvUpdate, admin: dict[str, Any] = Depends(get_current_admin)):
+    url = payload.url if "url" in payload.model_fields_set else None
+    return await _test_result(xmltv.test_connection(url), xmltv.XMLTVError)
 
 
 async def _get_schedules_direct_token(candidate_payload: dict[str, Any] | None = None) -> str:

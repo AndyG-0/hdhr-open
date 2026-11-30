@@ -27,6 +27,8 @@
 		onSelectCaptionTrack: (track: 1 | 2) => void;
 		onToggleCaptions: () => void;
 		onTogglePlaybackInfo: () => void;
+		// Only for recordings that can be trimmed.
+		onTrim?: () => void;
 		onQualityChange?: (quality: 'auto' | 'high' | 'medium' | 'low') => void;
 		onClose: () => void;
 	}
@@ -49,6 +51,7 @@
 		onSelectCaptionTrack,
 		onToggleCaptions,
 		onTogglePlaybackInfo,
+		onTrim,
 		onQualityChange,
 		onClose,
 	}: Props = $props();
@@ -169,6 +172,19 @@
 						{$_('player.playback_info', { default: 'Playback Info / Stats' })}
 					</span>
 				</button>
+
+				{#if onTrim}
+					<button
+						type="button"
+						class="menu-item"
+						onclick={() => {
+							onTrim();
+							showMenu = false;
+						}}
+					>
+						<span>{$_('player.trim.menu')}</span>
+					</button>
+				{/if}
 
 				<button
 					type="button"

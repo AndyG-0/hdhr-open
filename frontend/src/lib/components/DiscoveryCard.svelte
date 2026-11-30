@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { HDHomeRunGuideEntry } from '#lib/api.ts';
 	import { splitCategoryTags } from '#lib/recording-category.ts';
+	import { isLogoArtwork } from '#lib/logo-artwork.ts';
 	import { _ } from 'svelte-i18n';
 
 	interface Props {
@@ -52,7 +53,13 @@
 
 <div class="discovery-card" role="button" tabindex="0" onclick={onSelect} onkeydown={handleKeydown}>
 	{#if airing.image_url && !imageFailed}
-		<img class="discovery-thumb" src={airing.image_url} alt="" onerror={() => (imageFailed = true)} />
+		<img
+			class="discovery-thumb"
+			class:logo={isLogoArtwork(airing.image_url)}
+			src={airing.image_url}
+			alt=""
+			onerror={() => (imageFailed = true)}
+		/>
 	{:else}
 		<div class="discovery-thumb discovery-thumb-placeholder" aria-hidden="true">{placeholderEmoji}</div>
 	{/if}
@@ -107,6 +114,12 @@
 		border-radius: 0.35rem;
 		background: var(--color-surface-hover, rgba(255, 255, 255, 0.05));
 		margin-bottom: 0.6rem;
+	}
+
+	.discovery-thumb.logo {
+		object-fit: contain;
+		padding: 0.75rem;
+		background: #f1f5f9;
 	}
 
 	.discovery-thumb-placeholder {

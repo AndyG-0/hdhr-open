@@ -94,6 +94,17 @@ describe('PlayerSettingsMenu.svelte', () => {
 		expect(onTogglePlaybackInfo).toHaveBeenCalled();
 	});
 
+	it('offers Trim only where a recording can be trimmed', async () => {
+		const onTrim = vi.fn();
+		const view = render(PlayerSettingsMenu, { props: defaultProps });
+		expect(screen.queryByRole('button', { name: 'Trim…' })).not.toBeInTheDocument();
+
+		await view.rerender({ onTrim });
+		await fireEvent.click(screen.getByRole('button', { name: 'Trim…' }));
+		expect(onTrim).toHaveBeenCalledOnce();
+		expect(screen.queryByText(/Playback Settings/i)).not.toBeInTheDocument();
+	});
+
 	it('calls onClose when close button is clicked', async () => {
 		const onClose = vi.fn();
 		render(PlayerSettingsMenu, {

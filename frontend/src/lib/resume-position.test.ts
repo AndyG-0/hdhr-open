@@ -48,6 +48,15 @@ describe('resume-position', () => {
 		expect(getResumePosition('r2', 600)).toBeNull();
 	});
 
+	it('does not resume in a recording that has been trimmed or restored since', () => {
+		saveResumePosition('r1', 600, 28800);
+		expect(getResumePosition('r1', 13200)).toBeNull();
+		saveResumePosition('r2', 600, 13200);
+		expect(getResumePosition('r2', 28800)).toBeNull();
+		saveResumePosition('r3', 600, 3600);
+		expect(getResumePosition('r3', 3601.5)).toBe(600);
+	});
+
 	it('clears an entry explicitly', () => {
 		saveResumePosition('r1', 600, 3600);
 		clearResumePosition('r1');

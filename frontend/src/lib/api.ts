@@ -134,7 +134,7 @@ export interface ProgramInsights {
 
 /** Mirrors backend/app/api/insights.py's SportsEventInsights. */
 export interface SportsEventInsights {
-	status: 'scheduled' | 'live' | 'finished' | null;
+	status: 'scheduled' | 'live' | 'finished' | 'cancelled' | null;
 	home_team: string | null;
 	away_team: string | null;
 	home_score: number | null;
@@ -569,6 +569,26 @@ export interface NetworkTestConnectionResult {
 	ok: boolean;
 	detail: string | null;
 	error: string | null;
+}
+
+export interface RecordingTrimStatus {
+	state: 'idle' | 'running' | 'failed';
+	progress: number | null;
+	error: string | null;
+	has_original: boolean;
+	original_size_bytes: number | null;
+	file_size_bytes: number | null;
+	duration_seconds: number | null;
+	suggested_end_seconds: number | null;
+}
+
+export type TestableService = 'tmdb' | 'thesportsdb' | 'espn' | 'xmltv';
+
+export interface ServiceHealth {
+	failing: boolean;
+	error: string | null;
+	last_success: number | null;
+	last_error: number | null;
 }
 
 export interface AIListModelsResult {
@@ -1149,6 +1169,17 @@ export const api = {
 	getNetworkIntegration: (type: string) => getJSON<NetworkIntegration>(`/api/network-settings/${type}`),
 	updateNetworkIntegration: (type: string, settings: Record<string, unknown>) =>
 		patchJSON<NetworkIntegration>(`/api/network-settings/${type}`, settings),
+	getRecordingTrim: (recordingId: string) =>
+		getJSON<RecordingTrimStatus>(`/api/dvr/recordings/${encodeURIComponent(recordingId)}/trim`),
+	startRecordingTrim: (recordingId: string, range: { start_seconds: number; end_seconds: number }) =>
+		postJSON<RecordingTrimStatus>(`/api/dvr/recordings/${encodeURIComponent(recordingId)}/trim`, range),
+	restoreRecordingOriginal: (recordingId: string) =>
+		postJSON<RecordingTrimStatus>(`/api/dvr/recordings/${encodeURIComponent(recordingId)}/trim/restore`),
+	discardRecordingOriginal: (recordingId: string) =>
+		postJSON<RecordingTrimStatus>(`/api/dvr/recordings/${encodeURIComponent(recordingId)}/trim/discard`),
+	getServicesHealth: () => getJSON<Record<string, ServiceHealth>>('/api/network-settings/health'),
+	testServiceConnection: (service: TestableService, settings: Record<string, unknown>) =>
+		postJSON<NetworkTestConnectionResult>(`/api/network-settings/${service}/test-connection`, settings),
 	testHDHomeRunTunerConnection: (settings: Record<string, unknown>) =>
 		postJSON<NetworkTestConnectionResult>('/api/network-settings/hdhomerun/test-tuner-connection', settings),
 	testHDHomeRunDvrConnection: (settings: Record<string, unknown>) =>

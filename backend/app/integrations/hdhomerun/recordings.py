@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 from typing import Any
@@ -14,6 +15,9 @@ from app.integrations.hdhomerun.base import HDHomeRunError, _dvr_base_url, _get_
 from app.integrations.hdhomerun.rules import _extract_http_error
 
 logger = logging.getLogger(__name__)
+
+_SIZE_REQUESTS_AT_ONCE = 4
+_SIZES_TIMEOUT_SECONDS = 20
 
 
 async def test_dvr_connection(settings: dict[str, Any]) -> str:
@@ -155,6 +159,39 @@ async def fetch_dvr_recordings(settings: dict[str, Any]) -> list[dict[str, Any]]
         logger.debug("Could not fetch DVR episodes", exc_info=True)
 
     return [_recording_dict(entry) for entry in episodes]
+
+
+async def fetch_recording_sizes(settings: dict[str, Any], recordings: list[dict[str, Any]]) -> dict[str, int]:
+    """File sizes by recording ID, asked of the DVR one file at a time.
+
+    A recording whose size can't be had is left out.
+    """
+    sizes: dict[str, int] = {}
+    slots = asyncio.Semaphore(_SIZE_REQUESTS_AT_ONCE)
+
+    async with httpx.AsyncClient(timeout=5, headers={"User-Agent": USER_AGENT}) as client:
+
+        async def fetch(rec: dict[str, Any]) -> None:
+            play_url = rec.get("play_url")
+            if not rec.get("recording_id") or not play_url:
+                return
+            try:
+                url = _on_dvr_host(settings, play_url)
+                async with slots:
+                    resp = await client.head(url)
+                size = int(resp.headers.get("Content-Length", 0)) if resp.status_code == 200 else 0
+            except (HDHomeRunError, httpx.HTTPError, ValueError):
+                logger.debug("Could not get a recording's size", exc_info=True)
+                return
+            if size > 0:
+                sizes[rec["recording_id"]] = size
+
+        try:
+            async with asyncio.timeout(_SIZES_TIMEOUT_SECONDS):
+                await asyncio.gather(*(fetch(rec) for rec in recordings))
+        except TimeoutError:
+            logger.warning("The DVR took too long to report the recordings' sizes")
+    return sizes
 
 
 async def delete_dvr_recording(settings: dict[str, Any], cmd_url: str) -> None:

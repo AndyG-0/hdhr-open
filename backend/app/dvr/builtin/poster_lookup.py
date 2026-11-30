@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+from app.async_utils import run_in_background
 from app.integrations import thesportsdb, tmdb
 from app.storage import db
 
@@ -101,43 +102,39 @@ def classify_category(
     return "shows"
 
 
+def _is_sports_listing(title: str, category: str | None) -> bool:
+    """Says it is sports, rather than only having "A vs B" for an episode title
+    the way a court show does."""
+    return classify_category(title, None, category) == "sports"
+
+
 async def find_poster_for_program(
     title: str,
     episode_title: str | None = None,
     season_number: int | None = None,
     episode_number: int | None = None,
     category: str | None = None,
+    *,
+    wait: bool = True,
 ) -> str | None:
-    """Find a poster or fanart URL across TheSportsDB and TMDb."""
-    cat_type = classify_category(title, episode_title, category)
+    """Find a poster or fanart URL across TheSportsDB and TMDb.
 
-    if cat_type == "sports":
-        # 1. Try TheSportsDB for sports
-        try:
-            sports_poster = await thesportsdb.search_sports_poster(title, episode_title)
-            if sports_poster:
-                return sports_poster
-        except Exception:
-            logger.debug("TheSportsDB lookup failed for %s", title, exc_info=True)
+    Raises SportsDBError if a game's artwork couldn't be looked up now.
+    """
+    if _is_sports_listing(title, category):
+        sports_poster = await thesportsdb.search_sports_poster(title, episode_title, wait=wait)
+        if sports_poster:
+            return sports_poster
 
-    # 2. Try TMDb (for movies, shows, or fallback)
     try:
-        kind_hint: tmdb.Kind = "movie" if cat_type == "movies" else "tv"
+        kind_hint: tmdb.Kind = "movie" if classify_category(title, episode_title, category) == "movies" else "tv"
         tmdb_poster = await tmdb.search_poster(title, kind_hint)
         if tmdb_poster:
             return tmdb_poster
     except Exception:
         logger.debug("TMDb lookup failed for %s", title, exc_info=True)
 
-    # 3. Fallback: if category wasn't initially detected as sports but TMDb returned nothing,
-    # try sports search as a safety fallback (e.g. obscure tournament)
-    if cat_type != "sports":
-        try:
-            return await thesportsdb.search_sports_poster(title, episode_title)
-        except Exception:
-            pass
-
-    return None
+    return thesportsdb.league_badge(title)
 
 
 def _normalize_key_part(value: str | None) -> str:
@@ -161,20 +158,32 @@ async def find_poster_cached(
     season_number: int | None = None,
     episode_number: int | None = None,
     category: str | None = None,
+    *,
+    wait: bool = True,
+    final_only: bool = False,
 ) -> str | None:
     """Cache-first wrapper around `find_poster_for_program`. A cache hit
     (including a confirmed miss) never re-queries TMDb/TheSportsDB; a cache
     miss resolves once and writes the result back (hit or miss) so every
     other caller - guide ingestion, discovery, recording-completion backfill -
-    shares the same result going forward."""
+    shares the same result going forward.
+
+    While a game's artwork can't be looked up, its league's badge stands in
+    without being saved. `final_only` leaves the stand-in out, for callers that
+    keep what they get. Without `wait`, artwork that has to wait its turn counts
+    as something that can't be looked up."""
     cache_key = build_cache_key(title, episode_title, category)
     cached = await asyncio.to_thread(db.get_cached_posters, [cache_key])
     if cache_key in cached:
         return cached[cache_key]["poster_url"]
 
-    poster_url = await find_poster_for_program(
-        title, episode_title, season_number, episode_number, category
-    )
+    try:
+        poster_url = await find_poster_for_program(
+            title, episode_title, season_number, episode_number, category, wait=wait
+        )
+    except Exception:
+        logger.debug("Artwork lookup failed for %s", title, exc_info=True)
+        return None if final_only else thesportsdb.league_badge(title)
     await asyncio.to_thread(
         db.upsert_poster_cache,
         [
@@ -198,11 +207,27 @@ async def backfill_missing_images(
     concurrency cap. Mutates `row["image_url"]` in place for resolved rows;
     if `write_back` is given, it's awaited for each resolved row so the
     caller can persist the result elsewhere (e.g. `guide_programs`). Returns
-    the count of rows backfilled."""
-    targets = [row for row in rows if not row.get("image_url")]
-    if not targets:
-        return 0
+    the count of rows backfilled.
 
+    Sports artwork is looked up slowly. With `write_back` that goes on in the
+    background after this returns; without it, what would have to wait is left
+    for next time."""
+    targets = [row for row in rows if not row.get("image_url")]
+    if write_back is None:
+        return await _resolve_images(targets, wait=False)
+    sports = [row for row in targets if _is_sports_listing(row.get("title") or "", row.get("category"))]
+    if sports:
+        run_in_background(_resolve_images(sports, write_back=write_back))
+    others = [row for row in targets if not _is_sports_listing(row.get("title") or "", row.get("category"))]
+    return await _resolve_images(others, write_back=write_back)
+
+
+async def _resolve_images(
+    targets: list[dict[str, Any]],
+    *,
+    write_back: Callable[[dict[str, Any], str], Awaitable[None]] | None = None,
+    wait: bool = True,
+) -> int:
     semaphore = asyncio.Semaphore(_BACKFILL_CONCURRENCY)
 
     async def _resolve(row: dict[str, Any]) -> bool:
@@ -213,6 +238,7 @@ async def backfill_missing_images(
                 row.get("season_number"),
                 row.get("episode_number"),
                 row.get("category"),
+                wait=wait,
             )
         if not poster_url:
             return False

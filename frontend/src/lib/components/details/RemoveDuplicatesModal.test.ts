@@ -65,6 +65,19 @@ describe('RemoveDuplicatesModal', () => {
 		expect(screen.getByRole('button', { name: /Delete 1 recording \(/ })).toBeTruthy();
 	});
 
+	it('leaves the size out when none is known', () => {
+		const [group] = groups;
+		renderModal({ groups: [{ ...group, recordings: group.recordings.map((r) => ({ ...r, file_size_bytes: null })) }] });
+		expect(screen.getByRole('button', { name: 'Delete 2 recordings' })).toBeTruthy();
+	});
+
+	it('says "at least" when only some sizes are known', () => {
+		const [group] = groups;
+		const [keep, dup1, dup2] = group.recordings;
+		renderModal({ groups: [{ ...group, recordings: [keep, { ...dup1, file_size_bytes: null }, dup2] }] });
+		expect(screen.getByRole('button', { name: 'Delete 2 recordings (at least 1.0 GB)' })).toBeTruthy();
+	});
+
 	it('warns when every copy is checked', async () => {
 		renderModal();
 		expect(screen.queryByRole('alert')).toBeNull();

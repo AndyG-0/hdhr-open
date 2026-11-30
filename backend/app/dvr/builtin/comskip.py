@@ -31,6 +31,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app import jobs
 from app.config import effective_settings, resolve_comskip_mode
+from app.dvr.builtin import file_locks
 from app.storage import db
 
 logger = logging.getLogger(__name__)
@@ -294,14 +295,17 @@ async def run_comskip_sweep() -> None:
         if not path.exists():
             continue
 
-        await asyncio.to_thread(db.update_recording, recording["id"], comskip_status="running")
-        ok = await run_comskip(path)
-        await asyncio.to_thread(
-            db.update_recording,
-            recording["id"],
-            comskip_status="done" if ok else "failed",
-            comskip_attempts=attempts + 1,
-        )
+        with file_locks.scan(recording["id"]) as claimed:
+            if not claimed:
+                continue  # being trimmed; next time
+            await asyncio.to_thread(db.update_recording, recording["id"], comskip_status="running")
+            ok = await run_comskip(path)
+            await asyncio.to_thread(
+                db.update_recording,
+                recording["id"],
+                comskip_status="done" if ok else "failed",
+                comskip_attempts=attempts + 1,
+            )
 
     await _run_hdhomerun_comskip_sweep(global_mode)
 

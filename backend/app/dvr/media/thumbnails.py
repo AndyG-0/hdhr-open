@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import math
+import os
 from pathlib import Path
 
 from app.dvr.media.shared import _format_timestamp, _run_ffmpeg, safe_cache_path
@@ -13,6 +14,15 @@ _SPRITE_ROWS = 10
 _SPRITE_TILE_WIDTH = 160
 _SPRITE_TILE_HEIGHT = 90
 _MIN_SPRITE_INTERVAL_SECONDS = 2.0
+
+
+def _file_version(url: str) -> tuple[int, int, int] | None:
+    """Changes when the local file at `url` is replaced. None for anything else."""
+    try:
+        stat = os.stat(url)
+    except (OSError, ValueError):
+        return None
+    return stat.st_ino, stat.st_size, stat.st_mtime_ns
 
 
 def _sprite_paths(recording_id: str) -> tuple[Path, Path]:
@@ -89,8 +99,9 @@ async def generate_thumbnail_sprite(url: str, recording_id: str, duration_second
         "-y",
         str(tmp_jpg),
     ]
+    version = _file_version(url)
     ok = await _run_ffmpeg(argv)
-    if not ok or not tmp_jpg.exists():
+    if not ok or not tmp_jpg.exists() or _file_version(url) != version:
         with contextlib.suppress(FileNotFoundError):
             tmp_jpg.unlink()
         return None
@@ -134,6 +145,7 @@ async def generate_poster(url: str, recording_id: str, offset_seconds: float = 1
         "-y",
         str(tmp_jpg),
     ]
+    version = _file_version(url)
     ok = await _run_ffmpeg(argv, timeout=15)
     if not ok or not tmp_jpg.exists() or tmp_jpg.stat().st_size == 0:
         # Fallback to seeking from start (0s) if the offset was beyond duration
@@ -163,5 +175,8 @@ async def generate_poster(url: str, recording_id: str, offset_seconds: float = 1
                 tmp_jpg.unlink()
             return None
 
+    if _file_version(url) != version:
+        tmp_jpg.unlink(missing_ok=True)
+        return None
     tmp_jpg.replace(poster_path)
     return poster_path if poster_path.exists() and poster_path.stat().st_size > 0 else None

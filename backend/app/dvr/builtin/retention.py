@@ -15,6 +15,7 @@ from typing import Any
 
 from app import async_utils
 from app.config import HDHOMERUN_MEDIA_CACHE_DIR, RECORDINGS_DIR
+from app.dvr.builtin import file_locks
 from app.dvr.builtin.capture import capture_pipeline
 from app.storage import db
 
@@ -74,8 +75,21 @@ def delete_local_recording_sync(recording_id: str, reason: str = "user requested
     a specific one so "why did my recordings disappear" is answerable from
     the persisted log (see app/logging_config.py) instead of having to read
     code to guess which caller ran. Returns False, leaving the recording in
-    place, if it doesn't exist, is still being written, or can't be unlinked.
+    place, if it doesn't exist, is still being written, is being trimmed, or
+    can't be unlinked.
     """
+    if not file_locks.start_edit(recording_id, allow_scan=True):
+        logger.warning("Not deleting recording [%s]: it is being trimmed", recording_id)
+        return False
+    try:
+        return _delete_unused(recording_id, reason)
+    finally:
+        file_locks.end_edit(recording_id)
+
+
+def _delete_unused(recording_id: str, reason: str) -> bool:
+    from app.dvr.media import trim
+
     row = db.get_recording(recording_id)
     if not row:
         return False
@@ -88,6 +102,8 @@ def delete_local_recording_sync(recording_id: str, reason: str = "user requested
     if file_path_str:
         file_path = Path(file_path_str)
         try:
+            for leftover in trim.leftover_paths(file_path):
+                leftover.unlink(missing_ok=True)
             file_path.unlink(missing_ok=True)
         except OSError:
             # Keep the row: without it the file would be invisible to both the

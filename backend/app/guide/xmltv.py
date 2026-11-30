@@ -30,6 +30,7 @@ from defusedxml.common import DefusedXmlException
 
 from app.config import effective_settings, resolve_poster_backfill_enabled, resolve_timezone
 from app.dvr.builtin import poster_lookup
+from app.integrations import health
 from app.storage import db
 
 logger = logging.getLogger(__name__)
@@ -119,35 +120,70 @@ def _parse_xmltv_time(value: str | None, default_tz: ZoneInfo | None = None) -> 
     return dt.replace(tzinfo=tz).timestamp()
 
 
-async def _download_feed(url: str) -> bytes | None:
+class XMLTVError(Exception):
+    """Raised when the XMLTV feed can't be fetched or read."""
+
+
+async def _download_feed(url: str) -> bytes:
     async with (
         # httpx only ever connects over http(s), so a redirect can't reach a local file.
         httpx.AsyncClient(timeout=30, follow_redirects=True, max_redirects=MAX_REDIRECTS) as client,
         client.stream("GET", url) as response,
     ):
         if response.status_code >= 400:
-            return None
+            raise XMLTVError(health.describe_status(response.status_code))
         body = bytearray()
         async for chunk in response.aiter_bytes():
             body += chunk
             if len(body) > MAX_FEED_BYTES:
                 logger.warning("XMLTV feed is larger than %d MB; ignoring it", MAX_FEED_BYTES // (1024 * 1024))
-                return None
+                raise XMLTVError(f"The feed is larger than {MAX_FEED_BYTES // (1024 * 1024)} MB")
         return bytes(body)
 
 
-async def _fetch_xmltv_root(url: str) -> ElementTree.Element | None:
+async def _load_feed(url: str) -> ElementTree.Element:
+    """Raises XMLTVError, with a message that doesn't carry the URL."""
     try:
         body = await _download_feed(url)
-        if body is None:
-            return None
         # Untrusted external feed - defusedxml guards against XXE/entity-
         # expansion ("billion laughs") attacks that the stdlib parser alone
         # does not. Off the event loop: a large feed takes seconds to parse.
         return await asyncio.to_thread(DefusedElementTree.fromstring, body)
-    except (httpx.HTTPError, httpx.InvalidURL, ElementTree.ParseError, DefusedXmlException):
+    except (ElementTree.ParseError, DefusedXmlException) as exc:
+        raise XMLTVError("The feed is not valid XML") from exc
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        raise XMLTVError(health.describe_exception(exc)) from exc
+
+
+async def _fetch_xmltv_root(url: str) -> ElementTree.Element | None:
+    try:
+        root = await _load_feed(url)
+    except XMLTVError as exc:
         logger.debug("Could not fetch/parse XMLTV guide from '%s'", url, exc_info=True)
+        health.record_failure("xmltv", str(exc))
         return None
+    health.record_success("xmltv")
+    return root
+
+
+async def test_connection(url: str | None = None) -> str:
+    """Fetch the feed (the saved one if None) without keeping it. Raises XMLTVError."""
+    settings = await _xmltv_settings_or_none()
+    saved = ((settings or {}).get("url") or "").strip()
+    url = saved if url is None else url.strip()
+    if not url:
+        raise XMLTVError("Enter a URL first")
+    try:
+        root = await _load_feed(url)
+        if root.tag != "tv":
+            raise XMLTVError("The feed is not an XMLTV guide")
+    except XMLTVError as exc:
+        if url == saved:
+            health.record_failure("xmltv", str(exc))
+        raise
+    if url == saved:
+        health.record_success("xmltv")
+    return f"{len(_parse_channels(root))} channels"
 
 
 def _parse_channels(root: ElementTree.Element) -> dict[str, list[str]]:
@@ -372,10 +408,6 @@ def _rows_by_channel(
         if row is not None:
             rows_by_channel.setdefault(channel_id, []).append(row)
     return rows_by_channel, skipped
-
-
-class XMLTVError(Exception):
-    """Raised when XMLTV guide reload fails."""
 
 
 async def reload_xmltv_guide() -> dict[str, Any]:

@@ -5,6 +5,7 @@
 	import { get } from 'svelte/store';
 	import { SaveState } from '#lib/save-state.svelte.ts';
 	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
+	import ConnectionTest from './ConnectionTest.svelte';
 
 	interface Props {
 		initialUrl: string | null;
@@ -14,6 +15,7 @@
 	let { initialUrl, onFeedChannelsChanged }: Props = $props();
 
 	let xmltvUrlInput = $state('');
+	let version = $state(0);
 	const xmltvState = new SaveState();
 	let xmltvStats = $state<XMLTVStats | null>(null);
 	let xmltvReloading = $state(false);
@@ -50,6 +52,7 @@
 					.then(onFeedChannelsChanged)
 					.catch(() => {});
 				loadXmltvStats();
+				version += 1;
 			},
 			get(_)('network_settings.save_error'),
 			{ setSaved: false },
@@ -88,14 +91,19 @@
 		<p class="hint error">{xmltvState.error}</p>
 	{/if}
 
-	<div class="test-row">
+	<ConnectionTest
+		service="xmltv"
+		{version}
+		disabled={!xmltvUrlInput.trim()}
+		payload={() => ({ url: xmltvUrlInput.trim() })}
+	>
 		<button class="save" disabled={xmltvState.saving} onclick={saveXmltv}>
 			{xmltvState.saving ? $_('common.saving') : $_('common.save')}
 		</button>
 		<button type="button" class="test" disabled={xmltvReloading || !xmltvUrlInput.trim()} onclick={reloadXmltv}>
 			{xmltvReloading ? $_('network_settings.xmltv_reloading') : $_('network_settings.xmltv_reload_button')}
 		</button>
-	</div>
+	</ConnectionTest>
 
 	{#if xmltvReloadMessage}
 		<p class="hint ok">{xmltvReloadMessage}</p>

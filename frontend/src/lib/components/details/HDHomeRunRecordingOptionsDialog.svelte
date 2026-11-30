@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isLogoArtwork } from '#lib/logo-artwork.ts';
 	import { _ } from 'svelte-i18n';
 	import type {
 		HDHomeRunGuideEntry,
@@ -284,6 +285,7 @@
 				src={airing.image_url}
 				alt={airing.title}
 				class="hero-image"
+				class:logo={isLogoArtwork(airing.image_url)}
 				onerror={() => (imageFailed = true)}
 			/>
 		</div>
@@ -724,6 +726,12 @@
 		max-height: 180px;
 		object-fit: cover;
 		display: block;
+	}
+
+	.hero-image.logo {
+		object-fit: contain;
+		padding: 0.5rem;
+		background: #f1f5f9;
 	}
 
 	.program-meta-section {

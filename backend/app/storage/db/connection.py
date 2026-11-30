@@ -641,6 +641,38 @@ def _migration_22(conn: sqlite3.Connection) -> None:
             conn.execute("ALTER TABLE recordings ADD COLUMN protected INTEGER NOT NULL DEFAULT 0")
 
 
+# game_final_ts: when a recorded game was first seen to be over, to suggest
+# where to trim. trim_original_path: the untrimmed file while it is kept.
+def _migration_23(conn: sqlite3.Connection) -> None:
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    if "recordings" in tables:
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(recordings)").fetchall()}
+        if "game_final_ts" not in cols:
+            conn.execute("ALTER TABLE recordings ADD COLUMN game_final_ts REAL")
+        if "trim_original_path" not in cols:
+            conn.execute("ALTER TABLE recordings ADD COLUMN trim_original_path TEXT")
+
+
+# TheSportsDB stopped accepting the app's key in October 2026, and before that it
+# didn't know many teams ESPN has a logo of. What was saved in place of a team's
+# artwork is forgotten, so that it is looked up again.
+# Guide rows take theirs from the cache at every refresh.
+def _migration_24(conn: sqlite3.Connection) -> None:
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    if "poster_url_cache" in tables:
+        conn.execute(
+            "DELETE FROM poster_url_cache WHERE category = 'sports' "
+            "AND (poster_url IS NULL OR poster_url NOT LIKE 'https://r2.thesportsdb.com/images/media/team/%')"
+        )
+    if "recordings" in tables:
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(recordings)").fetchall()}
+        if "image_url" in cols:
+            conn.execute(
+                "UPDATE recordings SET image_url = NULL "
+                "WHERE image_url LIKE 'https://r2.thesportsdb.com/images/media/league/badge/%'"
+            )
+
+
 _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _MIGRATION_1,
     _MIGRATION_2,
@@ -664,6 +696,8 @@ _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _migration_20,
     _migration_21,
     _migration_22,
+    _migration_23,
+    _migration_24,
 )
 
 

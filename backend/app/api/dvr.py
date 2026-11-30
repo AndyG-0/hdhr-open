@@ -26,7 +26,7 @@ from app.async_utils import run_in_background
 from app.auth import get_current_user
 from app.config import RECORDINGS_DIR, resolve_dvr_server_priority
 from app.dvr import duplicates
-from app.dvr.builtin import capture, poster_lookup, retention
+from app.dvr.builtin import capture, file_locks, poster_lookup, retention
 from app.dvr.builtin.capture import capture_pipeline
 from app.dvr.media import thumbnails
 from app.integrations import hdhomerun_client
@@ -231,8 +231,23 @@ async def _gather_recordings(*, search: str | None, limit: int | None, offset: i
 @router.get("/recordings/duplicates")
 async def list_duplicate_recordings():
     recordings = await _gather_recordings(search=None, limit=None, offset=0)
-    groups = duplicates.find_duplicate_groups(recordings, now=time.time())
-    return groups
+    now = time.time()
+    groups = duplicates.find_duplicate_groups(recordings, now=now)
+
+    # The official DVR's listing has no sizes; asked for here only for the
+    # recordings shown, and before picking which copy to keep.
+    unsized = [
+        rec
+        for group in groups
+        for rec in group["recordings"]
+        if rec.get("provider") == "hdhomerun" and rec.get("file_size_bytes") is None
+    ]
+    if not unsized:
+        return groups
+    sizes = await hdhomerun_client.fetch_recording_sizes(await get_hdhomerun_settings_or_empty(), unsized)
+    for rec in unsized:
+        rec["file_size_bytes"] = sizes.get(rec["recording_id"])
+    return duplicates.find_duplicate_groups(recordings, now=now)
 
 
 @router.get("/recordings/{recording_id}/poster.jpg")
@@ -284,6 +299,9 @@ async def _delete_one(recording_id: str, load_official_recs: OfficialRecordingsL
     """
     if capture_pipeline.is_capture_active(recording_id):
         raise HTTPException(status_code=409, detail="Recording is still in progress")
+
+    if file_locks.is_editing(recording_id):
+        raise HTTPException(status_code=409, detail="Recording is being trimmed")
 
     deleted = await retention.delete_local_recording(recording_id)
     if deleted:
@@ -360,8 +378,9 @@ async def bulk_delete_recordings(body: BulkDeleteRequest):
     return {"deleted": deleted, "failed": failed}
 
 
-from app.api import dvr_rules, dvr_scheduled, dvr_streaming  # noqa: E402
+from app.api import dvr_rules, dvr_scheduled, dvr_streaming, dvr_trim  # noqa: E402
 
 router.include_router(dvr_rules.router)
 router.include_router(dvr_scheduled.router)
 router.include_router(dvr_streaming.router)
+router.include_router(dvr_trim.router)

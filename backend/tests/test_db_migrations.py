@@ -429,3 +429,39 @@ def test_migration_22_leaves_existing_recordings_unprotected(tmp_path, monkeypat
     row = db.get_recording("r1")
     assert row is not None
     assert row["protected"] == 0
+
+
+def test_migration_24_forgets_stand_ins_for_sports_artwork(tmp_path, monkeypatch):
+    test_db = tmp_path / "migration24_test.db"
+    monkeypatch.setattr(db, "DB_PATH", test_db)
+    db.init_db()
+    images = "https://r2.thesportsdb.com/images/media"
+    cached = [
+        ("sports:badge", "sports", f"{images}/league/badge/nfl.png", "2026-10-20T00:00:00+00:00"),
+        ("sports:miss", "sports", None, "2026-10-20T00:00:00+00:00"),
+        ("sports:tmdb", "sports", "https://image.tmdb.org/t/p/w500/a.jpg", "2026-10-20T00:00:00+00:00"),
+        ("sports:team", "sports", f"{images}/team/fanart/a.jpg", "2026-10-20T00:00:00+00:00"),
+        ("sports:before", "sports", f"{images}/league/badge/nfl.png", "2026-08-13T23:00:00+00:00"),
+        ("shows:miss", "shows", None, "2026-10-20T00:00:00+00:00"),
+    ]
+    recordings = {
+        "badge": f"{images}/league/badge/nfl.png",
+        "team": f"{images}/team/fanart/a.jpg",
+        "guide": "https://img.example.com/titles/a.jpg",
+    }
+    with sqlite3.connect(test_db) as conn:
+        conn.executemany("INSERT INTO poster_url_cache VALUES (?, ?, ?, ?)", cached)
+        conn.executemany(
+            "INSERT INTO recordings (id, title, channel_id, channel_name_snapshot, start_ts, file_path, status, "
+            "image_url) VALUES (?, 'NFL Football', '4.1', 'WNBC', 1.0, '/r.ts', 'completed', ?)",
+            recordings.items(),
+        )
+        conn.execute("PRAGMA user_version = 23")
+
+    db.init_db()
+
+    with sqlite3.connect(test_db) as conn:
+        left = {row[0] for row in conn.execute("SELECT cache_key FROM poster_url_cache")}
+        images_left = dict(conn.execute("SELECT id, image_url FROM recordings").fetchall())
+    assert left == {"sports:team", "shows:miss"}
+    assert images_left == {**recordings, "badge": None}

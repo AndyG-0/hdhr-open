@@ -34,6 +34,7 @@ from app.dvr.builtin import comskip as comskip_sweep
 from app.dvr.builtin import engine as dvr_engine
 from app.dvr.builtin import sports_autorecord, sports_extension
 from app.dvr.builtin.capture import CAPTION_EXTRACTION_JOB_ID
+from app.dvr.media import trim as recording_trim
 from app.guide import cleanup as guide_cleanup
 from app.guide import schedules_direct as schedules_direct_guide
 from app.guide import service as hdhomerun_guide
@@ -73,6 +74,12 @@ async def lifespan(app: FastAPI):
         name="Caption extraction",
         description="Extracts CEA-608/708 captions to WebVTT after a recording completes.",
     )
+    jobs.register_event_job(
+        job_id=recording_trim.JOB_ID,
+        name="Trim recording",
+        description="Cuts the ends off a recording, when asked to.",
+    )
+    await recording_trim.recover_on_startup()
     hdhomerun_guide.register(scheduler)
     xmltv_guide.register(scheduler)
     schedules_direct_guide.register(scheduler)

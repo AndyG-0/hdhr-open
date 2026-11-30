@@ -10,7 +10,7 @@ import pytest
 
 from app.dvr.builtin import capture as capture_module
 from app.dvr.builtin.capture import CapturePipeline, sanitize_filename
-from app.integrations import tmdb
+from app.integrations import thesportsdb, tmdb
 from app.storage import db
 
 pytestmark = pytest.mark.usefixtures("no_poster_search")
@@ -331,6 +331,49 @@ async def test_stop_capture_skips_tmdb_backfill_when_image_already_set(tmp_db, t
     search_mock.assert_not_called()
     rec = db.get_recording("rec-has-image")
     assert rec["image_url"] == "http://example.com/news.jpg"
+
+
+@pytest.mark.asyncio
+async def test_a_league_badge_from_the_guide_is_not_kept_on_a_recording(tmp_db, tmp_path, monkeypatch):
+    """It may be standing in for artwork that couldn't be looked up."""
+    pipeline = CapturePipeline()
+    scheduled: list = []
+    monkeypatch.setattr(capture_module, "run_in_background", lambda coro: scheduled.append(coro))
+    search = AsyncMock(side_effect=thesportsdb.SportsDBError("down"))
+    monkeypatch.setattr(thesportsdb, "search_sports_poster", search)
+    await _start_stop_capture_no_image(
+        pipeline,
+        tmp_path,
+        monkeypatch,
+        "rec-badge",
+        title="NFL Football",
+        image_url=thesportsdb.LEAGUE_LOGOS["nfl"],
+    )
+    await scheduled[0]
+    assert db.get_recording("rec-badge")["image_url"] is None
+
+    search.side_effect = None
+    search.return_value = "https://example.com/cowboys.jpg"
+    await capture_module._backfill_poster("rec-badge", "NFL Football", None, None, None, None)
+    assert db.get_recording("rec-badge")["image_url"] == "https://example.com/cowboys.jpg"
+
+
+@pytest.mark.asyncio
+async def test_a_recordings_artwork_is_looked_up_once_at_a_time(tmp_db, monkeypatch):
+    release = asyncio.Event()
+    calls = []
+
+    async def lookup(**kwargs):
+        calls.append(kwargs)
+        await release.wait()
+
+    monkeypatch.setattr(capture_module.poster_lookup, "find_poster_cached", lookup)
+    first = asyncio.create_task(capture_module._backfill_poster("r", "Game", None, None, None, None))
+    await asyncio.sleep(0)
+    await capture_module._backfill_poster("r", "Game", None, None, None, None)
+    release.set()
+    await first
+    assert len(calls) == 1
 
 
 @pytest.mark.asyncio

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { HDHomeRunRecording } from '#lib/api.ts';
+	import { isLogoArtwork } from '#lib/logo-artwork.ts';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -169,7 +170,13 @@
 
 {#snippet poster()}
 	{#if recording.image_url && !failed}
-		<img class="rec-thumb" src={recording.image_url} alt="" onerror={onImageError} />
+		<img
+			class="rec-thumb"
+			class:logo={isLogoArtwork(recording.image_url)}
+			src={recording.image_url}
+			alt=""
+			onerror={onImageError}
+		/>
 	{:else}
 		<div class="rec-thumb rec-thumb-placeholder" aria-hidden="true">{getPlaceholderIcon(recording)}</div>
 	{/if}
@@ -373,6 +380,12 @@
 		border-radius: 0.35rem;
 		background: var(--color-surface-hover, rgba(255, 255, 255, 0.05));
 		margin-bottom: 0.6rem;
+	}
+
+	.rec-thumb.logo {
+		object-fit: contain;
+		padding: 0.75rem;
+		background: #f1f5f9;
 	}
 
 	.rec-thumb-placeholder {

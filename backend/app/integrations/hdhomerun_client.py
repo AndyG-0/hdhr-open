@@ -37,6 +37,7 @@ from app.integrations.hdhomerun.recordings import (
     delete_dvr_recording,
     fetch_dvr_info,
     fetch_dvr_recordings,
+    fetch_recording_sizes,
     test_dvr_connection,
 )
 from app.integrations.hdhomerun.rules import (
@@ -99,6 +100,7 @@ __all__ = [
     "test_dvr_ssh_connection",
     "fetch_dvr_ssh_clients",
     "fetch_dvr_recordings",
+    "fetch_recording_sizes",
     "fetch_dvr_recording_rules",
     "trigger_dvr_sync",
     "add_recording_rule",

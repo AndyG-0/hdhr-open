@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -1482,6 +1483,33 @@ def test_recording_captions_invalid_track_returns_400(client, tmp_db, tmp_path):
     assert response.status_code == 400
 
 
+def test_media_made_from_a_recording_is_checked_for_changes(client, tmp_db, tmp_path, monkeypatch):
+    from app.api import dvr_streaming
+
+    made = tmp_path / "made"
+    made.write_text("WEBVTT\n")
+
+    async def fake_captions(*_args):
+        return made
+
+    async def fake_sprite(*_args):
+        return made, made
+
+    async def fake_settings():
+        return {}
+
+    monkeypatch.setattr(dvr_streaming, "get_hdhomerun_settings", fake_settings)
+    monkeypatch.setattr(dvr_streaming, "_resolve_target_media_url", lambda *_args: "x.ts")
+    monkeypatch.setattr(dvr_streaming, "_resolved_thumbnail_sprite", fake_sprite)
+    monkeypatch.setattr(dvr_streaming.captions_static, "generate_captions_vtt", fake_captions)
+
+    params = {"url": "x.ts", "recording_id": "rec_done", "record_end": time.time() - 10}
+    for path in ("recording-captions.vtt", "recording-thumbnails/rec_done.vtt", "recording-thumbnails/rec_done.jpg"):
+        response = client.get(f"/api/dvr/{path}", params=params)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-cache"
+
+
 def test_recording_captions_track2_404_for_finished_recording(client, tmp_db, tmp_path):
     video_file = tmp_path / "done.ts"
     video_file.write_bytes(b"MPEG-TS data")
@@ -2636,3 +2664,40 @@ def test_bulk_delete_leaves_protected_recordings(client, tmp_db):
         "failed": [{"recording_id": "rec-1", "detail": "Recording is protected"}],
     }
     assert client.delete("/api/dvr/recordings/rec-1").status_code == 200
+
+
+@respx.mock
+def test_duplicate_official_recordings_get_their_sizes_from_the_dvr(client, tmp_db, monkeypatch):
+    settings = {"dvr_host": "192.168.1.9", "dvr_port": 50000}
+    monkeypatch.setattr(dvr_api, "get_hdhomerun_settings_or_empty", AsyncMock(return_value=settings))
+    respx.get("http://192.168.1.9:50000/discover.json").respond(
+        json={"StorageURL": "http://192.168.1.9:50000/recorded_files.json"}
+    )
+
+    def entry(rec_id, title="Key & Peele", start=1000):
+        return {
+            "Title": title,
+            "EpisodeTitle": "Airplane",
+            "EpisodeNumber": "S01E01",
+            "StartTime": start,
+            "RecordEndTime": start + 100,
+            "CmdURL": f"http://10.9.9.9:50000/recorded/cmd?id={rec_id}",
+            "PlayURL": f"http://10.9.9.9:50000/recorded/play?id={rec_id}",
+        }
+
+    respx.get("http://192.168.1.9:50000/recorded_files.json").respond(
+        json=[entry("big"), entry("small", start=5000), entry("gone", start=3000), entry("other", title="Other")]
+    )
+    play = "http://192.168.1.9:50000/recorded/play"
+    respx.head(play, params={"id": "big"}).respond(headers={"Content-Length": "9000"})
+    respx.head(play, params={"id": "small"}).respond(headers={"Content-Length": "100"})
+    respx.head(play, params={"id": "gone"}).respond(404)
+
+    [group] = client.get("/api/dvr/recordings/duplicates").json()
+
+    assert {r["recording_id"]: r.get("file_size_bytes") for r in group["recordings"]} == {
+        "big": 9000,
+        "small": 100,
+        "gone": None,
+    }
+    assert group["suggested_keep_id"] == "big"

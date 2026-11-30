@@ -19,6 +19,15 @@
 	const fullyChecked = $derived(groupsWithAllSelected(groups, selected));
 	const summary = $derived(selectionSummary(groups, selected));
 
+	const confirmLabel = $derived.by(() => {
+		const { count, bytes, unknown } = summary;
+		if (unknown === count) {
+			return $_('hdhomerun.detail.remove_duplicates_confirm_no_size', { values: { count } });
+		}
+		const key = unknown > 0 ? 'remove_duplicates_confirm_at_least' : 'remove_duplicates_confirm';
+		return $_(`hdhomerun.detail.${key}`, { values: { count, size: formatBytes(bytes) } });
+	});
+
 	function toggle(id: string, checked: boolean) {
 		const next = new Set(selected);
 		if (checked) next.add(id);
@@ -94,6 +103,7 @@
 			<p class="confirm-message">{$_('hdhomerun.detail.remove_duplicates_none')}</p>
 		{:else}
 			<p class="confirm-message">{$_('hdhomerun.detail.remove_duplicates_intro')}</p>
+			<p class="confirm-message">{$_('hdhomerun.detail.remove_duplicates_scope')}</p>
 			{#each groups as group (group.key)}
 				<section class="dup-group" data-testid="duplicate-group">
 					<header class="dup-group-header">
@@ -159,9 +169,7 @@
 				{#if deleting}
 					{$_('hdhomerun.detail.deleting_button')}
 				{:else}
-					{$_('hdhomerun.detail.remove_duplicates_confirm', {
-						values: { count: summary.count, size: formatBytes(summary.bytes) },
-					})}
+					{confirmLabel}
 				{/if}
 			</button>
 		{/if}
