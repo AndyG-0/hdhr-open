@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
 
 from app.dvr.builtin import poster_lookup
+from app.integrations import thesportsdb
 from app.storage import db
 
 
@@ -140,7 +142,7 @@ async def test_backfill_missing_images_skips_rows_with_existing_image(tmp_db, mo
 
 @pytest.mark.asyncio
 async def test_backfill_missing_images_invokes_write_back_only_for_resolved_rows(tmp_db, monkeypatch):
-    async def fake_find_cached(title, episode_title=None, season_number=None, episode_number=None, category=None):
+    async def fake_find_cached(title, episode_title=None, season_number=None, episode_number=None, category=None, **_):
         return "https://example.com/found.jpg" if title == "Found Show" else None
 
     monkeypatch.setattr(poster_lookup, "find_poster_cached", fake_find_cached)
@@ -161,7 +163,7 @@ async def test_backfill_missing_images_respects_concurrency_cap(tmp_db, monkeypa
     in_flight = 0
     max_in_flight = 0
 
-    async def fake_find_cached(title, episode_title=None, season_number=None, episode_number=None, category=None):
+    async def fake_find_cached(title, episode_title=None, season_number=None, episode_number=None, category=None, **_):
         nonlocal in_flight, max_in_flight
         in_flight += 1
         max_in_flight = max(max_in_flight, in_flight)
@@ -201,3 +203,73 @@ async def test_cleanup_expired_poster_cache_only_purges_confirmed_misses(tmp_db)
     remaining = db.get_cached_posters(["movies:oldhit", "movies:oldmiss"])
     assert "movies:oldhit" in remaining
     assert "movies:oldmiss" not in remaining
+
+
+GAME = {"title": "NFL Football", "episode_title": "Dallas Cowboys at Arizona Cardinals"}
+BADGE = thesportsdb.league_badge("NFL Football")
+
+
+@pytest.mark.asyncio
+async def test_a_stand_in_is_shown_but_not_kept_while_the_lookup_fails(tmp_db, monkeypatch):
+    tmdb_search = AsyncMock(return_value="https://example.com/some_show.jpg")
+    monkeypatch.setattr(poster_lookup.tmdb, "search_poster", tmdb_search)
+    search = AsyncMock(side_effect=thesportsdb.SportsDBError("down"))
+    monkeypatch.setattr(thesportsdb, "search_sports_poster", search)
+
+    assert await poster_lookup.find_poster_cached(**GAME) == BADGE
+    assert await poster_lookup.find_poster_cached(**GAME, final_only=True) is None
+    assert await poster_lookup.find_poster_cached("Curling Golf Tour", "A at B") is None
+    tmdb_search.assert_not_awaited()
+
+    search.side_effect = None
+    search.return_value = "https://example.com/cowboys.jpg"
+    assert await poster_lookup.find_poster_cached(**GAME) == "https://example.com/cowboys.jpg"
+
+
+@pytest.mark.asyncio
+async def test_programs_that_are_not_sports_are_not_looked_up_as_teams(tmp_db, monkeypatch):
+    search = AsyncMock(return_value="https://example.com/a_team_called_smith.jpg")
+    monkeypatch.setattr(thesportsdb, "search_sports_poster", search)
+    monkeypatch.setattr(poster_lookup.tmdb, "search_poster", AsyncMock(return_value=None))
+
+    assert await poster_lookup.find_poster_cached("Divorce Court", "Smith vs. Smith") is None
+    assert await poster_lookup.find_poster_cached("Mad About You", "Pilot") is None
+    assert await poster_lookup.find_poster_cached("The NFL Today", category="series") == BADGE
+    search.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_guide_games_do_not_hold_up_the_refresh(tmp_db, monkeypatch):
+    monkeypatch.setattr(poster_lookup.thesportsdb.espn, "find_team_logo", AsyncMock(return_value=None))
+    release = asyncio.Event()
+
+    async def slow_search(title, episode_title=None, *, wait=True):
+        assert wait
+        await release.wait()
+        return "https://example.com/cowboys.jpg"
+
+    monkeypatch.setattr(thesportsdb, "search_sports_poster", slow_search)
+    monkeypatch.setattr(poster_lookup.tmdb, "search_poster", AsyncMock(return_value="https://example.com/show.jpg"))
+    written = []
+    done = asyncio.Event()
+
+    async def write_back(row, url):
+        written.append((row["title"], url))
+        if len(written) == 2:
+            done.set()
+
+    count = await poster_lookup.backfill_missing_images([{**GAME}, {"title": "Cheers"}], write_back=write_back)
+    assert count == 1
+    assert written == [("Cheers", "https://example.com/show.jpg")]
+
+    release.set()
+    await asyncio.wait_for(done.wait(), 2)
+    assert written[1] == ("NFL Football", "https://example.com/cowboys.jpg")
+
+
+@pytest.mark.asyncio
+async def test_a_page_request_does_not_wait_for_artwork(tmp_db, monkeypatch):
+    search = AsyncMock(return_value="https://example.com/cowboys.jpg")
+    monkeypatch.setattr(thesportsdb, "search_sports_poster", search)
+    await poster_lookup.backfill_missing_images([{**GAME}])
+    search.assert_awaited_once_with(GAME["title"], GAME["episode_title"], wait=False)

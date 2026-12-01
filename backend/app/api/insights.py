@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from app.auth import get_current_user
 from app.dvr.builtin.poster_lookup import classify_category
 from app.integrations import thesportsdb, tmdb
+from app.integrations.sports_names import sport_hint
 from app.storage.cache import cache
 
 router = APIRouter(prefix="/api/insights", tags=["insights"], dependencies=[Depends(get_current_user)])
@@ -56,7 +57,7 @@ class ProgramInsights(BaseModel):
 
 
 class SportsEventInsights(BaseModel):
-    status: Literal["scheduled", "live", "finished"] | None = None
+    status: Literal["scheduled", "live", "finished", "cancelled"] | None = None
     home_team: str | None = None
     away_team: str | None = None
     home_score: int | None = None
@@ -96,7 +97,14 @@ async def get_program_insights(
             # "finished" instance of the same matchup instead.
             event_date = datetime.fromtimestamp(start_ts, tz=UTC).date() if start_ts else None
             try:
-                sports_details = await thesportsdb.get_event_details(teams[0], teams[1], event_date)
+                sports_details = await thesportsdb.get_event_details(
+                    teams[0],
+                    teams[1],
+                    event_date,
+                    sport=sport_hint(title, episode_title, category).sport,
+                    start_ts=start_ts,
+                    wait=False,
+                )
             except Exception:
                 sports_details = None
         return InsightsResponse(

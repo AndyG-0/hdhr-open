@@ -641,6 +641,49 @@ def _migration_22(conn: sqlite3.Connection) -> None:
             conn.execute("ALTER TABLE recordings ADD COLUMN protected INTEGER NOT NULL DEFAULT 0")
 
 
+# game_final_ts: when a recorded game was first seen to be over, to suggest
+# where to trim. trim_original_path: the untrimmed file while it is kept.
+def _migration_23(conn: sqlite3.Connection) -> None:
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    if "recordings" in tables:
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(recordings)").fetchall()}
+        if "game_final_ts" not in cols:
+            conn.execute("ALTER TABLE recordings ADD COLUMN game_final_ts REAL")
+        if "trim_original_path" not in cols:
+            conn.execute("ALTER TABLE recordings ADD COLUMN trim_original_path TEXT")
+
+
+# TheSportsDB stopped accepting the app's key in October 2026, and before that it
+# didn't know many teams ESPN has a logo of. What was saved in place of a team's
+# artwork is forgotten, so that it is looked up again.
+# Guide rows take theirs from the cache at every refresh.
+def _migration_24(conn: sqlite3.Connection) -> None:
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    if "poster_url_cache" in tables:
+        conn.execute(
+            "DELETE FROM poster_url_cache WHERE category = 'sports' "
+            "AND (poster_url IS NULL OR poster_url NOT LIKE 'https://r2.thesportsdb.com/images/media/team/%')"
+        )
+    if "recordings" in tables:
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(recordings)").fetchall()}
+        if "image_url" in cols:
+            conn.execute(
+                "UPDATE recordings SET image_url = NULL "
+                "WHERE image_url LIKE 'https://r2.thesportsdb.com/images/media/league/badge/%'"
+            )
+
+
+# The league badges the app used until then no longer exist.
+def _migration_25(conn: sqlite3.Connection) -> None:
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    badges = "LIKE 'https://r2.thesportsdb.com/images/media/league/badge/%'"
+    if "poster_url_cache" in tables:
+        conn.execute(f"DELETE FROM poster_url_cache WHERE poster_url {badges}")
+    for table in ("recordings", "guide_programs"):
+        if table in tables and "image_url" in {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}:
+            conn.execute(f"UPDATE {table} SET image_url = NULL WHERE image_url {badges}")
+
+
 _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _MIGRATION_1,
     _MIGRATION_2,
@@ -664,6 +707,9 @@ _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _migration_20,
     _migration_21,
     _migration_22,
+    _migration_23,
+    _migration_24,
+    _migration_25,
 )
 
 

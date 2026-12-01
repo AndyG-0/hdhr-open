@@ -40,6 +40,10 @@
 			Automatically extend recordings that look like live sports if the game hasn't ended on time
 		</span>
 	</label>
+	<p class="hint">
+		Extended while the game is still on, up to the maximum. If its status can't be found, by at most 60 minutes, and
+		never into the next recording on that channel.
+	</p>
 	<label>
 		Maximum extension (minutes)
 		<input type="number" min="0" step="5" bind:value={maxMinutes} disabled={!enabled} />

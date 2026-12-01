@@ -11,9 +11,7 @@
 
 	interface Props {
 		items: HDHomeRunRecording[];
-		failedImages: Record<string, boolean>;
 		deletingRecordingId: string | null;
-		onImageError: (recording: HDHomeRunRecording) => void;
 		onPlay: (recording: HDHomeRunRecording) => void;
 		onPopout: (recording: HDHomeRunRecording) => void;
 		onToggleProtected: (recording: HDHomeRunRecording) => void;
@@ -22,9 +20,7 @@
 
 	let {
 		items,
-		failedImages,
 		deletingRecordingId,
-		onImageError,
 		onPlay,
 		onPopout,
 		onToggleProtected,
@@ -106,8 +102,6 @@
 		<RecordingCard
 			{recording}
 			variant="completed"
-			failed={failedImages[recording.recording_id ?? ''] ?? false}
-			onImageError={() => onImageError(recording)}
 			onPlay={() => onPlay(recording)}
 			onPopout={() => onPopout(recording)}
 			onToggleProtected={recording.recording_id && recording.provider === 'builtin'

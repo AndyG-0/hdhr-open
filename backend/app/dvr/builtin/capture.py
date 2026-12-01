@@ -26,7 +26,7 @@ from app.config import RECORDINGS_DIR, effective_settings, resolve_timezone
 from app.dvr.builtin import poster_lookup
 from app.dvr.media import captions_live, captions_static
 from app.integrations import hdhomerun_client
-from app.integrations.thesportsdb import extract_matchup_teams
+from app.integrations.thesportsdb import extract_matchup_teams, is_league_badge
 from app.storage import db
 from app.subprocess_streaming import STDERR_TAIL_BYTES
 
@@ -37,6 +37,8 @@ CAPTION_EXTRACTION_JOB_ID = "caption_extraction"
 _FFMPEG_TERMINATE_TIMEOUT_SECONDS = 5
 MIN_RECORDING_BYTES = 10 * 1024  # at least 10KB to consider non-empty
 _FILENAME_SAFE_RE = re.compile(r"[^\w]+")
+
+_poster_backfills: set[str] = set()
 
 
 async def _backfill_poster(
@@ -50,6 +52,10 @@ async def _backfill_poster(
     """Best-effort: look up `title` across TheSportsDB and TMDb and store its poster as this
     recording's image_url, but only if nothing else has set one in the
     meantime (a guide-sourced image_url always wins over this fallback)."""
+    # The recordings page asks again on every visit while artwork is missing.
+    if recording_id in _poster_backfills:
+        return
+    _poster_backfills.add(recording_id)
     try:
         poster_url = await poster_lookup.find_poster_cached(
             title=title,
@@ -57,6 +63,7 @@ async def _backfill_poster(
             season_number=season_number,
             episode_number=episode_number,
             category=category,
+            final_only=True,
         )
         if not poster_url:
             return
@@ -68,6 +75,8 @@ async def _backfill_poster(
         await asyncio.to_thread(db.update_recording, recording_id, image_url=poster_url)
     except Exception:
         logger.debug("Poster backfill failed for recording [%s]", recording_id, exc_info=True)
+    finally:
+        _poster_backfills.discard(recording_id)
 
 
 def sanitize_filename(name: str) -> str:
@@ -181,6 +190,11 @@ class CapturePipeline:
         if not hdhomerun_client.is_tuner_configured(settings):
             logger.error("Cannot start capture: tuner is not configured")
             return None
+
+        # It may stand in for artwork that couldn't be looked up when the guide
+        # was refreshed, so the recording looks up its own.
+        if is_league_badge(image_url):
+            image_url = None
 
         profile = transcoding.TUNER_TRANSCODE_PROFILES.get(quality or "")
         using_tuner_transcode = profile is not None and await hdhomerun_client.probe_tuner_transcode_support(

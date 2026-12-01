@@ -51,10 +51,10 @@ describe('groupsWithAllSelected', () => {
 
 describe('selectionSummary', () => {
 	it('counts checked recordings and sums their sizes', () => {
-		expect(selectionSummary(groups, initialSelection(groups))).toEqual({ count: 3, bytes: 600 });
+		expect(selectionSummary(groups, initialSelection(groups))).toEqual({ count: 3, bytes: 600, unknown: 1 });
 	});
 
 	it('ignores unknown ids', () => {
-		expect(selectionSummary(groups, new Set(['zzz']))).toEqual({ count: 0, bytes: 0 });
+		expect(selectionSummary(groups, new Set(['zzz']))).toEqual({ count: 0, bytes: 0, unknown: 0 });
 	});
 });

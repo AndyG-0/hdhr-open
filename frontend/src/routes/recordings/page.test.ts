@@ -832,13 +832,13 @@ describe('recordings +page.svelte', () => {
 		const { container } = render(PlayerHostHarness, { props: { page: Page } });
 
 		expect(await screen.findByText('Broken Image Show')).toBeInTheDocument();
-		const img = container.querySelector('img.rec-thumb');
+		const img = container.querySelector('img.program-artwork');
 		expect(img).not.toBeNull();
 		expect(img).toHaveAttribute('src', 'http://localhost:5273/api/dvr/recordings/rec-broken-img/poster.jpg');
 
 		await fireEvent.error(img!);
 
-		expect(container.querySelector('img.rec-thumb')).toBeNull();
+		expect(container.querySelector('img.program-artwork')).toBeNull();
 		expect(screen.getByText('📺')).toBeInTheDocument();
 	});
 

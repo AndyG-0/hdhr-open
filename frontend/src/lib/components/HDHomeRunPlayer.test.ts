@@ -47,6 +47,8 @@ const {
 	createChannelHlsSessionForCast,
 	createRecordingHlsSessionForCast,
 	stopHlsSession,
+	getRecordingTrim,
+	restoreRecordingOriginal,
 } = vi.hoisted(() => ({
 	hdhomerunRecordingStreamUrl: vi.fn(
 		(playUrl: string, options?: { start?: number; audioIndex?: number; recordingId?: string | null }) =>
@@ -74,6 +76,8 @@ const {
 		playlist_url: 'https://example.com/api/hls/sess-rec1/tok/playlist.m3u8',
 	})),
 	stopHlsSession: vi.fn(),
+	getRecordingTrim: vi.fn(),
+	restoreRecordingOriginal: vi.fn(),
 }));
 vi.mock('#lib/api.ts', () => ({
 	api: {
@@ -87,6 +91,8 @@ vi.mock('#lib/api.ts', () => ({
 		createChannelHlsSessionForCast,
 		createRecordingHlsSessionForCast,
 		stopHlsSession,
+		getRecordingTrim,
+		restoreRecordingOriginal,
 	},
 }));
 
@@ -274,6 +280,108 @@ describe('HDHomeRunPlayer', () => {
 		);
 		expect(await screen.findByText(/Start from Beginning/)).toBeInTheDocument();
 		expect(screen.getByText('Resumed at 10:00')).toBeInTheDocument();
+	});
+
+	describe('trim', () => {
+		const IDLE = {
+			state: 'idle',
+			progress: null,
+			error: null,
+			has_original: false,
+			original_size_bytes: null,
+			file_size_bytes: 1,
+			duration_seconds: 1800,
+			suggested_end_seconds: null,
+		};
+
+		beforeEach(() => {
+			hdhomerunRecordingDetail.mockResolvedValue({
+				is_in_progress: false,
+				duration_seconds: 1800,
+				video: null,
+				audio: [],
+				has_captions: false,
+				transcode: null,
+			});
+			vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
+			getRecordingTrim.mockResolvedValue(IDLE);
+		});
+
+		async function openMenu() {
+			await vi.waitFor(() => expect(createPlayer).toHaveBeenCalled());
+			await fireEvent.click(screen.getByRole('button', { name: /Settings/i }));
+		}
+
+		it.each([
+			['official recordings', { provider: 'hdhomerun' as const }, false],
+			['recordings still being made', { provider: 'builtin' as const }, true],
+		])('is not offered for %s', async (_name, extra, inProgress) => {
+			const detail = await hdhomerunRecordingDetail();
+			hdhomerunRecordingDetail.mockResolvedValue({ ...detail, is_in_progress: inProgress });
+			render(HDHomeRunPlayer, { props: { ...seekableProps, ...extra } });
+			await openMenu();
+			expect(screen.queryByRole('button', { name: 'Trim…' })).not.toBeInTheDocument();
+		});
+
+		it('closes on Escape without closing the player', async () => {
+			const onClose = vi.fn();
+			render(HDHomeRunPlayer, { props: { ...seekableProps, provider: 'builtin', onClose } });
+			await openMenu();
+			await fireEvent.click(screen.getByRole('button', { name: 'Trim…' }));
+			await screen.findByRole('button', { name: 'Start here' });
+			await fireEvent.keyDown(window, { key: 'Escape' });
+			expect(screen.queryByRole('group', { name: 'Trim recording' })).not.toBeInTheDocument();
+			expect(onClose).not.toHaveBeenCalled();
+		});
+
+		it('keeps the controls up, and leaves Space to its buttons', async () => {
+			render(HDHomeRunPlayer, { props: { ...seekableProps, provider: 'builtin' } });
+			await openMenu();
+			await fireEvent.click(screen.getByRole('button', { name: 'Trim…' }));
+			const button = await screen.findByRole('button', { name: 'Start here' });
+			expect(await fireEvent.keyDown(button, { key: ' ' })).toBe(true);
+
+			vi.useFakeTimers();
+			await fireEvent.mouseMove(screen.getByRole('dialog'));
+			await vi.advanceTimersByTimeAsync(5000);
+			vi.useRealTimers();
+			expect(document.querySelector('.footer-wrap')).toHaveClass('visible');
+		});
+
+		it('loads the replaced recording from its start, and forgets where the old one was', async () => {
+			localStorage.setItem(
+				'hdhr_resume_positions',
+				JSON.stringify({ rec1: { position: 600, duration: 1800, updatedAt: 1 } }),
+			);
+			getRecordingTrim.mockResolvedValue({ ...IDLE, has_original: true, original_size_bytes: 2 });
+			restoreRecordingOriginal.mockResolvedValue(IDLE);
+			render(HDHomeRunPlayer, { props: { ...seekableProps, provider: 'builtin' } });
+			await openMenu();
+			await fireEvent.click(screen.getByRole('button', { name: 'Trim…' }));
+			await fireEvent.click(await screen.findByRole('button', { name: 'Restore original' }));
+
+			await vi.waitFor(() => expect(createPlayer).toHaveBeenCalledTimes(2));
+			expect(createPlayer).toHaveBeenLastCalledWith(
+				expect.objectContaining({ url: expect.stringContaining('start=0') }),
+				expect.anything(),
+			);
+			expect(JSON.parse(localStorage.getItem('hdhr_resume_positions')!)).toEqual({});
+		});
+
+		it('drops the captions of the recording that was replaced', async () => {
+			getRecordingTrim.mockResolvedValue({ ...IDLE, has_original: true, original_size_bytes: 2 });
+			restoreRecordingOriginal.mockResolvedValue(IDLE);
+			const vtt = 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOld line\n';
+			vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, text: async () => vtt }));
+			render(HDHomeRunPlayer, { props: { ...seekableProps, provider: 'builtin' } });
+			await openMenu();
+			await vi.waitFor(() => expect(fakeTextTrack.cues).toHaveLength(1));
+			vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
+			await fireEvent.click(screen.getByRole('button', { name: 'Trim…' }));
+			await fireEvent.click(await screen.findByRole('button', { name: 'Restore original' }));
+			await vi.waitFor(() => expect(createPlayer).toHaveBeenCalledTimes(2));
+			expect(fakeTextTrack.cues).toHaveLength(0);
+		});
 	});
 
 	it('does not resume an in-progress recording', async () => {

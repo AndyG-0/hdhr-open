@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from app.api._hdhomerun_settings import get_hdhomerun_settings
 from app.auth import get_current_admin, get_current_user
 from app.config import resolve_guide_provider_priority
+from app.dvr.builtin import poster_lookup
 from app.guide import schedules_direct as schedules_direct_guide
 from app.guide import service, xmltv
 from app.guide.airings import row_to_airing
@@ -102,6 +103,7 @@ async def get_guide(start: float | None = None, end: float | None = None):
                 "airings": [row_to_airing(row, channel["channel_number"]) for row in channel_rows],
             }
         )
+    await poster_lookup.add_sports_logos([airing for channel in result for airing in channel["airings"]])
     cache.set(cache_key, result, _GUIDE_CACHE_TTL_SECONDS)
     return result
 
@@ -147,6 +149,9 @@ async def get_channels():
                 next_up = row_to_airing(row, channel["channel_number"])
         channel["now"], channel["next"] = current, next_up
 
+    await poster_lookup.add_sports_logos(
+        [airing for channel in channels for airing in (channel["now"], channel["next"]) if airing]
+    )
     return {"channels": channels, "guide_available": guide_available}
 
 

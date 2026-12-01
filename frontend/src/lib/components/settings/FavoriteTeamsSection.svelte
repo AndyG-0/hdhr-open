@@ -22,6 +22,15 @@
 		'esp.1': 'La Liga',
 		'usa.1': 'MLS',
 		'uefa.champions': 'UEFA Champions League',
+		'uefa.europa': 'UEFA Europa League',
+		'ger.1': 'Bundesliga',
+		'ita.1': 'Serie A',
+		'fra.1': 'Ligue 1',
+		'mex.1': 'Liga MX',
+		wnba: 'WNBA',
+		'womens-college-basketball': "Women's College Basketball",
+		'mens-college-hockey': "Men's College Hockey",
+		'usa.nwsl': 'NWSL',
 	};
 	function leagueLabel(league: string): string {
 		return LEAGUE_LABELS[league] ?? league;
@@ -292,6 +301,6 @@
 	}
 
 	:global(.sports-favorites-section) {
-		column-span: all;
+		grid-column: 1 / -1;
 	}
 </style>

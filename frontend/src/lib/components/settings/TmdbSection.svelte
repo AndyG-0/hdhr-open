@@ -4,6 +4,7 @@
 	import { get } from 'svelte/store';
 	import { SaveState } from '#lib/save-state.svelte.ts';
 	import { loadOnceWhen } from '#lib/load-once.svelte.ts';
+	import ConnectionTest from './ConnectionTest.svelte';
 
 	interface Props {
 		initialHasApiKey: boolean | null;
@@ -13,6 +14,7 @@
 
 	let tmdbApiKeyInput = $state('');
 	let tmdbHasApiKey = $state(false);
+	let version = $state(0);
 	const tmdbState = new SaveState();
 
 	loadOnceWhen(
@@ -32,6 +34,7 @@
 				const res = await api.updateNetworkIntegration('tmdb', payload);
 				tmdbHasApiKey = Boolean(res.settings.has_api_key);
 				tmdbApiKeyInput = '';
+				version += 1;
 			},
 			get(_)('network_settings.save_error'),
 			{ setSaved: false },
@@ -58,9 +61,16 @@
 		<p class="hint error">{tmdbState.error}</p>
 	{/if}
 
-	<button class="save" disabled={tmdbState.saving} onclick={saveTmdb}>
-		{tmdbState.saving ? $_('common.saving') : $_('common.save')}
-	</button>
+	<ConnectionTest
+		service="tmdb"
+		{version}
+		disabled={!tmdbHasApiKey && !tmdbApiKeyInput}
+		payload={() => (tmdbApiKeyInput ? { api_key: tmdbApiKeyInput } : {})}
+	>
+		<button class="save" disabled={tmdbState.saving} onclick={saveTmdb}>
+			{tmdbState.saving ? $_('common.saving') : $_('common.save')}
+		</button>
+	</ConnectionTest>
 
 	<p class="hint">{$_('network_settings.tmdb_attribution')}</p>
 </section>

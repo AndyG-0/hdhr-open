@@ -42,6 +42,13 @@ def _escape_movie_filter_url(url: str) -> str:
 _generate_captions_inflight: dict[str, asyncio.Task[Path | None]] = {}
 
 
+async def wait_for_generation(recording_id: str) -> None:
+    """Return once no generation for `recording_id` is running."""
+    task = _generate_captions_inflight.get(recording_id)
+    if task is not None:
+        await asyncio.wait([task])
+
+
 async def generate_captions_vtt(url: str, recording_id: str) -> Path | None:
     """The cached WebVTT captions file for `recording_id`, generating it first if needed.
 

@@ -280,3 +280,16 @@ def test_program_insights_for_sports_without_parseable_matchup(client, monkeypat
     assert body["category"] == "sports"
     assert body["sports"] is None
     get_event_details.assert_not_called()
+
+
+def test_program_insights_for_a_game_that_is_not_played(client, monkeypatch):
+    monkeypatch.setattr(insights_api.tmdb, "is_configured", AsyncMock(return_value=True))
+    get_event_details = AsyncMock(return_value={"status": "cancelled", "home_team": "A", "away_team": "B"})
+    monkeypatch.setattr(insights_api.thesportsdb, "get_event_details", get_event_details)
+
+    response = client.get("/api/insights/program", params={"title": "NFL Football", "episode_title": "A at B"})
+
+    assert response.status_code == 200
+    assert response.json()["sports"]["status"] == "cancelled"
+    # Someone is looking at the dialog.
+    assert get_event_details.call_args.kwargs["wait"] is False

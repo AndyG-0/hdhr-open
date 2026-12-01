@@ -13,6 +13,7 @@ from app import hls_streaming, jobs
 from app.api import admin as admin_api
 from app.api import admin_jobs as admin_jobs_api
 from app.api import ai as ai_api
+from app.api import artwork as artwork_api
 from app.api import discovery as discovery_api
 from app.api import dvr as dvr_api
 from app.api import guide as guide_api
@@ -34,11 +35,12 @@ from app.dvr.builtin import comskip as comskip_sweep
 from app.dvr.builtin import engine as dvr_engine
 from app.dvr.builtin import sports_autorecord, sports_extension
 from app.dvr.builtin.capture import CAPTION_EXTRACTION_JOB_ID
+from app.dvr.media import trim as recording_trim
 from app.guide import cleanup as guide_cleanup
 from app.guide import schedules_direct as schedules_direct_guide
 from app.guide import service as hdhomerun_guide
 from app.guide import xmltv as xmltv_guide
-from app.integrations import hdhomerun_series_watch
+from app.integrations import hdhomerun_series_watch, league_logos
 from app.logging_config import configure_logging, redact_path, request_id_ctx
 from app.scheduler import scheduler
 from app.storage.db import init_db
@@ -73,6 +75,12 @@ async def lifespan(app: FastAPI):
         name="Caption extraction",
         description="Extracts CEA-608/708 captions to WebVTT after a recording completes.",
     )
+    jobs.register_event_job(
+        job_id=recording_trim.JOB_ID,
+        name="Trim recording",
+        description="Cuts the ends off a recording, when asked to.",
+    )
+    await recording_trim.recover_on_startup()
     hdhomerun_guide.register(scheduler)
     xmltv_guide.register(scheduler)
     schedules_direct_guide.register(scheduler)
@@ -82,6 +90,7 @@ async def lifespan(app: FastAPI):
     sports_autorecord.register(scheduler)
     hdhomerun_series_watch.register(scheduler)
     comskip_sweep.register(scheduler)
+    league_logos.register(scheduler)
     await hls_streaming.sweep_session_dir_on_startup()
     hls_streaming.register(scheduler)
     scheduler.start()
@@ -162,6 +171,7 @@ app.include_router(guide_api.router)
 app.include_router(hls_api.router)
 app.include_router(dvr_api.router)
 app.include_router(discovery_api.router)
+app.include_router(artwork_api.router)
 app.include_router(network_settings_api.router)
 app.include_router(settings_api.router)
 app.include_router(sports_api.router)

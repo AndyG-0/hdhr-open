@@ -61,6 +61,8 @@
 									{$_('insights.status_scheduled', { default: 'Scheduled' })}
 								{:else if sports.status === 'finished'}
 									{$_('insights.status_finished', { default: 'Final' })}
+								{:else if sports.status === 'cancelled'}
+									{$_('insights.status_cancelled', { default: 'Not played' })}
 								{/if}
 							</div>
 							<div class="scoreboard">

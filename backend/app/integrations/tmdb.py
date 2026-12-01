@@ -17,6 +17,7 @@ from typing import Any, Literal
 import httpx
 
 from app.config import USER_AGENT
+from app.integrations import health
 from app.storage.db import get_network_integration
 
 logger = logging.getLogger(__name__)
@@ -58,9 +59,11 @@ async def _find_best_match(client: httpx.AsyncClient, kind: Kind, title: str, ap
     try:
         resp = await client.get(url, params={"query": title, "api_key": api_key}, headers=_headers())
     except httpx.HTTPError as exc:
+        health.record_failure("tmdb", health.describe_exception(exc))
         logger.debug("TMDB request failed for %r (%s): %s", title, kind, exc)
         return None
 
+    health.record_response("tmdb", resp.status_code)
     if resp.status_code != 200:
         logger.debug("TMDB search returned status %d for %r (%s)", resp.status_code, title, kind)
         return None
@@ -111,9 +114,11 @@ async def _fetch_details(client: httpx.AsyncClient, kind: Kind, tmdb_id: int, ap
             url, params={"api_key": api_key, "append_to_response": "credits"}, headers=_headers()
         )
     except httpx.HTTPError as exc:
+        health.record_failure("tmdb", health.describe_exception(exc))
         logger.debug("TMDB details request failed for %s id=%s: %s", kind, tmdb_id, exc)
         return None
 
+    health.record_response("tmdb", resp.status_code)
     if resp.status_code != 200:
         logger.debug("TMDB details returned status %d for %s id=%s", resp.status_code, kind, tmdb_id)
         return None
@@ -135,9 +140,11 @@ async def _fetch_season_episodes(
     try:
         resp = await client.get(url, params={"api_key": api_key}, headers=_headers())
     except httpx.HTTPError as exc:
+        health.record_failure("tmdb", health.describe_exception(exc))
         logger.debug("TMDB season request failed for tv id=%s season=%s: %s", tmdb_id, season_number, exc)
         return None
 
+    health.record_response("tmdb", resp.status_code)
     if resp.status_code != 200:
         logger.debug(
             "TMDB season request returned status %d for tv id=%s season=%s",
@@ -202,6 +209,36 @@ async def search_poster(title: str, kind_hint: Kind | None = None) -> str | None
                 return poster_url
 
     return None
+
+
+class TMDBError(Exception):
+    """Carries a message that is safe to show: no URL, no key."""
+
+
+async def test_connection(api_key: str | None = None) -> str:
+    """Use `api_key` (the saved one if None) now. Raises TMDBError."""
+    saved = await _get_api_key()
+    key = (api_key or "").strip() or saved
+    if not key:
+        raise TMDBError("Enter an API key first")
+    error: str | None = None
+    try:
+        async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT) as client:
+            resp = await client.get(f"{API_BASE_URL}/configuration", params={"api_key": key}, headers=_headers())
+        if resp.status_code != 200:
+            error = health.describe_status(resp.status_code)
+        elif "images" not in resp.json():
+            error = "The service sent an unexpected answer"
+    except (httpx.HTTPError, ValueError, TypeError) as exc:
+        error = health.describe_exception(exc)
+    if key == saved:
+        if error is None:
+            health.record_success("tmdb")
+        else:
+            health.record_failure("tmdb", error)
+    if error is not None:
+        raise TMDBError(error)
+    return "TMDB"
 
 
 async def is_configured() -> bool:

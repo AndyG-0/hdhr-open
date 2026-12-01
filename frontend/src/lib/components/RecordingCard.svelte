@@ -1,13 +1,12 @@
 <script lang="ts">
 	import type { HDHomeRunRecording } from '#lib/api.ts';
+	import ProgramArtwork from '#lib/components/ProgramArtwork.svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
 	interface Props {
 		recording: HDHomeRunRecording;
 		variant: 'in-progress' | 'completed';
-		failed: boolean;
-		onImageError: () => void;
 		onWatchLive?: () => void;
 		onPlay?: () => void;
 		onPopout?: () => void;
@@ -19,8 +18,6 @@
 	let {
 		recording,
 		variant,
-		failed,
-		onImageError,
 		onWatchLive,
 		onPlay,
 		onPopout,
@@ -168,11 +165,11 @@
 </script>
 
 {#snippet poster()}
-	{#if recording.image_url && !failed}
-		<img class="rec-thumb" src={recording.image_url} alt="" onerror={onImageError} />
-	{:else}
-		<div class="rec-thumb rec-thumb-placeholder" aria-hidden="true">{getPlaceholderIcon(recording)}</div>
-	{/if}
+	<ProgramArtwork program={recording}>
+		{#snippet placeholder()}
+			<div class="rec-thumb-placeholder" aria-hidden="true">{getPlaceholderIcon(recording)}</div>
+		{/snippet}
+	</ProgramArtwork>
 {/snippet}
 
 {#if variant === 'in-progress'}
@@ -366,16 +363,11 @@
 		transform: translateY(-2px);
 	}
 
-	.rec-thumb {
-		width: 100%;
+	.rec-thumb-placeholder {
 		aspect-ratio: 2 / 3;
-		object-fit: cover;
 		border-radius: 0.35rem;
 		background: var(--color-surface-hover, rgba(255, 255, 255, 0.05));
 		margin-bottom: 0.6rem;
-	}
-
-	.rec-thumb-placeholder {
 		display: flex;
 		align-items: center;
 		justify-content: center;

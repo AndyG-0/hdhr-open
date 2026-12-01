@@ -3,11 +3,12 @@ import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
 
-const { goto, currentUser, setupStatus, getPreferences, pageState } = vi.hoisted(() => ({
+const { goto, currentUser, setupStatus, getPreferences, pageState, getNetworkIntegration } = vi.hoisted(() => ({
 	goto: vi.fn(),
 	currentUser: vi.fn(),
 	setupStatus: vi.fn(),
 	getPreferences: vi.fn(),
+	getNetworkIntegration: vi.fn(),
 	pageState: { url: new URL('http://localhost/') },
 }));
 vi.mock('$app/navigation', () => ({ goto }));
@@ -18,7 +19,7 @@ vi.mock('#lib/api.ts', () => ({
 		logoutUser: vi.fn(),
 		setupStatus,
 		getPreferences,
-		getNetworkIntegration: vi.fn().mockResolvedValue({ settings: {} }),
+		getNetworkIntegration,
 		getDiscovery: vi.fn().mockResolvedValue({ enabled: false, has_profile: false, items: [] }),
 	},
 	describeFetchError: (error: unknown) => (error instanceof TypeError ? 'network' : 'server'),
@@ -46,6 +47,7 @@ describe('+layout.svelte', () => {
 		needsSetup.set(false);
 		setupStatusLoaded.set(false);
 		setupStatusError.set(null);
+		getNetworkIntegration.mockResolvedValue({ settings: {} });
 		getPreferences.mockReturnValue(new Promise(() => {}));
 	});
 
@@ -101,6 +103,18 @@ describe('+layout.svelte', () => {
 		expect(screen.getByText('Could not reach the HDHR Open backend')).toBeInTheDocument();
 		expect(screen.queryByTestId('app-content')).not.toBeInTheDocument();
 		expect(goto).not.toHaveBeenCalled();
+	});
+
+	it('has a short label for Ask AI on narrow screens, under the full name', async () => {
+		getNetworkIntegration.mockResolvedValue({ settings: { has_api_key: true, model: 'm' } });
+		setupStatus.mockResolvedValue({ needs_setup: false });
+		currentUser.mockResolvedValue({ id: 'u1', name: 'Alice', avatar: null, role: 'admin' });
+
+		render(Layout, { props: { children: emptyChildren() } });
+
+		const button = await screen.findByRole('button', { name: 'Ask AI' });
+		expect(button.querySelector('.label-full')).toHaveTextContent('Ask AI');
+		expect(button.querySelector('.label-short')).toHaveTextContent(/^AI$/);
 	});
 
 	it('suppresses top navigation on /player', async () => {

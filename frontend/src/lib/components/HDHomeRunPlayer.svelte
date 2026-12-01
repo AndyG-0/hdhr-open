@@ -40,6 +40,7 @@
 	import InsightsModal from './player/InsightsModal.svelte';
 	import PlayerChannelDrawer from './player/PlayerChannelDrawer.svelte';
 	import MiniPlayer from './player/MiniPlayer.svelte';
+	import TrimPanel from './player/TrimPanel.svelte';
 	import PlaybackInfoModal from './player/PlaybackInfoModal.svelte';
 	import { openPopoutPlayer } from '#lib/popout.ts';
 
@@ -209,6 +210,11 @@
 	let showOptionsDialog = $state(false);
 	let showSyncPlayModal = $state(false);
 	let showChannelDrawer = $state(false);
+	let showTrim = $state(false);
+	// Stays loaded while hidden, to notice when a trim finishes.
+	let trimOpened = $state(false);
+	// Told apart from the same recording before it was trimmed.
+	let mediaVersion = 0;
 	let showInsights = $state(false);
 	let insightsData = $state<InsightsResponse | null>(null);
 	let insightsLoading = $state(false);
@@ -313,6 +319,10 @@
 
 	const canRecord = $derived(
 		(!seekable || isWatchSession) && (channel !== null || airing !== null || Boolean(channelNumber)),
+	);
+
+	const canTrim = $derived(
+		provider === 'builtin' && Boolean(recordingId) && seekable && !isWatchSession && !isInProgress,
 	);
 
 	const isLive = $derived(isWatchSession || isInProgress || !seekable || channel !== null);
@@ -496,7 +506,10 @@
 				recordingId: recordingId ?? '',
 				recordEnd: recordEndTimestamp,
 			});
-			const response = await fetch(vttUrl, { credentials: 'include' });
+			const response = await fetch(vttUrl, {
+				credentials: 'include',
+				...(mediaVersion > 0 && { cache: 'reload' as const }),
+			});
 			if (!response.ok) return;
 			const text = await response.text();
 			const cues = parseThumbnailVtt(text);
@@ -507,6 +520,9 @@
 				recordingId: recordingId ?? '',
 				recordEnd: recordEndTimestamp,
 			});
+			if (mediaVersion > 0) {
+				thumbSpriteUrl += `${thumbSpriteUrl.includes('?') ? '&' : '?'}v=${mediaVersion}`;
+			}
 			thumbnailsAvailable = true;
 		} catch {
 			// No thumbnails: hover preview stays off
@@ -962,6 +978,7 @@
 			showPlaybackInfo ||
 			showSyncPlayModal ||
 			showChannelDrawer ||
+			showTrim ||
 			showInsights;
 
 		if (!videoPaused && !hasActiveMenu) {
@@ -998,6 +1015,8 @@
 				showSyncPlayModal = false;
 			} else if (showPlaybackInfo) {
 				showPlaybackInfo = false;
+			} else if (showTrim) {
+				showTrim = false;
 			} else if (showAudioMenu) {
 				showAudioMenu = false;
 			} else if (showSettingsMenu) {
@@ -1284,6 +1303,15 @@
 		loadMedia(videoElement);
 	}
 
+	// A trim or a restore put another file in this recording's place.
+	function handleRecordingReplaced() {
+		clearResumePosition(resumeKey);
+		activeResumeKey = null;
+		mediaVersion += 1;
+		captionController.switchCaptionTrack();
+		switchMedia();
+	}
+
 	// Skips the initial run - attachPlayer's own mount call already loads
 	// the first channel/recording - and reloads only on later changes.
 	let initializedMediaKey: string | undefined;
@@ -1295,6 +1323,9 @@
 		}
 		if (key === initializedMediaKey) return;
 		initializedMediaKey = key;
+		showTrim = false;
+		trimOpened = false;
+		mediaVersion = 0;
 		switchMedia();
 	});
 
@@ -1540,6 +1571,17 @@
 		/>
 	{/if}
 
+	{#if canTrim && trimOpened && recordingId}
+		<TrimPanel
+			{recordingId}
+			position={displayedPosition}
+			{duration}
+			visible={showTrim && displayMode === 'full'}
+			onReplaced={handleRecordingReplaced}
+			onClose={() => (showTrim = false)}
+		/>
+	{/if}
+
 	{#if displayMode === 'full'}
 	<!-- Bottom Footer -->
 	<div class="footer-wrap" class:visible={showControls || videoPaused}>
@@ -1592,6 +1634,12 @@
 			syncPlayActive={Boolean(syncPlayRoom)}
 			syncPlayParticipantsCount={syncPlayRoom?.participants?.length ?? 0}
 			onToggleSyncPlay={() => (showSyncPlayModal = !showSyncPlayModal)}
+			onTrim={canTrim
+				? () => {
+						showTrim = true;
+						trimOpened = true;
+					}
+				: undefined}
 			onTogglePlaybackInfo={() => (showPlaybackInfo = !showPlaybackInfo)}
 			onToggleInsights={toggleInsights}
 			{channelSwitcherAvailable}

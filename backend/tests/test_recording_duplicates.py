@@ -93,3 +93,19 @@ def test_suggested_keeper_tie_breaks():
 def test_a_protected_copy_is_the_suggested_keeper():
     group = find_duplicate_groups([_rec("kept", file_size_bytes=10, protected=True), _rec("big")], NOW)[0]
     assert group["suggested_keep_id"] == "kept"
+
+
+def test_games_with_teams_to_be_announced_are_not_grouped():
+    """Every game listed before its teams are known looks the same."""
+    for placeholder in ("Teams TBA", "TBA", "To Be Announced", "Teams to be announced."):
+        game = {"title": "College Football", "category_type": "sports", "episode_title": placeholder}
+        assert find_duplicate_groups([_rec("a", **game), _rec("b", **game)], NOW) == [], placeholder
+
+
+def test_placeholder_title_still_groups_a_show_with_an_episode_number():
+    assert len(find_duplicate_groups([_rec("a", episode_title="TBA"), _rec("b", episode_title="TBA")], NOW)) == 1
+
+
+def test_placeholder_title_does_not_group_a_show_without_other_details():
+    bare = {"episode_title": "TBA", "season_number": None, "episode_number": None, "original_air_date": None}
+    assert find_duplicate_groups([_rec("a", **bare), _rec("b", **bare)], NOW) == []

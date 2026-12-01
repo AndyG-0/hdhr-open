@@ -158,8 +158,14 @@
 						<a href="/discovery" class:active={page.url.pathname === '/discovery'}>{$_('layout.nav_discovery')}</a>
 					{/if}
 					{#if aiConfigured}
-						<button class="app-nav-button" class:active={$aiDrawerOpen} onclick={toggleAIDrawer}>
-							{$_('layout.nav_ask_ai')}
+						<button
+							class="app-nav-button"
+							class:active={$aiDrawerOpen}
+							aria-label={$_('layout.nav_ask_ai')}
+							onclick={toggleAIDrawer}
+						>
+							<span class="label-full">{$_('layout.nav_ask_ai')}</span>
+							<span class="label-short">{$_('layout.nav_ask_ai_short')}</span>
 						</button>
 					{/if}
 				</nav>
@@ -257,6 +263,7 @@
 		font-size: 0.9rem;
 		color: var(--color-text-muted);
 		text-decoration: none;
+		white-space: nowrap;
 	}
 
 	.app-nav a.active {
@@ -267,17 +274,45 @@
 	.app-nav-button {
 		padding: 0.4rem 0.75rem;
 		border-radius: 0.5rem;
+		font: inherit;
 		font-size: 0.9rem;
 		color: var(--color-text-muted);
 		background: none;
 		border: none;
-		font: inherit;
 		cursor: pointer;
+		white-space: nowrap;
+	}
+
+	.label-short {
+		display: none;
 	}
 
 	.app-nav-button.active {
 		background: var(--color-accent);
 		color: var(--color-surface);
+	}
+
+	@media (max-width: 480px) {
+		.app-nav {
+			gap: 0;
+			padding-inline: 0.25rem;
+			overflow-x: auto;
+		}
+
+		.app-nav a,
+		.app-nav-button {
+			flex-shrink: 0;
+			padding-inline: clamp(0.25rem, 2vw, 0.5rem);
+			font-size: clamp(0.78rem, 3.7vw, 0.9rem);
+		}
+
+		.label-full {
+			display: none;
+		}
+
+		.label-short {
+			display: inline;
+		}
 	}
 
 	.fatal-error {

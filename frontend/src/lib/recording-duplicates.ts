@@ -31,11 +31,11 @@ export function groupsWithAllSelected(
 	);
 }
 
-/** How many recordings are checked and how many bytes deleting them frees. */
+/** How many recordings are checked, how many bytes deleting them frees, and how many have no known size. */
 export function selectionSummary(
 	groups: HDHomeRunRecordingDuplicateGroup[],
 	selected: ReadonlySet<string>,
-): { count: number; bytes: number } {
+): { count: number; bytes: number; unknown: number } {
 	const byId = new Map<string, HDHomeRunRecording>();
 	for (const group of groups) {
 		for (const rec of group.recordings) {
@@ -44,11 +44,13 @@ export function selectionSummary(
 	}
 	let count = 0;
 	let bytes = 0;
+	let unknown = 0;
 	for (const id of selected) {
 		const rec = byId.get(id);
 		if (!rec) continue;
 		count += 1;
-		bytes += rec.file_size_bytes ?? 0;
+		if (rec.file_size_bytes == null) unknown += 1;
+		else bytes += rec.file_size_bytes;
 	}
-	return { count, bytes };
+	return { count, bytes, unknown };
 }

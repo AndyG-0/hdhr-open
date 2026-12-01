@@ -12,7 +12,8 @@ _log_dir = tempfile.TemporaryDirectory(prefix="hdhr-open-test-logs-", ignore_cle
 os.environ["LOG_DIR"] = _log_dir.name
 
 from app import auth, config, crypto, hls_streaming, subprocess_streaming
-from app.integrations import thesportsdb
+from app.dvr.builtin import poster_lookup
+from app.integrations import espn, league_logos, thesportsdb, thesportsdb_limits
 from app.storage import db
 from app.storage.cache import cache
 
@@ -75,6 +76,9 @@ def _reset_shared_state():
     auth._ip_failed_attempts.clear()
     auth._last_sweep_at = 0.0
     subprocess_streaming._recent_stream_failures.clear()
+    thesportsdb_limits.reset()
+    espn.reset()
+    poster_lookup._logo_asked_at.clear()
     yield
     cache._store.clear()
     auth._failed_attempts.clear()
@@ -83,6 +87,9 @@ def _reset_shared_state():
     auth._ip_failed_attempts.clear()
     auth._last_sweep_at = 0.0
     subprocess_streaming._recent_stream_failures.clear()
+    thesportsdb_limits.reset()
+    espn.reset()
+    poster_lookup._logo_asked_at.clear()
 
 
 @pytest.fixture(autouse=True)
@@ -108,6 +115,11 @@ def _isolate_hls_session_dir(tmp_path, monkeypatch):
     session_dir = tmp_path / "hls_sessions"
     session_dir.mkdir()
     monkeypatch.setattr(hls_streaming, "HLS_SESSION_DIR", session_dir)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_league_logos(tmp_path, monkeypatch):
+    monkeypatch.setattr(league_logos, "LOGO_DIR", tmp_path / "league_logos")
 
 
 @pytest.fixture(autouse=True)

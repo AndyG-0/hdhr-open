@@ -11,6 +11,9 @@ export const MIN_RESUME_SECONDS = 15;
 // duration), the recording counts as finished and restarts from 0.
 export const FINISHED_TAIL_SECONDS = 60;
 export const FINISHED_RATIO = 0.95;
+// Beyond this, the recording isn't the one the position was saved in: it has
+// been trimmed, or its original restored.
+export const SAME_LENGTH_SECONDS = 5;
 
 interface ResumeEntry {
 	position: number;
@@ -79,6 +82,9 @@ export function getResumePosition(key: string | null, duration: number | null): 
 	if (!key) return null;
 	const entry = readMap()[key];
 	if (!entry || typeof entry.position !== 'number') return null;
+	if (duration !== null && entry.duration != null && Math.abs(duration - entry.duration) > SAME_LENGTH_SECONDS) {
+		return null;
+	}
 	return isResumable(entry.position, duration ?? entry.duration ?? null) ? entry.position : null;
 }
 

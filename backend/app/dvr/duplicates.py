@@ -13,6 +13,8 @@ from app.dvr.builtin.poster_lookup import classify_category
 
 _WHITESPACE = re.compile(r"\s+")
 _SXXEYY = re.compile(r"^s(\d+)\s*e(\d+)$", re.IGNORECASE)
+# What the guide says while a game's teams aren't known.
+_PLACEHOLDER = re.compile(r"^(teams? )?(tb[ad]|to be (announced|determined))\W*$")
 _DOTTED = re.compile(r"^(\d+)\.(\d+)$")
 
 
@@ -65,6 +67,11 @@ def duplicate_key(rec: dict[str, Any], now: float) -> tuple[str, ...] | None:
         return None
     category_type = _category_type(rec)
     episode_title = _norm(rec.get("episode_title"))
+    if _PLACEHOLDER.match(episode_title):
+        # Says nothing about which game it is, and neither does the date.
+        if category_type == "sports":
+            return None
+        episode_title = ""
     season, episode = _episode_key(rec)
     air_date = _norm(rec.get("original_air_date"))
     # A show or game with no details at all (e.g. a daily newscast) can't be

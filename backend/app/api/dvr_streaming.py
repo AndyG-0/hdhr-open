@@ -703,6 +703,10 @@ async def recording_detail(
     }
 
 
+# A trim puts another file in a recording's place.
+_MAY_CHANGE = {"Cache-Control": "no-cache"}
+
+
 @router.get("/recording-captions.vtt")
 async def recording_captions(
     url: str,
@@ -732,7 +736,7 @@ async def recording_captions(
         if not live_path.exists():
             # Nothing extracted yet - the client polls again shortly.
             raise HTTPException(status_code=404, detail="No captions extracted yet")
-        return FileResponse(live_path, media_type="text/vtt", headers={"Cache-Control": "no-cache"})
+        return FileResponse(live_path, media_type="text/vtt", headers=_MAY_CHANGE)
 
     if track == 2:
         # Finished recordings only decode via ffmpeg's movie/subcc filter
@@ -747,7 +751,7 @@ async def recording_captions(
     vtt_path = await captions_static.generate_captions_vtt(target_url, recording_id)
     if vtt_path is None:
         raise HTTPException(status_code=404, detail="No closed captions found for this recording")
-    return FileResponse(vtt_path, media_type="text/vtt")
+    return FileResponse(vtt_path, media_type="text/vtt", headers=_MAY_CHANGE)
 
 
 def _thumbnails_enabled(settings: dict[str, Any]) -> bool:
@@ -790,7 +794,7 @@ async def recording_thumbnail_sprite(
     recording_id: str, url: str, record_end: float | None = None, provider: str | None = None
 ):
     sprite = await _resolved_thumbnail_sprite(recording_id, url, record_end, provider)
-    return FileResponse(sprite[0], media_type="image/jpeg")
+    return FileResponse(sprite[0], media_type="image/jpeg", headers=_MAY_CHANGE)
 
 
 @router.get("/recording-thumbnails/{recording_id}.vtt")
@@ -798,4 +802,4 @@ async def recording_thumbnail_vtt(
     recording_id: str, url: str, record_end: float | None = None, provider: str | None = None
 ):
     sprite = await _resolved_thumbnail_sprite(recording_id, url, record_end, provider)
-    return FileResponse(sprite[1], media_type="text/vtt")
+    return FileResponse(sprite[1], media_type="text/vtt", headers=_MAY_CHANGE)

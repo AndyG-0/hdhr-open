@@ -56,6 +56,7 @@
 		onAspectRatioChange: (ratio: 'contain' | 'cover' | 'fill' | '16:9' | '4:3') => void;
 		onQualityChange?: (quality: 'auto' | 'high' | 'medium' | 'low') => void;
 		onTogglePlaybackInfo: () => void;
+		onTrim?: () => void;
 		onToggleInsights: () => void;
 		channelSwitcherAvailable?: boolean;
 		onToggleChannelDrawer?: () => void;
@@ -111,6 +112,7 @@
 		onAspectRatioChange,
 		onQualityChange,
 		onTogglePlaybackInfo,
+		onTrim,
 		onToggleInsights,
 		channelSwitcherAvailable = false,
 		onToggleChannelDrawer,
@@ -345,6 +347,7 @@
 					{onSelectCaptionTrack}
 					{onToggleCaptions}
 					{onTogglePlaybackInfo}
+					{onTrim}
 					onClose={() => (showSettingsMenu = false)}
 				/>
 			</div>

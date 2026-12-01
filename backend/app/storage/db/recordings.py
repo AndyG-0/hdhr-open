@@ -43,6 +43,8 @@ _RECORDING_UPDATABLE_COLUMNS = frozenset(
         "comskip_status",
         "comskip_attempts",
         "pid",
+        "game_final_ts",
+        "trim_original_path",
     }
 )
 

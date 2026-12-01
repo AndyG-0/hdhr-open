@@ -9,6 +9,7 @@
 	import Tabs from '#lib/components/Tabs.svelte';
 	import PriorityList from '#lib/components/settings/PriorityList.svelte';
 	import TmdbSection from '#lib/components/settings/TmdbSection.svelte';
+	import SportsDataSection from '#lib/components/settings/SportsDataSection.svelte';
 	import AISettingsSection from '#lib/components/settings/AISettingsSection.svelte';
 	import HouseholdMembersSection from '#lib/components/settings/HouseholdMembersSection.svelte';
 	import ProfileSection from '#lib/components/settings/ProfileSection.svelte';
@@ -171,6 +172,9 @@
 	// TMDB settings — seeded via loadNetworkIntegrations() below, owned by TmdbSection
 	let tmdbInitialHasApiKey = $state<boolean | null>(null);
 
+	// Sports data settings — seeded via loadNetworkIntegrations() below, owned by SportsDataSection
+	let thesportsdbInitialHasApiKey = $state<boolean | null>(null);
+
 	// AI assistant settings — seeded via loadNetworkIntegrations() below, owned by AISettingsSection
 	let aiInitialSettings = $state<Record<string, unknown> | null>(null);
 
@@ -192,6 +196,9 @@
 
 			const tmdb = rows.find((r) => r.type === 'tmdb');
 			tmdbInitialHasApiKey = Boolean(tmdb?.settings.has_api_key);
+
+			const thesportsdb = rows.find((r) => r.type === 'thesportsdb');
+			thesportsdbInitialHasApiKey = Boolean(thesportsdb?.settings.has_api_key);
 
 			const ai = rows.find((r) => r.type === 'ai');
 			aiInitialSettings = ai?.settings ?? {};
@@ -326,6 +333,8 @@
 		<div class="settings-group" role="tabpanel" id="panel-integrations" hidden={activeTab !== 'integrations'}>
 			<TmdbSection initialHasApiKey={tmdbInitialHasApiKey} />
 
+			<SportsDataSection initialHasApiKey={thesportsdbInitialHasApiKey} />
+
 			<AISettingsSection initialSettings={aiInitialSettings} />
 		</div>
 
@@ -364,7 +373,6 @@
 		flex-direction: column;
 		gap: 0.75rem;
 		margin-bottom: 1.25rem;
-		break-inside: avoid;
 		background: var(--color-surface);
 		border: 1px solid var(--color-border);
 		border-radius: 0.75rem;
@@ -420,14 +428,18 @@
 		color: var(--color-error);
 	}
 
-	.settings-group {
-		column-width: 22rem;
+	/* A grid, not CSS columns: those rebalance when a card grows, which moves
+	   cards to another column while they're being used. */
+	.settings-group:not([hidden]) {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
 		column-gap: 1.25rem;
+		align-items: start;
 		margin-bottom: 2rem;
 	}
 
 	:global(:where(.settings-page) .channel-lineup-section) {
-		column-span: all;
+		grid-column: 1 / -1;
 	}
 
 	:global(:where(.settings-page) label) {
