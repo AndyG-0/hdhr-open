@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.dvr.builtin.network_affiliates import is_major_network, normalize_major_network_token
+from app.dvr.builtin.network_affiliates import espn_network_token, is_major_network, normalize_major_network_token
 
 
 def test_is_major_network_rejects_cable_lookalikes():
@@ -24,3 +24,12 @@ def test_normalize_major_network_token_strips_suffixes_and_uppercases():
     assert normalize_major_network_token("ESPN") is None
     assert normalize_major_network_token("") is None
     assert normalize_major_network_token(None) is None
+
+
+def test_espn_network_token_takes_whole_names_only():
+    assert espn_network_token("CBS") == "CBS"
+    assert espn_network_token("Fox") == "FOX"
+    assert espn_network_token("NBC/Peacock") == "NBC"
+    assert espn_network_token("The CW") == "CW"
+    for name in ("CBS Sports Network", "Fox Sports 1", "FS1", "ESPN", "NBC Sports", "ABC/FOX", "", None):
+        assert espn_network_token(name) is None

@@ -18,8 +18,9 @@ from pydantic import BaseModel
 
 from app.async_utils import run_in_background
 from app.auth import get_current_admin, get_current_user
-from app.dvr.builtin.network_affiliates import normalize_major_network_token
+from app.dvr.builtin.network_affiliates import espn_network_token
 from app.dvr.builtin.network_watch_links import known_watch_link
+from app.dvr.builtin.rule_expander import remove_rule
 from app.dvr.builtin.sports_autorecord import sync_sports_autorecord
 from app.integrations import espn
 from app.storage import db
@@ -100,8 +101,7 @@ async def delete_favorite(favorite_id: str, admin: dict[str, Any] = Depends(get_
     # removing a favorite also removes any recordings it already scheduled.
     for tracked in await asyncio.to_thread(db.list_tracked_events_for_favorite, favorite_id):
         if tracked["recording_rule_id"]:
-            await asyncio.to_thread(db.delete_recording_rule, tracked["recording_rule_id"])
-            await asyncio.to_thread(db.delete_scheduled_recordings_for_rule, tracked["recording_rule_id"])
+            await asyncio.to_thread(remove_rule, tracked["recording_rule_id"])
         await asyncio.to_thread(db.delete_tracked_event, tracked["espn_event_id"])
 
     await asyncio.to_thread(db.delete_sports_favorite, favorite_id)
@@ -124,7 +124,7 @@ async def list_unresolved_networks():
                 # match in the channel lineup - distinct from a
                 # cable/streaming network (ESPN, TNT, ...), which always
                 # requires a manual channel mapping.
-                "is_ota": normalize_major_network_token(network) is not None,
+                "is_ota": espn_network_token(network) is not None,
                 "games": [],
             },
         )

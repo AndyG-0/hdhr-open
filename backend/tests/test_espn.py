@@ -92,6 +92,10 @@ async def test_get_team_schedule_parses_broadcast_and_start_time():
                             {
                                 "date": "2026-11-27T18:00Z",
                                 "broadcasts": [{"media": {"shortName": "CBS"}}],
+                                "competitors": [
+                                    {"team": {"displayName": "Washington Commanders", "location": "Washington"}},
+                                    {"team": {"displayName": "Dallas Cowboys", "nickname": "Cowboys"}},
+                                ],
                             }
                         ],
                     }
@@ -107,6 +111,7 @@ async def test_get_team_schedule_parses_broadcast_and_start_time():
                 "broadcast_network": "CBS",
                 "season_type": 2,
                 "matchup_title": "Dallas Cowboys at Washington Commanders",
+                "team_names": [["washington", "washington commanders"], ["cowboys", "dallas cowboys"]],
             }
         ]
 
@@ -151,6 +156,7 @@ async def test_get_rankings_parses_team_ids_in_order():
                 "rankings": [
                     {
                         "name": "AP Top 25",
+                        "date": "2026-11-30T08:00Z",
                         "ranks": [
                             {"team": {"id": "333"}},
                             {"team": {"id": "61"}},
@@ -161,7 +167,17 @@ async def test_get_rankings_parses_team_ids_in_order():
         )
 
         ranked = await espn.get_rankings("college-football", "ap")
-        assert ranked == ["333", "61"]
+        assert ranked == espn.Rankings(["333", "61"], 1796025600.0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("date", [None, "soon"])
+async def test_get_rankings_without_a_usable_date(date):
+    with respx.mock(base_url=espn.API_BASE_URL) as respx_mock:
+        respx_mock.get("/football/college-football/rankings").respond(
+            200, json={"rankings": [{"name": "AP Top 25", "date": date, "ranks": [{"team": {"id": "333"}}]}]}
+        )
+        assert await espn.get_rankings("college-football") == espn.Rankings(["333"], None)
 
 
 @pytest.mark.asyncio

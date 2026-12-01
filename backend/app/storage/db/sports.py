@@ -164,6 +164,7 @@ def upsert_tracked_event(event: dict[str, Any]) -> None:
                 "network_name": event.get("network_name"),
                 "matchup_title": event.get("matchup_title"),
                 "title_resolved": int(event.get("title_resolved", False)),
+                "guide_state": event.get("guide_state"),
                 "updated_at": event.get("updated_at") or datetime.now(UTC).isoformat(),
             },
             key_columns=("espn_event_id",),

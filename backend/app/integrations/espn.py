@@ -15,6 +15,7 @@ import re
 import time
 import unicodedata
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -126,13 +127,13 @@ async def find_team_logo(leagues: Sequence[str], team_name: str) -> str | None:
 
     A full name or a place counts before a nickname, which many schools share.
     """
-    wanted = _normalize_team(team_name)
+    wanted = normalize_team(team_name)
     if not wanted:
         return None
     boards = await asyncio.gather(*(_teams_for_logos(league) for league in leagues))
     teams = [team for board in boards for team in board]
     for fields in (("displayName", "location"), ("shortDisplayName", "name", "nickname")):
-        matching = [team for team in teams if wanted in {_normalize_team(team.get(field)) for field in fields}]
+        matching = [team for team in teams if wanted in {normalize_team(team.get(field)) for field in fields}]
         if matching:
             # The same school's logo is the same in each of its sports.
             logos = {logo for team in matching if (logo := _logo_of(team))}
@@ -154,7 +155,8 @@ async def _teams_for_logos(league: str) -> list[dict[str, Any]]:
 async def get_team_schedule(league: str, team_id: str) -> list[dict[str, Any]] | None:
     """`team_id`'s upcoming (and recent) games as [{"event_id", "start_time"
     (epoch seconds), "broadcast_network" (str|None), "season_type" (int),
-    "matchup_title"}].
+    "matchup_title", "team_names" (what each of the two teams is called,
+    normalized)}].
 
     Deliberately NOT cached - broadcast network assignments and flex
     scheduling shift, so this is fetched fresh every sync tick.
@@ -203,6 +205,9 @@ async def get_team_schedule(league: str, team_id: str) -> list[dict[str, Any]] |
                     "broadcast_network": broadcast_network,
                     "season_type": season_type if isinstance(season_type, int) else None,
                     "matchup_title": event.get("name") or event.get("shortName") or "",
+                    "team_names": [
+                        sorted(_team_names(c.get("team") or {})) for c in competition.get("competitors") or []
+                    ],
                 }
             )
     except (KeyError, TypeError):
@@ -212,8 +217,22 @@ async def get_team_schedule(league: str, team_id: str) -> list[dict[str, Any]] |
     return [g for g in games if g["event_id"]]
 
 
-async def get_rankings(league: str, poll: str = "ap") -> list[str] | None:
-    """Ordered ESPN team ids in the current Top 25 for `league`.
+@dataclass(frozen=True)
+class Rankings:
+    team_ids: list[str]
+    # When the poll came out, if ESPN says.
+    published_at: float | None
+
+
+def _parse_timestamp(value: Any) -> float | None:
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).astimezone(UTC).timestamp()
+    except ValueError:
+        return None
+
+
+async def get_rankings(league: str, poll: str = "ap") -> Rankings | None:
+    """The current Top 25 for `league`, as ordered ESPN team ids.
 
     Only meaningful for "college-football" / "mens-college-basketball".
     Returns None on any failure.
@@ -250,8 +269,8 @@ async def get_rankings(league: str, poll: str = "ap") -> list[str] | None:
             team = rank_entry.get("team") or {}
             if team.get("id"):
                 team_ids.append(str(team["id"]))
-        return team_ids
-    except (KeyError, TypeError):
+        return Rankings(team_ids, _parse_timestamp(chosen.get("date")))
+    except (AttributeError, KeyError, TypeError):
         logger.debug("espn.get_rankings(%s, %s) got unexpected response shape", league, poll, exc_info=True)
         return None
 
@@ -296,14 +315,15 @@ async def _get_scoreboard(league: str, day: str) -> list[Any] | None:
     return events
 
 
-def _normalize_team(name: Any) -> str:
+def normalize_team(name: Any) -> str:
+    """A team's name as compared: lower case, letters and digits only."""
     text = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", " ", text.replace("'", "").replace("&", " and ")).strip()
 
 
 def _team_names(team: dict[str, Any]) -> set[str]:
     fields = ("displayName", "shortDisplayName", "location", "name", "nickname")
-    return {_normalize_team(team.get(field)) for field in fields} - {""}
+    return {normalize_team(team.get(field)) for field in fields} - {""}
 
 
 def _matches(event: dict[str, Any], team_a: str, team_b: str) -> bool:
@@ -334,7 +354,7 @@ async def get_game_status(
     Both team names must match exactly (as a place, a nickname, or both), and
     two possible games mean None: a wrong "finished" would cut a recording off.
     """
-    a, b = _normalize_team(team_a), _normalize_team(team_b)
+    a, b = normalize_team(team_a), normalize_team(team_b)
     if not a or not b:
         return None
     day = datetime.fromtimestamp(start_ts, tz=UTC).astimezone(_EASTERN).strftime("%Y%m%d")

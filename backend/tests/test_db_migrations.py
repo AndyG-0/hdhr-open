@@ -503,3 +503,16 @@ def test_migration_25_forgets_badges_that_no_longer_exist(tmp_path, monkeypatch)
         guide = dict(conn.execute("SELECT title, image_url FROM guide_programs"))
     assert cached == {name: url for name, url in urls.items() if name != "badge"}
     assert recordings == guide == {**urls, "badge": None}
+
+
+def test_migration_26_adds_guide_state(tmp_path, monkeypatch):
+    test_db = tmp_path / "migration26_test.db"
+    monkeypatch.setattr(db, "DB_PATH", test_db)
+    db.init_db()
+    with sqlite3.connect(test_db) as conn:
+        conn.executescript("ALTER TABLE sports_tracked_events DROP COLUMN guide_state; PRAGMA user_version = 25;")
+
+    db.init_db()
+
+    with sqlite3.connect(test_db) as conn:
+        assert "guide_state" in {row[1] for row in conn.execute("PRAGMA table_info(sports_tracked_events)")}
