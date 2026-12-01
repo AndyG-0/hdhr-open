@@ -33,4 +33,5 @@ async def get_discovery():
         # backfill to reuse, and the response below benefits immediately
         # since `image_url` is mutated in place before we return.
         await poster_lookup.backfill_missing_images(result["items"])
+    await poster_lookup.add_sports_logos(result["items"])
     return {"enabled": True, **result}

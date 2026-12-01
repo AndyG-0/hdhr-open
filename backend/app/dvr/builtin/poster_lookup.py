@@ -9,12 +9,15 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from app.async_utils import run_in_background
-from app.integrations import thesportsdb, tmdb
+from app.config import resolve_poster_backfill_enabled
+from app.integrations import league_logos, thesportsdb, tmdb
+from app.integrations.sports_names import SportHint, sport_hint
 from app.storage import db
 
 logger = logging.getLogger(__name__)
@@ -218,6 +221,7 @@ async def backfill_missing_images(
     sports = [row for row in targets if _is_sports_listing(row.get("title") or "", row.get("category"))]
     if sports:
         run_in_background(_resolve_images(sports, write_back=write_back))
+    _look_up_logos(_matchups(rows))
     others = [row for row in targets if not _is_sports_listing(row.get("title") or "", row.get("category"))]
     return await _resolve_images(others, write_back=write_back)
 
@@ -256,3 +260,79 @@ async def cleanup_expired_poster_cache() -> None:
     never expired - posters don't change once found."""
     cutoff = (datetime.now(UTC) - _MISS_TTL).isoformat()
     await asyncio.to_thread(db.delete_expired_poster_cache, cutoff)
+
+
+Team = tuple[str, SportHint]
+# When ESPN was last asked for a team's logo. A team it doesn't have isn't saved
+# as such, as TheSportsDB may have it.
+_logo_asked_at: dict[Team, float] = {}
+_LOGO_RETRY_SECONDS = 3600
+
+
+def _matchup(item: dict[str, Any]) -> tuple[Team, Team] | None:
+    """The two teams a program is a game of."""
+    title, category = item.get("title") or "", item.get("category")
+    if not _is_sports_listing(title, category):
+        return None
+    for text in (item.get("episode_title"), title):
+        teams = thesportsdb.extract_matchup_teams(text or "")
+        if len(teams) == 2:
+            hint = sport_hint(title, item.get("episode_title"), category)
+            return (teams[0], hint), (teams[1], hint)
+    return None
+
+
+def _matchups(items: list[dict[str, Any]]) -> list[tuple[Team, Team]]:
+    return [matchup for item in items if (matchup := _matchup(item))]
+
+
+def _look_up_logos(matchups: list[tuple[Team, Team]]) -> None:
+    """Look up in the background the teams that weren't recently, for
+    `add_sports_logos` to find."""
+    now = time.monotonic()
+    for team in [team for team, asked_at in _logo_asked_at.items() if now - asked_at >= _LOGO_RETRY_SECONDS]:
+        del _logo_asked_at[team]
+    teams = {team for matchup in matchups for team in matchup} - _logo_asked_at.keys()
+    if teams:
+        _logo_asked_at.update(dict.fromkeys(teams, now))
+        run_in_background(_find_logos(teams))
+
+
+async def _find_logos(teams: set[Team]) -> None:
+    try:
+        for team in teams:
+            await thesportsdb.find_espn_logo(*team)
+    except Exception:
+        logger.debug("Team logo lookup failed", exc_info=True)
+
+
+async def add_sports_logos(items: list[dict[str, Any]]) -> None:
+    """Add to what a list shows: `matchup_logos`, the logos of both teams of a
+    game if both are known, and `league_logo_url`, the saved copy of a league's or
+    sport's logo. Only what is known already: the rest is looked up meanwhile."""
+    saved_leagues = await asyncio.to_thread(league_logos.saved_keys)
+    matchups: list[tuple[dict[str, Any], tuple[Team, Team]]] = []
+    for item in items:
+        key = league_logos.logo_key(item.get("title"), item.get("episode_title"), item.get("category"))
+        item["matchup_logos"] = None
+        item["league_logo_url"] = league_logos.url_path(key) if key in saved_leagues else None
+        # A program that isn't sports by its episode isn't by its title either.
+        if item.get("category_type") == "sports" and (matchup := _matchup(item)):
+            matchups.append((item, matchup))
+    if not matchups:
+        return
+
+    teams = {team for _, matchup in matchups for team in matchup}
+    cache_keys = {key for team in teams for key in thesportsdb.team_logo_cache_keys(*team)}
+    cached = await asyncio.to_thread(db.get_cached_posters, list(cache_keys))
+    logos = {team: thesportsdb.saved_team_logo(*team, cached) for team in teams}
+    for item, (first, second) in matchups:
+        pair = [logos[first], logos[second]]
+        if all(pair) and pair[0] != pair[1]:
+            item["matchup_logos"] = pair
+
+    missing = [matchup for _, matchup in matchups if not (logos[matchup[0]] and logos[matchup[1]])]
+    if not missing:
+        return
+    if await asyncio.to_thread(resolve_poster_backfill_enabled):
+        _look_up_logos(missing)

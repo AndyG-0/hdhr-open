@@ -42,7 +42,7 @@ def test_extract_matchup_teams():
 
 
 @pytest.mark.asyncio
-async def test_search_sports_poster_finds_team_fanart():
+async def test_search_sports_poster_finds_team_badge():
     with respx.mock(base_url=thesportsdb.API_BASE_URL) as respx_mock:
         respx_mock.get("/searchteams.php?t=Dallas%20Cowboys").respond(
             200,
@@ -59,7 +59,7 @@ async def test_search_sports_poster_finds_team_fanart():
         )
 
         poster = await thesportsdb.search_sports_poster("NFL Football", "Dallas Cowboys at Arizona Cardinals")
-        assert poster == "https://example.com/cowboys_fanart.jpg"
+        assert poster == "https://example.com/cowboys_badge.png"
 
         # Cached on subsequent call
         poster_cached = await thesportsdb.search_sports_poster("NFL Football", "Dallas Cowboys at Arizona Cardinals")
@@ -72,7 +72,7 @@ async def test_search_sports_poster_falls_back_to_league_badge():
         respx_mock.get("/searchteams.php?t=Unknown%20Team").respond(200, json={"teams": None})
 
         poster = await thesportsdb.search_sports_poster("NBA Basketball", "Unknown Team")
-        assert poster == thesportsdb.LEAGUE_LOGOS["nba"]
+        assert poster == thesportsdb.league_badge("NBA Basketball")
 
 
 @pytest.mark.asyncio
@@ -479,13 +479,3 @@ async def test_a_logo_replaces_a_team_known_to_have_no_artwork(monkeypatch):
         assert await thesportsdb.search_sports_poster("College Hockey", "Yale at Brown") is None
     monkeypatch.setattr(espn, "find_team_logo", AsyncMock(return_value="https://example.com/yale.png"))
     assert await thesportsdb.search_sports_poster("College Hockey", "Yale at Brown") == "https://example.com/yale.png"
-
-
-@pytest.mark.asyncio
-async def test_saved_artwork_is_kept_over_a_logo(monkeypatch):
-    with respx.mock(base_url=thesportsdb.API_BASE_URL) as mock:
-        mock.get("/searchteams.php").respond(json={"teams": [{"strFanart1": "https://example.com/a.jpg"}]})
-        await thesportsdb.search_sports_poster("NFL Football", "Dallas Cowboys at Chicago Bears")
-    monkeypatch.setattr(espn, "find_team_logo", AsyncMock(return_value="https://example.com/logo.png"))
-    poster = await thesportsdb.search_sports_poster("NFL Football", "Dallas Cowboys at New York Giants")
-    assert poster == "https://example.com/a.jpg"

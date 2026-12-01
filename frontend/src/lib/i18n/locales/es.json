@@ -134,6 +134,9 @@
 			"recording_badge": "● Grabando"
 		},
 		"detail": {
+			"matchup_versus": "vs.",
+			"matchup_logos": "Logotipos de los equipos",
+			"matchup_logos_named": "Logotipos de los equipos: {matchup}",
 			"tuner_heading": "Sintonizador",
 			"host_label": "Host",
 			"port_label": "Puerto",

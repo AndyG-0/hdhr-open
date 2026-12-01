@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { isLogoArtwork } from '#lib/logo-artwork.ts';
+	import ProgramArtwork from '#lib/components/ProgramArtwork.svelte';
 	import { _ } from 'svelte-i18n';
 	import type {
 		HDHomeRunGuideEntry,
@@ -110,8 +110,6 @@
 			? existingRule.ChannelOnly.split('|').filter(Boolean)
 			: (channelNumber || airing.channel_number ? [channelNumber || airing.channel_number!] : []),
 	);
-	let imageFailed = $state(false);
-
 	$effect(() => {
 		const initialCh = effectiveChannelNumber;
 		if (initialCh && selectedCustomChannels.length === 0) {
@@ -279,17 +277,7 @@
 		<button class="options-close" onclick={onClose} aria-label={$_('common.close')}>✕</button>
 	</div>
 
-	{#if airing.image_url && !imageFailed}
-		<div class="hero-image-wrap">
-			<img
-				src={airing.image_url}
-				alt={airing.title}
-				class="hero-image"
-				class:logo={isLogoArtwork(airing.image_url)}
-				onerror={() => (imageFailed = true)}
-			/>
-		</div>
-	{/if}
+	<ProgramArtwork program={airing} layout="banner" />
 
 	<div class="program-meta-section">
 		<h2 class="program-title">{airing.title}</h2>
@@ -709,29 +697,6 @@
 	.options-close:hover {
 		color: var(--color-text);
 		background: var(--color-surface-hover);
-	}
-
-	.hero-image-wrap {
-		width: 100%;
-		max-height: 180px;
-		overflow: hidden;
-		border-radius: 0.6rem;
-		background: var(--color-bg);
-		border: 1px solid var(--color-border);
-	}
-
-	.hero-image {
-		width: 100%;
-		height: 100%;
-		max-height: 180px;
-		object-fit: cover;
-		display: block;
-	}
-
-	.hero-image.logo {
-		object-fit: contain;
-		padding: 0.5rem;
-		background: #f1f5f9;
 	}
 
 	.program-meta-section {

@@ -347,7 +347,7 @@ async def test_a_league_badge_from_the_guide_is_not_kept_on_a_recording(tmp_db, 
         monkeypatch,
         "rec-badge",
         title="NFL Football",
-        image_url=thesportsdb.LEAGUE_LOGOS["nfl"],
+        image_url=thesportsdb.league_badge("NFL Football"),
     )
     await scheduled[0]
     assert db.get_recording("rec-badge")["image_url"] is None

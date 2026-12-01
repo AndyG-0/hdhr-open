@@ -3,6 +3,8 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import VirtualizedRecordingGrid from './VirtualizedRecordingGrid.svelte';
 import type { HDHomeRunRecording } from '#lib/api.ts';
 
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
+
 function makeRecording(i: number): HDHomeRunRecording {
 	return {
 		recording_id: `rec-${i}`,
@@ -57,9 +59,7 @@ describe('VirtualizedRecordingGrid.svelte', () => {
 		const { container } = render(VirtualizedRecordingGrid, {
 			props: {
 				items,
-				failedImages: {},
 				deletingRecordingId: null,
-				onImageError: noop,
 				onPlay: noop,
 				onPopout: noop,
 				onToggleProtected: noop,
@@ -82,9 +82,7 @@ describe('VirtualizedRecordingGrid.svelte', () => {
 		const { container } = render(VirtualizedRecordingGrid, {
 			props: {
 				items,
-				failedImages: {},
 				deletingRecordingId: null,
-				onImageError: noop,
 				onPlay: noop,
 				onPopout: noop,
 				onToggleProtected: noop,
@@ -116,9 +114,7 @@ describe('VirtualizedRecordingGrid.svelte', () => {
 		render(VirtualizedRecordingGrid, {
 			props: {
 				items,
-				failedImages: {},
 				deletingRecordingId: null,
-				onImageError: noop,
 				onPlay: noop,
 				onPopout: noop,
 				onToggleProtected: noop,

@@ -673,6 +673,17 @@ def _migration_24(conn: sqlite3.Connection) -> None:
             )
 
 
+# The league badges the app used until then no longer exist.
+def _migration_25(conn: sqlite3.Connection) -> None:
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    badges = "LIKE 'https://r2.thesportsdb.com/images/media/league/badge/%'"
+    if "poster_url_cache" in tables:
+        conn.execute(f"DELETE FROM poster_url_cache WHERE poster_url {badges}")
+    for table in ("recordings", "guide_programs"):
+        if table in tables and "image_url" in {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}:
+            conn.execute(f"UPDATE {table} SET image_url = NULL WHERE image_url {badges}")
+
+
 _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _MIGRATION_1,
     _MIGRATION_2,
@@ -698,6 +709,7 @@ _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _migration_22,
     _migration_23,
     _migration_24,
+    _migration_25,
 )
 
 

@@ -13,12 +13,13 @@ import logging
 import math
 import re
 import time
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
 
-from app.integrations import espn, health, thesportsdb_limits
+from app.integrations import espn, health, league_logos, thesportsdb_limits
 from app.integrations.sports_names import SportHint, sport_hint
 from app.storage.db import get_cached_posters, get_network_integration, upsert_poster_cache
 
@@ -29,24 +30,8 @@ DEFAULT_API_KEY = "123"
 API_BASE_URL = f"{_API_ROOT}/{DEFAULT_API_KEY}"
 _TIMEOUT_SECONDS = 5.0
 
-# Predefined high-resolution league badges / logos for fast, reliable lookup
-LEAGUE_LOGOS: dict[str, str] = {
-    "nfl": "https://r2.thesportsdb.com/images/media/league/badge/71542f1784717145.png",
-    "nba": "https://r2.thesportsdb.com/images/media/league/badge/s4whha1784717523.png",
-    "mlb": "https://r2.thesportsdb.com/images/media/league/badge/4v70d91784717757.png",
-    "nhl": "https://r2.thesportsdb.com/images/media/league/badge/p3hvd51784717904.png",
-    "mls": "https://r2.thesportsdb.com/images/media/league/badge/uqwrwt1421434948.png",
-    "pga": "https://r2.thesportsdb.com/images/media/league/badge/vwwtxv1434479522.png",
-    "nascar": "https://r2.thesportsdb.com/images/media/league/badge/uqxrqx1434478440.png",
-    "premier league": "https://r2.thesportsdb.com/images/media/league/badge/q630rf1784764126.png",
-    "champions league": "https://r2.thesportsdb.com/images/media/league/badge/03f0b21784764835.png",
-    "formula 1": "https://r2.thesportsdb.com/images/media/league/badge/yutvtr1421865306.png",
-    "f1": "https://r2.thesportsdb.com/images/media/league/badge/yutvtr1421865306.png",
-    "ufc": "https://r2.thesportsdb.com/images/media/league/badge/25h47s1547043818.png",
-    "wwe": "https://r2.thesportsdb.com/images/media/league/badge/vqyuyr1434478796.png",
-    "college football": "https://r2.thesportsdb.com/images/media/league/badge/71542f1784717145.png",
-    "ncaa football": "https://r2.thesportsdb.com/images/media/league/badge/71542f1784717145.png",
-}
+# The app used these until they stopped existing.
+_OLD_LEAGUE_BADGES = "https://r2.thesportsdb.com/images/media/league/badge/"
 
 _artwork_lock = asyncio.Lock()
 
@@ -179,18 +164,51 @@ async def _cached_team_artwork(cache_key: str) -> tuple[bool, str | None]:
     return (True, row["poster_url"]) if row else (False, None)
 
 
-async def _find_team_artwork(team_name: str, hint: SportHint, *, wait: bool) -> str | None:
-    cache_key = _team_cache_key(team_name, hint.sport)
-    known, poster = await _cached_team_artwork(cache_key)
-    if poster:
-        return poster
-    # Doesn't count toward the limit, and has teams TheSportsDB doesn't.
+def _team_logo_cache_key(team_name: str, leagues: Sequence[str]) -> str:
+    """Two leagues of the same sport may each have a team of that name."""
+    return f"logo:{','.join(leagues)}|{' '.join(team_name.casefold().split())}"
+
+
+def _is_team_badge(image_url: str | None) -> bool:
+    return "/media/team/badge/" in (image_url or "")
+
+
+def team_logo_cache_keys(team_name: str, hint: SportHint) -> list[str]:
+    """Where a team's logo may have been saved, for `saved_team_logo`."""
+    keys = [_team_logo_cache_key(team_name, hint.leagues)]
+    # Without a sport TheSportsDB's may be of any team, or person, of that name.
+    return [*keys, _team_cache_key(team_name, hint.sport)] if hint.sport else keys
+
+
+def saved_team_logo(team_name: str, hint: SportHint, cached: dict[str, dict[str, Any]]) -> str | None:
+    """The team's logo among `cached` (what was found of its cache keys)."""
+    espn_key, *thesportsdb_key = team_logo_cache_keys(team_name, hint)
+    if espn_key in cached:
+        return cached[espn_key]["poster_url"]
+    badge = cached[thesportsdb_key[0]]["poster_url"] if thesportsdb_key and thesportsdb_key[0] in cached else None
+    return badge if _is_team_badge(badge) else None
+
+
+async def find_espn_logo(team_name: str, hint: SportHint) -> str | None:
+    """Doesn't count toward the limit, and has teams TheSportsDB doesn't."""
+    cache_key = _team_logo_cache_key(team_name, hint.leagues)
+    _, logo = await _cached_team_artwork(cache_key)
+    if logo:
+        return logo
     logo = await espn.find_team_logo(hint.leagues, team_name)
     if logo:
         await _cache_team_artwork(cache_key, logo)
+    return logo
+
+
+async def _find_team_artwork(team_name: str, hint: SportHint, *, wait: bool) -> str | None:
+    logo = await find_espn_logo(team_name, hint)
+    if logo:
         return logo
+    cache_key = _team_cache_key(team_name, hint.sport)
+    known, poster = await _cached_team_artwork(cache_key)
     if known:
-        return None
+        return poster
     if not wait and (_artwork_lock.locked() or thesportsdb_limits.is_busy("artwork")):
         raise SportsDBError("Other artwork is being looked up")
     async with _artwork_lock:
@@ -222,7 +240,7 @@ async def _request_team_artwork(team_name: str, sport: str | None, *, wait: bool
     for team in data.get("teams") or []:
         if sport and team.get("strSport") and team["strSport"] != sport:
             continue
-        poster = team.get("strFanart1") or team.get("strBadge") or team.get("strBanner")
+        poster = team.get("strBadge") or team.get("strFanart1") or team.get("strBanner")
         if poster:
             return poster
     return None
@@ -230,14 +248,11 @@ async def _request_team_artwork(team_name: str, sport: str | None, *, wait: bool
 
 def league_badge(title: str) -> str | None:
     """The badge of a league named in the title, without asking the service."""
-    for league_key, logo_url in LEAGUE_LOGOS.items():
-        if re.search(r"\b" + re.escape(league_key) + r"\b", (title or "").lower()):
-            return logo_url
-    return None
+    return league_logos.league_logo(title)
 
 
 def is_league_badge(image_url: str | None) -> bool:
-    return image_url in LEAGUE_LOGOS.values()
+    return league_logos.is_source_url(image_url) or (image_url or "").startswith(_OLD_LEAGUE_BADGES)
 
 
 async def search_sports_poster(title: str, episode_title: str | None = None, *, wait: bool = True) -> str | None:

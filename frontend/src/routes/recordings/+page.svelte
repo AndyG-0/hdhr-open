@@ -63,7 +63,6 @@
 	let serverFilter = $state<'all' | 'builtin' | 'hdhomerun'>('all');
 	let showKeywordRuleDialog = $state(false);
 	let typeFilter = $state<'all' | 'shows' | 'movies' | 'sports'>('all');
-	let failedImages = $state<Record<string, boolean>>({});
 	let searchQuery = $state('');
 	let debouncedSearchQuery = $state('');
 	let showDuplicates = $state(false);
@@ -643,10 +642,6 @@
 					<RecordingCard
 						{recording}
 						variant="in-progress"
-						failed={failedImages[recording.recording_id ?? ''] ?? false}
-						onImageError={() => {
-							failedImages[recording.recording_id ?? ''] = true;
-						}}
 						onWatchLive={() => watchLiveForRecording(recording)}
 						onPopout={() => popoutRecording(recording)}
 					/>
@@ -664,11 +659,7 @@
 						<h3 class="category-heading">{cat.emoji} {$_(cat.headingKey)} ({cat.items.length})</h3>
 						<VirtualizedRecordingGrid
 							items={cat.items}
-							{failedImages}
 							{deletingRecordingId}
-							onImageError={(recording) => {
-								failedImages[recording.recording_id ?? ''] = true;
-							}}
 							onPlay={playRecording}
 							onPopout={popoutRecording}
 							onToggleProtected={toggleProtected}
@@ -683,11 +674,7 @@
 				{#if cat.items.length > 0}
 					<VirtualizedRecordingGrid
 						items={cat.items}
-						{failedImages}
 						{deletingRecordingId}
-						onImageError={(recording) => {
-							failedImages[recording.recording_id ?? ''] = true;
-						}}
 						onPlay={playRecording}
 						onPopout={popoutRecording}
 						onToggleProtected={toggleProtected}

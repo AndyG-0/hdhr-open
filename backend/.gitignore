@@ -7,4 +7,5 @@ __pycache__/
 *.db-wal
 secret.key
 hdhomerun_media_cache/
+league_logos/
 recordings/

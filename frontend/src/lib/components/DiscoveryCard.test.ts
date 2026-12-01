@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import DiscoveryCard from './DiscoveryCard.svelte';
 import type { HDHomeRunGuideEntry } from '#lib/api.ts';
 
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
+
 function makeAiring(overrides: Partial<HDHomeRunGuideEntry> = {}): HDHomeRunGuideEntry {
 	return {
 		title: 'Morning Show',

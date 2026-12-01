@@ -3,6 +3,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import HDHomeRunGuideGrid from './HDHomeRunGuideGrid.svelte';
 import type { HDHomeRunChannel, HDHomeRunFullGuideChannel } from '#lib/api.ts';
 
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
+
 describe('HDHomeRunGuideGrid.svelte', () => {
 	const mockChannel: HDHomeRunChannel = {
 		channel_number: '4.1',

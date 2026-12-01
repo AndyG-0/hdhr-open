@@ -206,7 +206,7 @@ async def test_cleanup_expired_poster_cache_only_purges_confirmed_misses(tmp_db)
 
 
 GAME = {"title": "NFL Football", "episode_title": "Dallas Cowboys at Arizona Cardinals"}
-BADGE = thesportsdb.LEAGUE_LOGOS["nfl"]
+BADGE = thesportsdb.league_badge("NFL Football")
 
 
 @pytest.mark.asyncio
@@ -240,6 +240,7 @@ async def test_programs_that_are_not_sports_are_not_looked_up_as_teams(tmp_db, m
 
 @pytest.mark.asyncio
 async def test_guide_games_do_not_hold_up_the_refresh(tmp_db, monkeypatch):
+    monkeypatch.setattr(poster_lookup.thesportsdb.espn, "find_team_logo", AsyncMock(return_value=None))
     release = asyncio.Event()
 
     async def slow_search(title, episode_title=None, *, wait=True):

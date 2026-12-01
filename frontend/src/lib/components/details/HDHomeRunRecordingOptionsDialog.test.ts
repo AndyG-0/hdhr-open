@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import HDHomeRunRecordingOptionsDialog from './HDHomeRunRecordingOptionsDialog.svelte';
 import type { HDHomeRunGuideEntry, HDHomeRunChannel } from '#lib/api.ts';
 
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
+
 const airing: HDHomeRunGuideEntry = {
 	series_id: 'SH123',
 	title: 'Evening News',

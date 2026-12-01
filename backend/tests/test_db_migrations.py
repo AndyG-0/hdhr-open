@@ -465,3 +465,41 @@ def test_migration_24_forgets_stand_ins_for_sports_artwork(tmp_path, monkeypatch
         images_left = dict(conn.execute("SELECT id, image_url FROM recordings").fetchall())
     assert left == {"sports:team", "shows:miss"}
     assert images_left == {**recordings, "badge": None}
+
+
+def test_migration_25_forgets_badges_that_no_longer_exist(tmp_path, monkeypatch):
+    test_db = tmp_path / "migration25_test.db"
+    monkeypatch.setattr(db, "DB_PATH", test_db)
+    db.init_db()
+    images = "https://r2.thesportsdb.com/images/media"
+    urls = {
+        "badge": f"{images}/league/badge/nfl.png",
+        "team": f"{images}/team/badge/a.png",
+        "guide": "https://img.example.com/titles/a.jpg",
+        "none": None,
+    }
+    with sqlite3.connect(test_db) as conn:
+        conn.executemany(
+            "INSERT INTO poster_url_cache VALUES (?, 'sports', ?, '2026-10-20T00:00:00+00:00')", urls.items()
+        )
+        conn.executemany(
+            "INSERT INTO recordings (id, title, channel_id, channel_name_snapshot, start_ts, file_path, status, "
+            "image_url) VALUES (?, 'NFL Football', '4.1', 'WNBC', 1.0, '/r.ts', 'completed', ?)",
+            urls.items(),
+        )
+        conn.execute("INSERT INTO channels (id, channel_number, name) VALUES ('c', '4.1', 'WNBC')")
+        conn.executemany(
+            "INSERT INTO guide_programs (title, image_url, channel_id, source_provider, start_ts, end_ts) "
+            "VALUES (?, ?, 'c', 'xmltv', ?, 9)",
+            [(name, url, at) for at, (name, url) in enumerate(urls.items())],
+        )
+        conn.execute("PRAGMA user_version = 24")
+
+    db.init_db()
+
+    with sqlite3.connect(test_db) as conn:
+        cached = dict(conn.execute("SELECT cache_key, poster_url FROM poster_url_cache"))
+        recordings = dict(conn.execute("SELECT id, image_url FROM recordings"))
+        guide = dict(conn.execute("SELECT title, image_url FROM guide_programs"))
+    assert cached == {name: url for name, url in urls.items() if name != "badge"}
+    assert recordings == guide == {**urls, "badge": None}

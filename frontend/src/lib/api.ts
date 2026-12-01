@@ -81,7 +81,16 @@ export interface CreateSyncPlayRoomResponse {
 	room: SyncPlayRoom;
 }
 
-export interface HDHomeRunGuideEntry {
+export interface ProgramArtworkSource {
+	episode_title?: string | null;
+	image_url?: string | null;
+	// Of both teams of a game.
+	matchup_logos?: [string, string] | null;
+	// The backend's own copy, for when the others can't be loaded.
+	league_logo_url?: string | null;
+}
+
+export interface HDHomeRunGuideEntry extends ProgramArtworkSource {
 	series_id?: string | null;
 	title: string;
 	episode_title: string | null;
@@ -91,7 +100,6 @@ export interface HDHomeRunGuideEntry {
 	start: number | null;
 	end: number | null;
 	original_airdate?: number | string | null;
-	image_url?: string | null;
 	channel_number?: string;
 	category?: string | null;
 	is_new?: boolean | null;
@@ -403,7 +411,7 @@ export interface SchedulesDirectTestResult {
 	error: string | null;
 }
 
-export interface HDHomeRunRecording {
+export interface HDHomeRunRecording extends ProgramArtworkSource {
 	recording_id?: string | null;
 	// Only present in the response of POST /api/watch/{channel}/start —
 	// identifies this viewer's watch-session lifecycle (heartbeat/stop/
@@ -421,7 +429,6 @@ export interface HDHomeRunRecording {
 	start: number | null;
 	record_end: number | null;
 	play_url?: string | null;
-	image_url?: string | null;
 	duration_seconds?: number | null;
 	file_size_bytes?: number | null;
 	has_captions?: boolean;
@@ -958,6 +965,7 @@ export const api = {
 	hdhomerunTranscodePresets: () => getJSON<HDHomeRunTranscodePreset[]>('/api/streaming/transcode-presets'),
 	// Channel playback_url is a backend-relative proxy path — resolve it
 	// against the API base the same way other stream URLs do.
+	artworkUrl: (path: string) => `${PUBLIC_API_BASE_URL}${path}`,
 	hdhomerunPlaybackUrl: (url: string) => (url.startsWith('/') ? `${PUBLIC_API_BASE_URL}${url}` : url),
 	hdhomerunRecordingStreamUrl: (
 		playUrl: string,

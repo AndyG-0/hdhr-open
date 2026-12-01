@@ -225,6 +225,7 @@ async def _gather_recordings(*, search: str | None, limit: int | None, offset: i
         # offset/limit at the SQL level — slicing again here would apply
         # offset twice.
         results = results[offset : offset + limit]
+    await poster_lookup.add_sports_logos(results)
     return results
 
 

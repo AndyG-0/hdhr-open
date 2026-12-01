@@ -134,6 +134,9 @@
 			"recording_badge": "● Recording"
 		},
 		"detail": {
+			"matchup_versus": "vs.",
+			"matchup_logos": "Team logos",
+			"matchup_logos_named": "Team logos: {matchup}",
 			"tuner_heading": "Tuner",
 			"host_label": "Host",
 			"port_label": "Port",
