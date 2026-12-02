@@ -115,4 +115,25 @@ final class GuideEntryTests: XCTestCase {
         XCTAssertEqual(HDHomeRunGuideEntry(title: "T").progress, 0)
         XCTAssertEqual(HDHomeRunGuideEntry(title: "T", start: 2000, end: 1000).progress, 0)
     }
+
+    func testRecordLabelsFollowTheProgramType() throws {
+        func decode(_ json: String) throws -> HDHomeRunGuideEntry {
+            try JSONDecoder().decode(HDHomeRunGuideEntry.self, from: Data(json.utf8))
+        }
+
+        let movie = try decode(#"{"title": "Heat", "series_id": "MV1", "is_movie": true, "matchup_teams": null}"#)
+        XCTAssertFalse(movie.canRecordSeries)
+        XCTAssertEqual(movie.recordOneLabel, "Record Movie")
+
+        let game = try decode(#"{"title": "NFL Football", "is_movie": false, "matchup_teams": ["Chicago Bears", "Detroit Lions"]}"#)
+        XCTAssertTrue(game.canRecordSeries)
+        XCTAssertEqual(game.recordOneLabel, "Record Game")
+        XCTAssertEqual(game.recordSeriesLabel, "Record All NFL Football")
+        XCTAssertEqual(game.recordKeywordSeriesLabel, "Record Matching Games")
+
+        let show = try decode(#"{"title": "Cheers"}"#)
+        XCTAssertTrue(show.canRecordSeries)
+        XCTAssertEqual(show.recordOneLabel, "Record Episode")
+        XCTAssertEqual(show.recordSeriesLabel, "Record Series")
+    }
 }

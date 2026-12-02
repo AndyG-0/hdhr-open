@@ -148,4 +148,33 @@ describe('HDHomeRunGuideCellMenu.svelte', () => {
 			expect(screen.queryByText('Skip this airing')).toBeNull();
 		});
 	});
+
+	it('offers a movie only as a single recording', () => {
+		render(HDHomeRunGuideCellMenu, { props: { ...defaultProps, airing: { ...mockAiring, is_movie: true } } });
+
+		expect(screen.getByRole('menuitem', { name: /Record Movie/ })).toBeInTheDocument();
+		expect(screen.queryByRole('menuitem', { name: /Record Series/ })).not.toBeInTheDocument();
+	});
+
+	it('offers a game, its league, and each team', async () => {
+		const onRecordTeam = vi.fn();
+		const airing: HDHomeRunGuideEntry = {
+			...mockAiring,
+			title: 'NFL Football',
+			matchup_teams: ['Chicago Bears', 'Detroit Lions'],
+		};
+		render(HDHomeRunGuideCellMenu, { props: { ...defaultProps, airing, onRecordTeam } });
+
+		expect(screen.getByRole('menuitem', { name: /Record Game/ })).toBeInTheDocument();
+		expect(screen.getByRole('menuitem', { name: 'Record All NFL Football' })).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('menuitem', { name: 'Record Detroit Lions…' }));
+		expect(onRecordTeam).toHaveBeenCalledWith('Detroit Lions');
+	});
+
+	it('keeps the series button of a sports show that is not a game', () => {
+		const airing: HDHomeRunGuideEntry = { ...mockAiring, title: 'Golf Life', category: 'Sports', matchup_teams: null };
+		render(HDHomeRunGuideCellMenu, { props: { ...defaultProps, airing } });
+
+		expect(screen.getByRole('menuitem', { name: /Record Series/ })).toBeInTheDocument();
+	});
 });

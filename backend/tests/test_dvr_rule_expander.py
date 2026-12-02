@@ -41,7 +41,7 @@ def test_dedup_catches_entries_straddling_a_bucket_boundary():
     )
 
     assert _is_already_recorded_or_scheduled(
-        "rule1", "ch1", 549.0, "Some Show", None, None, None, by_channel_bucket, by_rule_bucket, {}, {}
+        "rule1", "ch1", 549.0, {"title": "Some Show"}, by_channel_bucket, by_rule_bucket, {}, {}
     )
 
 
@@ -55,7 +55,7 @@ def test_dedup_does_not_match_entries_exactly_300s_apart():
     )
 
     assert not _is_already_recorded_or_scheduled(
-        "rule1", "ch1", 300.0, "Some Show", None, None, None, by_channel_bucket, by_rule_bucket, {}, {}
+        "rule1", "ch1", 300.0, {"title": "Some Show"}, by_channel_bucket, by_rule_bucket, {}, {}
     )
 
 
@@ -987,3 +987,70 @@ def test_an_airing_that_has_ended_cannot_be_restored(cancelled_airing):
 def test_cancelling_an_unknown_airing_is_not_found(tmp_db):
     with pytest.raises(NotFoundError):
         cancel_airing("nope")
+
+
+def _seed_games(days_and_channels, *, original_air_dates=None):
+    base = time.time() + 86400
+    db.upsert_guide_programs(
+        [
+            {
+                "channel_id": channel_id,
+                "source_provider": "hdhomerun_cloud",
+                "external_program_id": "C_HOCKEY",
+                "title": "College Hockey",
+                "episode_title": "Colorado College at Arizona State",
+                "season_number": None,
+                "episode_number": None,
+                "synopsis": "",
+                "start_ts": base + offset,
+                "end_ts": base + offset + 9000,
+                "original_air_date": original_air_dates[i] if original_air_dates else None,
+                "image_url": None,
+                "is_new": 1,
+                "category": "Sports",
+            }
+            for i, (offset, channel_id) in enumerate(days_and_channels)
+        ]
+    )
+
+
+def _hockey_rule():
+    db.create_recording_rule(
+        {
+            "id": "rule_hockey",
+            "provider": "builtin",
+            "type": "series",
+            "series_match_key": "C_HOCKEY",
+            "title": "College Hockey",
+        }
+    )
+
+
+def test_series_rule_records_both_games_of_a_rematch(tmp_db):
+    db.upsert_channel("ch1", "4.1", "ONE", True)
+    _seed_games([(0, "ch1"), (86400, "ch1")])
+    _hockey_rule()
+    assert len(expand_rules_sync()) == 2
+
+
+def test_series_rule_skips_a_games_repeat(tmp_db):
+    db.upsert_channel("ch1", "4.1", "ONE", True)
+    # Midnight UTC, the way the cloud guide dates a game.
+    _seed_games([(0, "ch1"), (86400, "ch1")], original_air_dates=["1796342400", "1796342400"])
+    _hockey_rule()
+    assert len(expand_rules_sync()) == 1
+
+
+def test_series_rule_tells_games_apart_by_their_original_air_date(tmp_db):
+    db.upsert_channel("ch1", "4.1", "ONE", True)
+    _seed_games([(0, "ch1"), (10000, "ch1")], original_air_dates=["2026-12-04", "2026-12-05"])
+    _hockey_rule()
+    assert len(expand_rules_sync()) == 2
+
+
+def test_series_rule_records_a_simulcast_once(tmp_db):
+    db.upsert_channel("ch1", "4.1", "ONE", True)
+    db.upsert_channel("ch2", "5.1", "TWO", True)
+    _seed_games([(0, "ch1"), (0, "ch2")])
+    _hockey_rule()
+    assert len(expand_rules_sync()) == 1

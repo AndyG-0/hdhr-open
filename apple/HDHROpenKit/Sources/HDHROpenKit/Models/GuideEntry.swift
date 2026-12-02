@@ -25,6 +25,9 @@ public struct HDHomeRunGuideEntry: Identifiable, Codable, Sendable, Hashable {
     public let audio: String?
     public let bucket: String?
     public let source: String?
+    public let isMovie: Bool?
+    /// Set for a game.
+    public let matchupTeams: [String]?
 
     enum CodingKeys: String, CodingKey {
         case seriesId = "series_id"
@@ -44,6 +47,8 @@ public struct HDHomeRunGuideEntry: Identifiable, Codable, Sendable, Hashable {
         case audio
         case bucket
         case source
+        case isMovie = "is_movie"
+        case matchupTeams = "matchup_teams"
     }
 
     public init(
@@ -63,7 +68,9 @@ public struct HDHomeRunGuideEntry: Identifiable, Codable, Sendable, Hashable {
         hasCC: Bool? = nil,
         audio: String? = nil,
         bucket: String? = nil,
-        source: String? = nil
+        source: String? = nil,
+        isMovie: Bool? = nil,
+        matchupTeams: [String]? = nil
     ) {
         self.seriesId = seriesId
         self.title = title
@@ -82,6 +89,33 @@ public struct HDHomeRunGuideEntry: Identifiable, Codable, Sendable, Hashable {
         self.audio = audio
         self.bucket = bucket
         self.source = source
+        self.isMovie = isMovie
+        self.matchupTeams = matchupTeams
+    }
+
+    /// A movie has no series: a rule for one would record its every showing.
+    public var canRecordSeries: Bool {
+        isMovie != true && (!(seriesId?.isEmpty ?? true) || !title.isEmpty)
+    }
+
+    public var isGame: Bool {
+        matchupTeams?.isEmpty == false
+    }
+
+    public var recordOneLabel: String {
+        if isMovie == true {
+            return "Record Movie"
+        }
+        return isGame ? "Record Game" : "Record Episode"
+    }
+
+    /// A game's series is its whole league.
+    public var recordSeriesLabel: String {
+        isGame ? "Record All \(title)" : "Record Series"
+    }
+
+    public var recordKeywordSeriesLabel: String {
+        isGame ? "Record Matching Games" : "Record Series (with keywords)"
     }
 
     public var formattedAudio: String? {

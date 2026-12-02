@@ -19,7 +19,7 @@ public struct TVProgramDetailModal: View {
     @EnvironmentObject private var recordingsViewModel: RecordingsViewModel
 
     @Namespace private var focusNamespace
-    @State private var showOptionsModal = false
+    @State private var optionsRequest: RecordingOptionsRequest?
 
     public init(
         channel: HDHomeRunChannel,
@@ -178,7 +178,7 @@ public struct TVProgramDetailModal: View {
 
                 Spacer()
 
-                // Actions Bar (2 Rows)
+                // Actions Bar (a row more for a game)
                 VStack(spacing: 16) {
                     // Row 1: Primary actions (playback and rule creation/cancellation)
                     HStack(spacing: 20) {
@@ -208,25 +208,41 @@ public struct TVProgramDetailModal: View {
                             .prefersDefaultFocus(!airing.isCurrentlyAiring(), in: focusNamespace)
                         } else {
                             Button(action: onRecordEpisode) {
-                                Label("Record Episode", systemImage: "record.circle")
+                                Label(airing.recordOneLabel, systemImage: "record.circle")
                                     .padding(.horizontal, 20)
                                     .padding(.vertical, 12)
                             }
                             .prefersDefaultFocus(!airing.isCurrentlyAiring(), in: focusNamespace)
 
-                            Button(action: onRecordSeries) {
-                                Label("Record Series", systemImage: "recordingtape")
-                                    .padding(.horizontal, 20)
-                                    .padding(.vertical, 12)
+                            if airing.canRecordSeries {
+                                Button(action: onRecordSeries) {
+                                    Label(airing.recordSeriesLabel, systemImage: "recordingtape")
+                                        .padding(.horizontal, 20)
+                                        .padding(.vertical, 12)
+                                }
                             }
                         }
 
                         Spacer()
                     }
 
-                    // Row 2: Secondary options & dismiss
+                    if existingRule == nil, airing.canRecordSeries, airing.isGame {
+                        HStack(spacing: 20) {
+                            ForEach(airing.matchupTeams ?? [], id: \.self) { team in
+                                Button(action: { optionsRequest = RecordingOptionsRequest(team: team) }) {
+                                    Label("Record \(team)…", systemImage: "person.3")
+                                        .padding(.horizontal, 20)
+                                        .padding(.vertical, 12)
+                                }
+                            }
+
+                            Spacer()
+                        }
+                    }
+
+                    // Last row: Secondary options & dismiss
                     HStack(spacing: 20) {
-                        Button(action: { showOptionsModal = true }) {
+                        Button(action: { optionsRequest = RecordingOptionsRequest() }) {
                             Label("Options…", systemImage: "slider.horizontal.3")
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 12)
@@ -263,14 +279,15 @@ public struct TVProgramDetailModal: View {
                 await recordingsViewModel.loadDvrInfo()
             }
         }
-        .fullScreenCover(isPresented: $showOptionsModal) {
+        .fullScreenCover(item: $optionsRequest) { request in
             TVRecordingOptionsModal(
                 channel: channel,
                 airing: airing,
-                canRecordSeries: true,
+                canRecordSeries: airing.canRecordSeries,
                 existingRule: existingRule,
+                team: request.team,
                 onConfirm: { recordSeries, options in
-                    showOptionsModal = false
+                    optionsRequest = nil
                     Task {
                         if let rule = existingRule {
                             try? await guideViewModel.updateRule(
@@ -300,7 +317,7 @@ public struct TVProgramDetailModal: View {
                 },
                 onCancelRule: existingRule.map { rule in
                     {
-                        showOptionsModal = false
+                        optionsRequest = nil
                         Task {
                             try? await guideViewModel.cancelRule(ruleId: rule.recordingRuleId)
                             onDismiss()

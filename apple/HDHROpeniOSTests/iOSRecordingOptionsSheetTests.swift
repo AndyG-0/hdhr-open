@@ -23,6 +23,8 @@ final class iOSRecordingOptionsSheetTests: XCTestCase {
     private let airing = HDHomeRunGuideEntry(title: "Today Show", start: 1_700_000_000)
 
     private func makeSheet(
+        airing: HDHomeRunGuideEntry? = nil,
+        team: String? = nil,
         canRecordSeries: Bool = true,
         existingRule: HDHomeRunRecordingRule? = nil,
         onConfirm: @escaping (Bool, RecordingRuleOptions) -> Void = { _, _ in },
@@ -30,9 +32,10 @@ final class iOSRecordingOptionsSheetTests: XCTestCase {
     ) -> iOSRecordingOptionsSheet {
         iOSRecordingOptionsSheet(
             channel: channel,
-            airing: airing,
+            airing: airing ?? self.airing,
             canRecordSeries: canRecordSeries,
             existingRule: existingRule,
+            team: team,
             onConfirm: onConfirm,
             onCancelRule: onCancelRule
         )
@@ -183,5 +186,32 @@ final class iOSRecordingOptionsSheetTests: XCTestCase {
         try view.inspect().find(button: "Cancel Recording").tap()
 
         XCTAssertTrue(cancelled)
+    }
+
+    func testMovieHidesSeriesFields() throws {
+        let (guideViewModel, recordingsViewModel) = makeEnvironmentObjects()
+        let movie = HDHomeRunGuideEntry(title: "Heat", isMovie: true)
+        let view = makeSheet(airing: movie, canRecordSeries: movie.canRecordSeries)
+            .environmentObject(guideViewModel)
+            .environmentObject(recordingsViewModel)
+
+        XCTAssertNoThrow(try view.inspect().find(button: "Record Movie"))
+        XCTAssertThrowsError(try view.inspect().find(button: "Record Series"))
+        XCTAssertThrowsError(try view.inspect().find(text: "New episodes only"))
+    }
+
+    func testTeamRecordsItsGamesOnAnyChannel() throws {
+        let (guideViewModel, recordingsViewModel) = makeEnvironmentObjects()
+        let game = HDHomeRunGuideEntry(title: "NFL Football", matchupTeams: ["Chicago Bears", "Detroit Lions"])
+        var confirmed: (Bool, RecordingRuleOptions)?
+        let view = makeSheet(airing: game, team: "Chicago Bears", onConfirm: { confirmed = ($0, $1) })
+            .environmentObject(guideViewModel)
+            .environmentObject(recordingsViewModel)
+
+        XCTAssertThrowsError(try view.inspect().find(button: "Record Game"))
+        try view.inspect().find(button: "Record Matching Games").tap()
+        XCTAssertEqual(confirmed?.0, true)
+        XCTAssertEqual(confirmed?.1.keywordQuery, "Chicago Bears")
+        XCTAssertNil(confirmed?.1.channel)
     }
 }

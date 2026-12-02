@@ -87,7 +87,8 @@ public struct RecordingRuleOptions: Sendable {
     public var titleMatchMode: String?
     public var keywordQuery: String?
     /// Channel scope override — pipe-delimited for multi-channel rules
-    /// (e.g. "4.1|5.1"). Nil means "use the airing's own channel".
+    /// (e.g. "4.1|5.1"). Nil means any channel for a series rule, and the
+    /// airing's own channel for an episode.
     public var channel: String?
     public var startPadding: Int?
     public var endPadding: Int?
@@ -115,6 +116,16 @@ public struct RecordingRuleOptions: Sendable {
         self.recentOnly = recentOnly
         self.maxEpisodesToKeep = maxEpisodesToKeep
         self.server = server
+    }
+}
+
+/// What the recording options should open on; a team opens on a rule for its games.
+public struct RecordingOptionsRequest: Identifiable, Sendable {
+    public let id = UUID()
+    public let team: String?
+
+    public init(team: String? = nil) {
+        self.team = team
     }
 }
 

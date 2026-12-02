@@ -141,7 +141,7 @@ public final class GuideViewModel: ObservableObject {
     ) async throws {
         let payload = AddRecordingRulePayload(
             seriesId: seriesId.isEmpty ? "auto" : seriesId,
-            channel: options?.channel ?? channelNumber,
+            channel: options != nil ? options?.channel : channelNumber,
             title: options?.title,
             titleMatchMode: options?.titleMatchMode,
             keywordQuery: options?.keywordQuery,
@@ -168,10 +168,12 @@ public final class GuideViewModel: ObservableObject {
         start: TimeInterval? = nil,
         channelNumber: String? = nil
     ) async throws {
+        // A nil channel isn't sent, which would keep the rule's old one: an
+        // empty one clears it.
         let payload = AddRecordingRulePayload(
             seriesId: (seriesId?.isEmpty ?? true) ? "auto" : seriesId!,
             dateTime: isSeries ? nil : start,
-            channel: options?.channel ?? channelNumber,
+            channel: isSeries && options != nil ? (options?.channel ?? "") : (options?.channel ?? channelNumber),
             title: options?.title,
             titleMatchMode: options?.titleMatchMode,
             keywordQuery: options?.keywordQuery,

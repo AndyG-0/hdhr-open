@@ -11,6 +11,7 @@ public struct iOSRecordingOptionsSheet: View {
     let airing: HDHomeRunGuideEntry
     let canRecordSeries: Bool
     let existingRule: HDHomeRunRecordingRule?
+    let team: String?
     let onConfirm: (Bool, RecordingRuleOptions) -> Void
     let onCancelRule: (() -> Void)?
 
@@ -34,6 +35,7 @@ public struct iOSRecordingOptionsSheet: View {
         airing: HDHomeRunGuideEntry,
         canRecordSeries: Bool,
         existingRule: HDHomeRunRecordingRule?,
+        team: String? = nil,
         onConfirm: @escaping (Bool, RecordingRuleOptions) -> Void,
         onCancelRule: (() -> Void)?
     ) {
@@ -41,6 +43,7 @@ public struct iOSRecordingOptionsSheet: View {
         self.airing = airing
         self.canRecordSeries = canRecordSeries
         self.existingRule = existingRule
+        self.team = team
         self.onConfirm = onConfirm
         self.onCancelRule = onCancelRule
 
@@ -51,7 +54,7 @@ public struct iOSRecordingOptionsSheet: View {
         }
         _server = State(initialValue: initialServer)
         _titleMatchMode = State(initialValue: existingRule?.titleMatchMode ?? "exact")
-        _keywordQuery = State(initialValue: existingRule?.keywordQuery ?? "")
+        _keywordQuery = State(initialValue: existingRule?.keywordQuery ?? team ?? "")
 
         let initialChannelMode: String
         let initialCustomChannels: Set<String>
@@ -70,7 +73,7 @@ public struct iOSRecordingOptionsSheet: View {
             initialChannelMode = "any"
             initialCustomChannels = [channel.channelNumber]
         } else {
-            initialChannelMode = "current"
+            initialChannelMode = team != nil ? "any" : "current"
             initialCustomChannels = [channel.channelNumber]
         }
         _channelMode = State(initialValue: initialChannelMode)
@@ -91,6 +94,26 @@ public struct iOSRecordingOptionsSheet: View {
 
     private var officialDvrActive: Bool {
         recordingsViewModel.dvrInfo?.isBuiltin == false
+    }
+
+    /// A movie that already has a series rule can still be edited as one.
+    private var showSeriesFields: Bool {
+        airing.isMovie != true || existingRule?.isSeriesRule == true
+    }
+
+    private func addKeyword(_ term: String) {
+        let trimmed = keywordQuery.trimmingCharacters(in: .whitespaces)
+        keywordQuery = trimmed.isEmpty ? term : "\(trimmed), \(term)"
+    }
+
+    private func hasKeyword(_ term: String) -> Bool {
+        keywordQuery.lowercased().contains(term.lowercased())
+    }
+
+    /// The teams of a game, else the episode title.
+    private var keywordSuggestions: [String] {
+        let suggestions = airing.isGame ? airing.matchupTeams ?? [] : [airing.episodeTitle ?? ""]
+        return suggestions.filter { !$0.isEmpty && !hasKeyword($0) }
     }
 
     private var isKeywordActive: Bool {
@@ -148,27 +171,29 @@ public struct iOSRecordingOptionsSheet: View {
                     }
                 }
 
-                Section(header: Text("Title Match")) {
-                    Picker("Match", selection: $titleMatchMode) {
-                        Text("Exact title").tag("exact")
-                        Text("Title contains").tag("contains")
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                Section {
-                    TextField("Keywords (optional)", text: $keywordQuery)
-                    if let epTitle = airing.episodeTitle, !epTitle.isEmpty,
-                       !keywordQuery.lowercased().contains(epTitle.lowercased())
-                    {
-                        Button("+ Use \"\(epTitle)\" as keyword") {
-                            let trimmed = keywordQuery.trimmingCharacters(in: .whitespaces)
-                            keywordQuery = trimmed.isEmpty ? epTitle : "\(trimmed), \(epTitle)"
+                if showSeriesFields {
+                    Section(header: Text("Title Match")) {
+                        Picker("Match", selection: $titleMatchMode) {
+                            Text("Exact title").tag("exact")
+                            Text("Title contains").tag("contains")
                         }
+                        .pickerStyle(.segmented)
                     }
-                } footer: {
-                    if isKeywordActive {
-                        Text("Keyword and contains-match rules always record via the built-in DVR.")
+
+                    Section {
+                        TextField("Keywords (optional)", text: $keywordQuery)
+                        ForEach(keywordSuggestions, id: \.self) { term in
+                            Button("+ Use \"\(term)\" as keyword") {
+                                addKeyword(term)
+                                if airing.isGame {
+                                    channelMode = "any"
+                                }
+                            }
+                        }
+                    } footer: {
+                        if isKeywordActive {
+                            Text("Keyword and contains-match rules always record via the built-in DVR.")
+                        }
                     }
                 }
 
@@ -212,20 +237,22 @@ public struct iOSRecordingOptionsSheet: View {
                     Stepper("End: \(endPaddingMinutes) min", value: $endPaddingMinutes, in: 0...60)
                 }
 
-                Section {
-                    Toggle("New episodes only", isOn: $recentOnly)
-                }
+                if showSeriesFields {
+                    Section {
+                        Toggle("New episodes only", isOn: $recentOnly)
+                    }
 
-                Section(footer: isOfficialDvrTarget ? Text("Retention is managed by the official HDHomeRun DVR.") : nil) {
-                    if !isOfficialDvrTarget {
-                        Picker("Keep episodes", selection: $retentionMode) {
-                            Text("Unlimited").tag("unlimited")
-                            Text("Keep last N").tag("limited")
-                        }
-                        .pickerStyle(.segmented)
-                        if retentionMode == "limited" {
-                            TextField("Episodes to keep", text: $retentionCount)
-                                .keyboardType(.numberPad)
+                    Section(footer: isOfficialDvrTarget ? Text("Retention is managed by the official HDHomeRun DVR.") : nil) {
+                        if !isOfficialDvrTarget {
+                            Picker("Keep episodes", selection: $retentionMode) {
+                                Text("Unlimited").tag("unlimited")
+                                Text("Keep last N").tag("limited")
+                            }
+                            .pickerStyle(.segmented)
+                            if retentionMode == "limited" {
+                                TextField("Episodes to keep", text: $retentionCount)
+                                    .keyboardType(.numberPad)
+                            }
                         }
                     }
                 }
@@ -249,18 +276,20 @@ public struct iOSRecordingOptionsSheet: View {
                             .id(rule.recordingRuleId)
                         }
                     } else {
-                        Button {
-                            onConfirm(false, buildOptions())
-                            dismiss()
-                        } label: {
-                            Text("Record Episode").frame(maxWidth: .infinity)
+                        if team == nil {
+                            Button {
+                                onConfirm(false, buildOptions())
+                                dismiss()
+                            } label: {
+                                Text(airing.recordOneLabel).frame(maxWidth: .infinity)
+                            }
                         }
                         if canRecordSeries {
                             Button {
                                 onConfirm(true, buildOptions())
                                 dismiss()
                             } label: {
-                                Text(isKeywordActive ? "Record Series (with keywords)" : "Record Series")
+                                Text(isKeywordActive ? airing.recordKeywordSeriesLabel : airing.recordSeriesLabel)
                                     .frame(maxWidth: .infinity)
                             }
                         }

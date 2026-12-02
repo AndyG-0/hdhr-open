@@ -129,4 +129,32 @@ final class iOSProgramDetailSheetTests: XCTestCase {
         XCTAssertThrowsError(try view.inspect().find(button: "Record Episode"))
         XCTAssertThrowsError(try view.inspect().find(button: "Record Series"))
     }
+
+    func testMovieHasNoSeriesButton() throws {
+        let (guideViewModel, playerViewModel, recordingsViewModel) = makeEnvironmentObjects()
+        let airing = HDHomeRunGuideEntry(seriesId: "MV1", title: "Heat", isMovie: true)
+
+        let view = iOSProgramDetailSheet(channel: channel, airing: airing)
+            .environmentObject(guideViewModel)
+            .environmentObject(playerViewModel)
+            .environmentObject(recordingsViewModel)
+
+        XCTAssertNoThrow(try view.inspect().find(button: "Record Movie"))
+        XCTAssertThrowsError(try view.inspect().find(button: "Record Series"))
+    }
+
+    func testGameOffersItsTeams() throws {
+        let (guideViewModel, playerViewModel, recordingsViewModel) = makeEnvironmentObjects()
+        let airing = HDHomeRunGuideEntry(title: "NFL Football", matchupTeams: ["Chicago Bears", "Detroit Lions"])
+
+        let view = iOSProgramDetailSheet(channel: channel, airing: airing)
+            .environmentObject(guideViewModel)
+            .environmentObject(playerViewModel)
+            .environmentObject(recordingsViewModel)
+
+        XCTAssertNoThrow(try view.inspect().find(button: "Record Game"))
+        XCTAssertNoThrow(try view.inspect().find(button: "Record All NFL Football"))
+        XCTAssertNoThrow(try view.inspect().find(button: "Record Chicago Bears…"))
+        XCTAssertNoThrow(try view.inspect().find(button: "Record Detroit Lions…"))
+    }
 }

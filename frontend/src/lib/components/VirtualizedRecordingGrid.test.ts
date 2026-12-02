@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import VirtualizedRecordingGrid from './VirtualizedRecordingGrid.svelte';
 import type { HDHomeRunRecording } from '#lib/api.ts';
@@ -126,5 +127,86 @@ describe('VirtualizedRecordingGrid.svelte', () => {
 		// rendered row = item index 20.
 		expect(screen.queryByText('Recording 19')).not.toBeInTheDocument();
 		expect(screen.getByText('Recording 20')).toBeInTheDocument();
+	});
+
+	it('keeps its real height, with no cards, once scrolled far past it', () => {
+		// 752px / 4 columns -> 414px rows (see above); 100 items = 25 rows.
+		stubLayout({ clientWidthPx: 752, gridTopPx: -50000, innerHeightPx: 500 });
+
+		const items = Array.from({ length: 100 }, (_, i) => makeRecording(i));
+		const { container } = render(VirtualizedRecordingGrid, {
+			props: {
+				items,
+				deletingRecordingId: null,
+				onPlay: noop,
+				onPopout: noop,
+				onToggleProtected: noop,
+				onDelete: noop,
+			},
+		});
+
+		expect(screen.queryByText(/^Recording \d+$/)).not.toBeInTheDocument();
+		const spacers = container.querySelectorAll<HTMLDivElement>('.grid-spacer');
+		const total = [...spacers].reduce((sum, el) => sum + parseFloat(el.style.height), 0);
+		expect(total).toBe(25 * 414);
+	});
+
+	it('re-windows when a scrolling container (not the window) scrolls', async () => {
+		// The Recordings page scrolls inside .recordings-page, not the window.
+		stubLayout({ clientWidthPx: 752, gridTopPx: -3000, innerHeightPx: 500 });
+
+		const scroller = document.createElement('div');
+		document.body.appendChild(scroller);
+		const items = Array.from({ length: 100 }, (_, i) => makeRecording(i));
+		render(VirtualizedRecordingGrid, {
+			target: scroller,
+			props: {
+				items,
+				deletingRecordingId: null,
+				onPlay: noop,
+				onPopout: noop,
+				onToggleProtected: noop,
+				onDelete: noop,
+			},
+		});
+		expect(screen.queryByText('Recording 0')).not.toBeInTheDocument();
+
+		// Scroll the container back to the top of the grid.
+		stubLayout({ clientWidthPx: 752, gridTopPx: 0, innerHeightPx: 500 });
+		const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+			cb(0);
+			return 1;
+		});
+		scroller.dispatchEvent(new Event('scroll'));
+		await tick();
+
+		expect(raf).toHaveBeenCalled();
+		expect(screen.getByText('Recording 0')).toBeInTheDocument();
+		scroller.remove();
+	});
+
+	it('sizes the spacers from the rendered cards once they have a height', async () => {
+		stubLayout({ clientWidthPx: 752, gridTopPx: 0, innerHeightPx: 500 });
+		// Rendered cards are 484px tall: rows are 484 + 16px gap = 500px.
+		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 484 });
+
+		const items = Array.from({ length: 100 }, (_, i) => makeRecording(i));
+		const { container } = render(VirtualizedRecordingGrid, {
+			props: {
+				items,
+				deletingRecordingId: null,
+				onPlay: noop,
+				onPopout: noop,
+				onToggleProtected: noop,
+				onDelete: noop,
+			},
+		});
+		await tick();
+
+		// 500px viewport / 500px rows = 1 row + 2 overscan = 3 rows rendered;
+		// the other 22 rows are below.
+		const spacers = container.querySelectorAll<HTMLDivElement>('.grid-spacer');
+		expect(spacers[1].style.height).toBe(`${22 * 500}px`);
+		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 0 });
 	});
 });

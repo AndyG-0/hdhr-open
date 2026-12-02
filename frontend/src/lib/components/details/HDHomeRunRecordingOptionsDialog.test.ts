@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import HDHomeRunRecordingOptionsDialog from './HDHomeRunRecordingOptionsDialog.svelte';
-import type { HDHomeRunGuideEntry, HDHomeRunChannel } from '#lib/api.ts';
+import type { HDHomeRunGuideEntry, HDHomeRunChannel, HDHomeRunRecordingRule } from '#lib/api.ts';
 
 vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
 
@@ -13,7 +13,16 @@ const airing: HDHomeRunGuideEntry = {
 	end: 1_700_003_600,
 };
 
-function renderDialog(overrides: { officialDvrActive?: boolean; canRecordSeries?: boolean; channels?: HDHomeRunChannel[] } = {}) {
+function renderDialog(
+	overrides: {
+		airing?: HDHomeRunGuideEntry;
+		team?: string;
+		existingRule?: HDHomeRunRecordingRule;
+		officialDvrActive?: boolean;
+		canRecordSeries?: boolean;
+		channels?: HDHomeRunChannel[];
+	} = {},
+) {
 	const onConfirm = vi.fn();
 	const onClose = vi.fn();
 	render(HDHomeRunRecordingOptionsDialog, {
@@ -21,9 +30,36 @@ function renderDialog(overrides: { officialDvrActive?: boolean; canRecordSeries?
 		channelName: 'KDFW',
 		channelNumber: '4.1',
 		channels: [
-			{ channel_number: '4.1', name: 'KDFW FOX', is_hd: true, is_drm: false, stream_url: '/stream/4.1', playback_url: '/play/4.1', now: null, next: null },
-			{ channel_number: '5.1', name: 'KXAS NBC', is_hd: true, is_drm: false, stream_url: '/stream/5.1', playback_url: '/play/5.1', now: null, next: null },
-			{ channel_number: '8.1', name: 'WFAA ABC', is_hd: true, is_drm: false, stream_url: '/stream/8.1', playback_url: '/play/8.1', now: null, next: null },
+			{
+				channel_number: '4.1',
+				name: 'KDFW FOX',
+				is_hd: true,
+				is_drm: false,
+				stream_url: '/stream/4.1',
+				playback_url: '/play/4.1',
+				now: null,
+				next: null,
+			},
+			{
+				channel_number: '5.1',
+				name: 'KXAS NBC',
+				is_hd: true,
+				is_drm: false,
+				stream_url: '/stream/5.1',
+				playback_url: '/play/5.1',
+				now: null,
+				next: null,
+			},
+			{
+				channel_number: '8.1',
+				name: 'WFAA ABC',
+				is_hd: true,
+				is_drm: false,
+				stream_url: '/stream/8.1',
+				playback_url: '/play/8.1',
+				now: null,
+				next: null,
+			},
 		],
 		canRecordSeries: true,
 		officialDvrActive: false,
@@ -226,7 +262,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 		renderDialog({ officialDvrActive: true });
 
 		expect(
-			screen.getByText('Managed by your HDHomeRun DVR subscription — episode retention isn\'t configurable here.'),
+			screen.getByText("Managed by your HDHomeRun DVR subscription — episode retention isn't configurable here."),
 		).toBeInTheDocument();
 		expect(screen.queryByText('Unlimited')).not.toBeInTheDocument();
 		expect(screen.queryByLabelText(/Keep last/)).not.toBeInTheDocument();
@@ -332,8 +368,26 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			channelName: 'KDFW',
 			channelNumber: '4.1',
 			channels: [
-				{ channel_number: '4.1', name: 'KDFW FOX', is_hd: true, is_drm: false, stream_url: '/stream/4.1', playback_url: '/play/4.1', now: null, next: null },
-				{ channel_number: '5.1', name: 'KXAS NBC', is_hd: true, is_drm: false, stream_url: '/stream/5.1', playback_url: '/play/5.1', now: null, next: null },
+				{
+					channel_number: '4.1',
+					name: 'KDFW FOX',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '/stream/4.1',
+					playback_url: '/play/4.1',
+					now: null,
+					next: null,
+				},
+				{
+					channel_number: '5.1',
+					name: 'KXAS NBC',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '/stream/5.1',
+					playback_url: '/play/5.1',
+					now: null,
+					next: null,
+				},
 			],
 			canRecordSeries: true,
 			officialDvrActive: false,
@@ -414,8 +468,26 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			channelName: 'KDFW',
 			channelNumber: '4.1',
 			channels: [
-				{ channel_number: '4.1', name: 'KDFW FOX', is_hd: true, is_drm: false, stream_url: '/stream/4.1', playback_url: '/play/4.1', now: null, next: null },
-				{ channel_number: '5.1', name: 'KXAS NBC', is_hd: true, is_drm: false, stream_url: '/stream/5.1', playback_url: '/play/5.1', now: null, next: null },
+				{
+					channel_number: '4.1',
+					name: 'KDFW FOX',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '/stream/4.1',
+					playback_url: '/play/4.1',
+					now: null,
+					next: null,
+				},
+				{
+					channel_number: '5.1',
+					name: 'KXAS NBC',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '/stream/5.1',
+					playback_url: '/play/5.1',
+					now: null,
+					next: null,
+				},
 			],
 			canRecordSeries: true,
 			officialDvrActive: false,
@@ -455,7 +527,18 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			airing,
 			channelName: 'KDFW',
 			channelNumber: '4.1',
-			channels: [{ channel_number: '4.1', name: 'KDFW FOX', is_hd: true, is_drm: false, stream_url: '/stream/4.1', playback_url: '/play/4.1', now: null, next: null }],
+			channels: [
+				{
+					channel_number: '4.1',
+					name: 'KDFW FOX',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '/stream/4.1',
+					playback_url: '/play/4.1',
+					now: null,
+					next: null,
+				},
+			],
 			canRecordSeries: true,
 			officialDvrActive: false,
 			loading: false,
@@ -496,7 +579,18 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			airing,
 			channelName: 'KDFW',
 			channelNumber: '4.1',
-			channels: [{ channel_number: '4.1', name: 'KDFW FOX', is_hd: true, is_drm: false, stream_url: '/stream/4.1', playback_url: '/play/4.1', now: null, next: null }],
+			channels: [
+				{
+					channel_number: '4.1',
+					name: 'KDFW FOX',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '/stream/4.1',
+					playback_url: '/play/4.1',
+					now: null,
+					next: null,
+				},
+			],
 			canRecordSeries: true,
 			officialDvrActive: false,
 			loading: false,
@@ -530,13 +624,24 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 		});
 	});
 
-	it('sends zero start padding when reducing an existing rule\'s padding to zero', async () => {
+	it("sends zero start padding when reducing an existing rule's padding to zero", async () => {
 		const onUpdateRule = vi.fn();
 		render(HDHomeRunRecordingOptionsDialog, {
 			airing,
 			channelName: 'KDFW',
 			channelNumber: '4.1',
-			channels: [{ channel_number: '4.1', name: 'KDFW FOX', is_hd: true, is_drm: false, stream_url: '/stream/4.1', playback_url: '/play/4.1', now: null, next: null }],
+			channels: [
+				{
+					channel_number: '4.1',
+					name: 'KDFW FOX',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '/stream/4.1',
+					playback_url: '/play/4.1',
+					now: null,
+					next: null,
+				},
+			],
 			canRecordSeries: true,
 			officialDvrActive: false,
 			loading: false,
@@ -585,7 +690,18 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			airing: airingWithoutSeriesId,
 			channelName: 'KDFW',
 			channelNumber: '4.1',
-			channels: [{ channel_number: '4.1', name: 'KDFW FOX', is_hd: true, is_drm: false, stream_url: '', playback_url: null, now: null, next: null }],
+			channels: [
+				{
+					channel_number: '4.1',
+					name: 'KDFW FOX',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '',
+					playback_url: null,
+					now: null,
+					next: null,
+				},
+			],
 			canRecordSeries: true,
 			officialDvrActive: true,
 			loading: false,
@@ -606,9 +722,12 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 		// lives outside the parent dialog's root element.
 		await fireEvent.pointerDown(fallbackConfirmBtn);
 		await fireEvent.click(fallbackConfirmBtn);
-		expect(onConfirm).toHaveBeenCalledWith('episode', expect.objectContaining({
-			server: 'builtin',
-		}));
+		expect(onConfirm).toHaveBeenCalledWith(
+			'episode',
+			expect.objectContaining({
+				server: 'builtin',
+			}),
+		);
 	});
 
 	it('shows fallback hint when airing lacks series_id and user selects hdhomerun', async () => {
@@ -623,7 +742,18 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			airing: airingWithoutSeriesId,
 			channelName: 'KDFW',
 			channelNumber: '4.1',
-			channels: [{ channel_number: '4.1', name: 'KDFW FOX', is_hd: true, is_drm: false, stream_url: '', playback_url: null, now: null, next: null }],
+			channels: [
+				{
+					channel_number: '4.1',
+					name: 'KDFW FOX',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '',
+					playback_url: null,
+					now: null,
+					next: null,
+				},
+			],
 			canRecordSeries: true,
 			officialDvrActive: false,
 			loading: false,
@@ -642,7 +772,18 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			airing,
 			channelName: 'KDFW',
 			channelNumber: '4.1',
-			channels: [{ channel_number: '4.1', name: 'KDFW FOX', is_hd: true, is_drm: false, stream_url: '', playback_url: null, now: null, next: null }],
+			channels: [
+				{
+					channel_number: '4.1',
+					name: 'KDFW FOX',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '',
+					playback_url: null,
+					now: null,
+					next: null,
+				},
+			],
 			canRecordSeries: true,
 			officialDvrActive: false,
 			loading: false,
@@ -657,7 +798,9 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			onClose: vi.fn(),
 		});
 
-		expect(screen.getByText(/Scheduled on Built-in DVR: "Evening News" lacks a SiliconDust Series ID/i)).toBeInTheDocument();
+		expect(
+			screen.getByText(/Scheduled on Built-in DVR: "Evening News" lacks a SiliconDust Series ID/i),
+		).toBeInTheDocument();
 	});
 
 	it('cancelling fallback modal aborts scheduling', async () => {
@@ -673,7 +816,18 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			airing: airingWithoutSeriesId,
 			channelName: 'KDFW',
 			channelNumber: '4.1',
-			channels: [{ channel_number: '4.1', name: 'KDFW FOX', is_hd: true, is_drm: false, stream_url: '', playback_url: null, now: null, next: null }],
+			channels: [
+				{
+					channel_number: '4.1',
+					name: 'KDFW FOX',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '',
+					playback_url: null,
+					now: null,
+					next: null,
+				},
+			],
 			canRecordSeries: true,
 			officialDvrActive: true,
 			loading: false,
@@ -696,7 +850,18 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			airing,
 			channelName: 'KDFW',
 			channelNumber: '4.1',
-			channels: [{ channel_number: '4.1', name: 'KDFW FOX', is_hd: true, is_drm: false, stream_url: '', playback_url: null, now: null, next: null }],
+			channels: [
+				{
+					channel_number: '4.1',
+					name: 'KDFW FOX',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '',
+					playback_url: null,
+					now: null,
+					next: null,
+				},
+			],
 			canRecordSeries: true,
 			officialDvrActive: false,
 			loading: false,
@@ -720,7 +885,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 		expect(onClose).not.toHaveBeenCalled();
 	});
 
-	it('checking Don\'t ask again suppresses fallback confirmation', async () => {
+	it("checking Don't ask again suppresses fallback confirmation", async () => {
 		localStorage.clear();
 		const airingWithoutSeriesId: HDHomeRunGuideEntry = {
 			series_id: undefined,
@@ -734,7 +899,18 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			airing: airingWithoutSeriesId,
 			channelName: 'KDFW',
 			channelNumber: '4.1',
-			channels: [{ channel_number: '4.1', name: 'KDFW FOX', is_hd: true, is_drm: false, stream_url: '', playback_url: null, now: null, next: null }],
+			channels: [
+				{
+					channel_number: '4.1',
+					name: 'KDFW FOX',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '',
+					playback_url: null,
+					now: null,
+					next: null,
+				},
+			],
 			canRecordSeries: true,
 			officialDvrActive: true,
 			loading: false,
@@ -760,7 +936,18 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			airing: airingWithoutSeriesId,
 			channelName: 'KDFW',
 			channelNumber: '4.1',
-			channels: [{ channel_number: '4.1', name: 'KDFW FOX', is_hd: true, is_drm: false, stream_url: '', playback_url: null, now: null, next: null }],
+			channels: [
+				{
+					channel_number: '4.1',
+					name: 'KDFW FOX',
+					is_hd: true,
+					is_drm: false,
+					stream_url: '',
+					playback_url: null,
+					now: null,
+					next: null,
+				},
+			],
 			canRecordSeries: true,
 			officialDvrActive: true,
 			loading: false,
@@ -773,5 +960,55 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 		expect(onConfirm2).toHaveBeenCalledTimes(1);
 		localStorage.clear();
 	});
-});
 
+	const movie: HDHomeRunGuideEntry = { ...airing, title: 'Heat', is_movie: true };
+	const game: HDHomeRunGuideEntry = {
+		...airing,
+		title: 'NFL Football',
+		episode_title: 'Chicago Bears at Detroit Lions',
+		matchup_teams: ['Chicago Bears', 'Detroit Lions'],
+	};
+
+	it('hides the series fields of a movie', () => {
+		renderDialog({ airing: movie, canRecordSeries: false });
+
+		expect(screen.getByRole('button', { name: /Record Movie/ })).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: /Record Series/ })).not.toBeInTheDocument();
+		expect(screen.queryByText('Only record if description contains')).not.toBeInTheDocument();
+	});
+
+	it('keeps the series fields of a movie that already has a series rule', () => {
+		renderDialog({
+			airing: movie,
+			canRecordSeries: false,
+			existingRule: { RecordingRuleID: '1', SeriesID: 'MV1', Title: 'Heat' } as HDHomeRunRecordingRule,
+		});
+
+		expect(screen.getByText('Only record if description contains')).toBeInTheDocument();
+	});
+
+	it('opens on any channel with the keyword set for a team', async () => {
+		const { onConfirm } = renderDialog({ airing: game, team: 'Detroit Lions' });
+
+		expect(screen.queryByRole('button', { name: /Record Game/ })).not.toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: 'Record Matching Games' }));
+
+		expect(onConfirm).toHaveBeenCalledWith(
+			'series',
+			expect.objectContaining({ keywordQuery: 'Detroit Lions', channel: null, server: 'builtin' }),
+		);
+	});
+
+	it('suggests the teams of a game as keywords', async () => {
+		const { onConfirm } = renderDialog({ airing: game });
+
+		expect(screen.getByRole('button', { name: 'Record All NFL Football' })).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: /Use team: Chicago Bears/ }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Record Matching Games' }));
+
+		expect(onConfirm).toHaveBeenCalledWith(
+			'series',
+			expect.objectContaining({ keywordQuery: 'Chicago Bears', channel: null }),
+		);
+	});
+});

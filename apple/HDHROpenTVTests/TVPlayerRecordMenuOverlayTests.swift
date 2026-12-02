@@ -161,4 +161,27 @@ final class TVPlayerRecordMenuOverlayTests: XCTestCase {
 
         XCTAssertTrue(saved)
     }
+
+    func testOffersEachTeamOfAGame() throws {
+        var team: String?
+        let view = TVPlayerRecordMenuOverlay(
+            existingRule: nil,
+            airing: HDHomeRunGuideEntry(title: "NFL Football", matchupTeams: ["Chicago Bears", "Detroit Lions"]),
+            canRecordSeries: true,
+            isPromoted: false,
+            isPromoting: false,
+            onSaveCurrentRecording: {},
+            onRecordEpisode: {},
+            onRecordSeries: {},
+            onRecordTeam: { team = $0 },
+            onCancelRule: {},
+            onOptions: {},
+            onDismiss: {}
+        )
+
+        XCTAssertNoThrow(try view.inspect().find(text: "Record Game"))
+        XCTAssertNoThrow(try view.inspect().find(text: "Record All NFL Football"))
+        try view.inspect().find(button: "Record Detroit Lions…").tap()
+        XCTAssertEqual(team, "Detroit Lions")
+    }
 }

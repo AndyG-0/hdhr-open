@@ -15,9 +15,11 @@ import logging
 import re
 import threading
 import time
+from datetime import UTC, date, datetime
 from typing import Any
 
 from app.config import resolve_guide_provider_priority
+from app.dvr.builtin.poster_lookup import matchup_teams
 from app.dvr.channel_list import split_channels
 from app.errors import ConflictError, NotFoundError
 from app.storage import db
@@ -56,6 +58,9 @@ def _channel_lookup_maps() -> tuple[dict[str, dict[str, Any]], dict[str, str], d
 _DEDUP_TOLERANCE_SECONDS = 300  # bucket width below must equal this — see _bucket()
 
 
+EpisodeTitleKey = tuple[str, str, date | None]
+
+
 def _bucket(ts: float) -> int:
     return int(ts // _DEDUP_TOLERANCE_SECONDS)
 
@@ -64,6 +69,27 @@ def _airing_start(s: dict[str, Any]) -> float:
     """The airing's unpadded start (older rows may only have the padded one)."""
     program_start = s.get("program_start_ts")
     return float(program_start if program_start is not None else s["start_ts"])
+
+
+def _to_date(value: Any) -> date | None:
+    """A guide's original air date: an ISO date, or midnight UTC as a timestamp."""
+    text = str(value or "").strip()
+    try:
+        if text.isdigit():
+            return datetime.fromtimestamp(int(text), UTC).date()
+        return date.fromisoformat(text[:10])
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def _episode_title_key(program: dict[str, Any]) -> EpisodeTitleKey:
+    """What identifies an episode by its title. Teams meet more than once under
+    the same "A at B", so a game is also known by the day it's played."""
+    title, episode_title = program.get("title") or "", program["episode_title"]
+    day = None
+    if matchup_teams(episode_title, program.get("category")):
+        day = _to_date(program.get("original_air_date")) or datetime.fromtimestamp(_airing_start(program)).date()
+    return normalize_title(title), normalize_title(episode_title), day
 
 
 def _index_scheduled(
@@ -82,19 +108,19 @@ def _is_already_recorded_or_scheduled(
     rule_id: str,
     channel_id: str,
     start_ts: float,
-    title: str,
-    episode_title: str | None,
-    season_number: int | None,
-    episode_number: int | None,
+    program: dict[str, Any],
     by_channel_bucket: dict[tuple[str, int], list[dict[str, Any]]],
     by_rule_bucket: dict[tuple[str, int], list[dict[str, Any]]],
     by_season_episode: dict[tuple[str, int, int], dict[str, Any]],
-    by_episode_title: dict[tuple[str, str], dict[str, Any]],
+    by_episode_title: dict[EpisodeTitleKey, dict[str, Any]],
     *,
     ignore_cancelled: bool = False,
 ) -> bool:
     """Check if this airing is already scheduled or recorded, via the
     prebuilt lookup structures (see expand_rules_sync)."""
+    title = program["title"]
+    season_number, episode_number = program.get("season_number"), program.get("episode_number")
+
     # Check scheduled recordings: bucket width == tolerance, so any match
     # within +/-300s falls in the same or an adjacent bucket.
     b = _bucket(start_ts)
@@ -117,7 +143,7 @@ def _is_already_recorded_or_scheduled(
         and (norm_title, season_number, episode_number) in by_season_episode
     ):
         return True
-    if episode_title and (norm_title, normalize_title(episode_title)) in by_episode_title:
+    if program.get("episode_title") and _episode_title_key(program) in by_episode_title:
         return True
 
     return False
@@ -217,14 +243,14 @@ def cleanup_expired_single_rules(
 def _index_episode(
     entry: dict[str, Any],
     by_season_episode: dict[tuple[str, int, int], dict[str, Any]],
-    by_episode_title: dict[tuple[str, str], dict[str, Any]],
+    by_episode_title: dict[EpisodeTitleKey, dict[str, Any]],
 ) -> None:
     norm_title = normalize_title(entry.get("title") or "")
     season, episode = entry.get("season_number"), entry.get("episode_number")
     if season is not None and episode is not None:
         by_season_episode[(norm_title, season, episode)] = entry
     if entry.get("episode_title"):
-        by_episode_title[(norm_title, normalize_title(entry["episode_title"]))] = entry
+        by_episode_title[_episode_title_key(entry)] = entry
 
 
 def _is_still_in_guide(s: dict[str, Any], programs: list[dict[str, Any]]) -> bool:
@@ -345,7 +371,7 @@ def _expand_rules_locked(lookahead_seconds: float) -> list[dict[str, Any]]:
     existing_recordings = db.list_completed_recordings()
 
     by_season_episode: dict[tuple[str, int, int], dict[str, Any]] = {}
-    by_episode_title: dict[tuple[str, str], dict[str, Any]] = {}
+    by_episode_title: dict[EpisodeTitleKey, dict[str, Any]] = {}
     for r in existing_recordings:
         _index_episode(r, by_season_episode, by_episode_title)
 
@@ -412,10 +438,7 @@ def _expand_rules_locked(lookahead_seconds: float) -> list[dict[str, Any]]:
                     rule_id,
                     ch_id,
                     start_ts,
-                    prog["title"],
-                    prog.get("episode_title"),
-                    prog.get("season_number"),
-                    prog.get("episode_number"),
+                    prog,
                     by_channel_bucket,
                     by_rule_bucket,
                     # The user picked this exact airing, so an earlier copy of

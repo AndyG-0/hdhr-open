@@ -111,6 +111,35 @@ def _is_sports_listing(title: str, category: str | None) -> bool:
     return classify_category(title, None, category) == "sports"
 
 
+_MATCHUP_RE = re.compile(r" (?:at|vs\.?|@) ", re.IGNORECASE)
+
+
+def matchup_teams(episode_title: str | None, category: str | None) -> tuple[str, str] | None:
+    """The two teams of a game, or None for any other program.
+
+    Only the guide's own category counts: court shows have "A vs. B" for an
+    episode title too.
+    """
+    if not episode_title or not category or not _is_sports_listing("", category):
+        return None
+    if len(_MATCHUP_RE.findall(episode_title)) != 1:
+        return None
+    # Classic games are listed as "2013 Marquette at Arizona State".
+    teams = [re.sub(r"^(?:19|20)\d\d\s+", "", team) for team in thesportsdb.extract_matchup_teams(episode_title)]
+    return (teams[0], teams[1]) if len(teams) == 2 else None
+
+
+def is_movie(program: dict[str, Any]) -> bool:
+    """Whether the guide lists a program as a film rather than as an episode."""
+    category = program.get("category")
+    return (
+        classify_category("", None, category) == "movies"
+        and not program.get("episode_title")
+        and program.get("season_number") is None
+        and program.get("episode_number") is None
+    )
+
+
 async def find_poster_for_program(
     title: str,
     episode_title: str | None = None,

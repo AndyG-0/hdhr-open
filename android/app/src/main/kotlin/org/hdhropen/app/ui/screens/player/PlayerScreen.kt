@@ -175,6 +175,7 @@ fun PlayerScreen(
     var showPlaybackInfo by remember { mutableStateOf(false) }
     var showSyncPlaySheet by remember { mutableStateOf(false) }
     var showRecordingOptionsSheet by remember { mutableStateOf(false) }
+    var recordingOptionsTeam by remember { mutableStateOf<String?>(null) }
     var loadingQuip by remember { mutableStateOf(LoadingQuips.getRandomQuip()) }
 
     // Auto-rotate funny loading quips while loading/buffering
@@ -350,7 +351,14 @@ fun PlayerScreen(
                         onCancelRule = { ruleId ->
                             coroutineScope.launch { guideViewModel.cancelRule(ruleId) }
                         },
-                        onOpenRecordingOptions = { showRecordingOptionsSheet = true },
+                        onRecordTeam = { team ->
+                            recordingOptionsTeam = team
+                            showRecordingOptionsSheet = true
+                        },
+                        onOpenRecordingOptions = {
+                            recordingOptionsTeam = null
+                            showRecordingOptionsSheet = true
+                        },
                         onSelectAudioTrack = { track -> playerViewModel.selectAudioTrack(track) },
                         onSelectQuality = { preference -> playerViewModel.selectQuality(preference) },
                         modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)
@@ -384,9 +392,10 @@ fun PlayerScreen(
                 channel = activeChannel!!,
                 airing = activeAiring!!,
                 channels = channels,
-                canRecordSeries = !activeAiring!!.seriesId.isNullOrEmpty() || activeAiring!!.title.isNotEmpty(),
+                canRecordSeries = activeAiring!!.canRecordSeries,
                 officialDvrActive = dvrInfo?.isBuiltin == false,
                 existingRule = existingRule,
+                team = recordingOptionsTeam,
                 onConfirm = { isSeries, options ->
                     coroutineScope.launch {
                         if (existingRule != null) {

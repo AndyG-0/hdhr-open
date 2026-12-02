@@ -101,6 +101,24 @@ When a program cannot be matched to a SiliconDust Series ID (for example, airing
 
 ---
 
+## Movies, Shows & Games
+
+What the guide, the player and the recording options offer depends on the program:
+
+| Program | One recording | Recurring recording |
+|---|---|---|
+| Show | **Record Episode** | **Record Series** |
+| Movie | **Record Movie** | None |
+| Game between two teams | **Record Game** | **Record All** games under that title, or **Record [team]…** |
+
+- **Movies**: A movie's Series ID names that one film, so a series rule would record every showing of it. A rule made earlier stays in your list and can still be edited or canceled.
+- **Games**: A league's games share one title, so **Record All NFL Football** records every NFL game the rule's channel scope allows.
+- **One team**: **Record [team]…** opens the recording options with the team's name as the keyword and the channel set to any. It is a series rule limited by that keyword, and always records on the built-in DVR. Keywords match any part of the text, so `Arizona` also matches `Arizona State`.
+- **Repeat matchups**: The built-in DVR treats the same two teams on another day as a new game. The same game on two channels on one day is recorded once.
+- **Other sports programs**, such as a golf magazine show, are recorded like any show.
+
+---
+
 ## Managing Scheduled Rules & Safe Cancellation
 
 - **Server Filter Bar**: In the Recordings page (`/recordings`), use the server filter chips (**All Servers**, **Built-in DVR**, **HDHomeRun DVR**) to inspect rules and captures per engine.

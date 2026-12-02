@@ -23,9 +23,36 @@ final class MockURLProtocol: URLProtocol {
         return _requestLog
     }
 
+    /// The last request body sent to each path. Requests without a body
+    /// leave it as it was, so a reload after a POST doesn't hide it.
+    private static var _requestBodies: [String: Data] = [:]
+    static var requestBodies: [String: Data] {
+        logLock.lock(); defer { logLock.unlock() }
+        return _requestBodies
+    }
+
     static func resetLog() {
         logLock.lock(); defer { logLock.unlock() }
         _requestLog = []
+        _requestBodies = [:]
+    }
+
+    private static func readBody(of request: URLRequest) -> Data? {
+        if let body = request.httpBody {
+            return body
+        }
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 {
+                return data
+            }
+            data.append(buffer, count: count)
+        }
     }
 
     /// Paths whose response is held back (on the background thread
@@ -115,9 +142,13 @@ final class MockURLProtocol: URLProtocol {
 
     override func startLoading() {
         let path = request.url?.path ?? ""
+        let body = MockURLProtocol.readBody(of: request)
 
         MockURLProtocol.logLock.lock()
         MockURLProtocol._requestLog.append(path)
+        if let body {
+            MockURLProtocol._requestBodies[path] = body
+        }
         MockURLProtocol.logLock.unlock()
 
         MockURLProtocol.gateLock.lock()

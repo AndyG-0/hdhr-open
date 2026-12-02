@@ -10,6 +10,7 @@
 	import HDHomeRunCancelRuleModal from './HDHomeRunCancelRuleModal.svelte';
 	import HDHomeRunFallbackConfirmModal from './HDHomeRunFallbackConfirmModal.svelte';
 	import { isFallbackConfirmSuppressed, setFallbackConfirmSuppressed } from '#lib/fallback-confirm.ts';
+	import { recordOneLabel, recordSeriesLabel } from '#lib/recordable.ts';
 	import { splitCategoryTags } from '#lib/recording-category.ts';
 	import { fallbackNotificationKey } from '#lib/recording-rule-actions.ts';
 
@@ -20,6 +21,8 @@
 		channels?: HDHomeRunChannel[];
 		isHd?: boolean;
 		canRecordSeries?: boolean;
+		// Open on a rule for this team's games.
+		team?: string;
 		officialDvrActive?: boolean;
 		loading?: boolean;
 		existingRule?: HDHomeRunRecordingRule | null;
@@ -37,6 +40,7 @@
 		channels = [],
 		isHd = false,
 		canRecordSeries = false,
+		team,
 		officialDvrActive = false,
 		loading = false,
 		existingRule = null,
@@ -59,9 +63,7 @@
 		existingRule?.StartPadding !== undefined ? Math.round(existingRule.StartPadding / 60) : 0,
 	);
 	// svelte-ignore state_referenced_locally
-	let endPaddingMinutes = $state(
-		existingRule?.EndPadding !== undefined ? Math.round(existingRule.EndPadding / 60) : 0,
-	);
+	let endPaddingMinutes = $state(existingRule?.EndPadding !== undefined ? Math.round(existingRule.EndPadding / 60) : 0);
 	// svelte-ignore state_referenced_locally
 	let recentOnly = $state(Boolean(existingRule?.RecentOnly));
 	// svelte-ignore state_referenced_locally
@@ -75,17 +77,13 @@
 					: 'default',
 	);
 	// svelte-ignore state_referenced_locally
-	let retentionMode = $state<'unlimited' | 'limited'>(
-		existingRule?.MaxEpisodesToKeep ? 'limited' : 'unlimited',
-	);
+	let retentionMode = $state<'unlimited' | 'limited'>(existingRule?.MaxEpisodesToKeep ? 'limited' : 'unlimited');
 	// svelte-ignore state_referenced_locally
 	let retentionCount = $state(existingRule?.MaxEpisodesToKeep ?? 3);
 	// svelte-ignore state_referenced_locally
-	let titleMatchMode = $state<'exact' | 'contains'>(
-		existingRule?.TitleMatchMode === 'contains' ? 'contains' : 'exact',
-	);
+	let titleMatchMode = $state<'exact' | 'contains'>(existingRule?.TitleMatchMode === 'contains' ? 'contains' : 'exact');
 	// svelte-ignore state_referenced_locally
-	let keywordQuery = $state(existingRule?.KeywordQuery ?? '');
+	let keywordQuery = $state(existingRule?.KeywordQuery ?? team ?? '');
 	// svelte-ignore state_referenced_locally
 	let comskipOverride = $state<'default' | 'always' | 'never'>(
 		existingRule?.ComskipOverride === 'always' || existingRule?.ComskipOverride === 'never'
@@ -95,20 +93,24 @@
 	// svelte-ignore state_referenced_locally
 	let channelMode = $state<'any' | 'current' | 'custom'>(
 		existingRule
-			? (!existingRule.ChannelOnly
+			? !existingRule.ChannelOnly
 				? 'any'
 				: existingRule.ChannelOnly.includes('|')
 					? 'custom'
 					: existingRule.ChannelOnly === (channelNumber || airing.channel_number || '')
 						? 'current'
-						: 'custom')
-			: 'current',
+						: 'custom'
+			: team
+				? 'any'
+				: 'current',
 	);
 	// svelte-ignore state_referenced_locally
 	let selectedCustomChannels = $state<string[]>(
 		existingRule?.ChannelOnly
 			? existingRule.ChannelOnly.split('|').filter(Boolean)
-			: (channelNumber || airing.channel_number ? [channelNumber || airing.channel_number!] : []),
+			: channelNumber || airing.channel_number
+				? [channelNumber || airing.channel_number!]
+				: [],
 	);
 	$effect(() => {
 		const initialCh = effectiveChannelNumber;
@@ -116,6 +118,17 @@
 			selectedCustomChannels = [initialCh];
 		}
 	});
+
+	// A movie that already has a series rule can still be edited as one.
+	const showSeriesFields = $derived(!airing.is_movie || (existingRule != null && existingRule.DateTimeOnly == null));
+
+	function addKeyword(term: string) {
+		keywordQuery = keywordQuery.trim() ? `${keywordQuery.trim()}, ${term}` : term;
+	}
+
+	function hasKeyword(term: string): boolean {
+		return keywordQuery.toLowerCase().includes(term.toLowerCase());
+	}
 
 	const isKeywordActive = $derived(keywordQuery.trim().length > 0 || titleMatchMode === 'contains');
 	const isOfficialDvrTarget = $derived(
@@ -136,9 +149,8 @@
 		const trimmedKeywords = keywordQuery.trim();
 		const hasKeywords = trimmedKeywords.length > 0;
 		const hasContainsMatch = titleMatchMode === 'contains';
-		const serverToUse = (hasKeywords || hasContainsMatch)
-			? 'builtin'
-			: (selectedServer !== 'default' ? selectedServer : undefined);
+		const serverToUse =
+			hasKeywords || hasContainsMatch ? 'builtin' : selectedServer !== 'default' ? selectedServer : undefined;
 
 		return {
 			title: airing.title,
@@ -149,9 +161,7 @@
 			endPadding: endPaddingMinutes * 60,
 			recentOnly: Boolean(recentOnly),
 			maxEpisodesToKeep:
-				!isOfficialDvrTarget && retentionMode === 'limited' && retentionCount > 0
-					? retentionCount
-					: null,
+				!isOfficialDvrTarget && retentionMode === 'limited' && retentionCount > 0 ? retentionCount : null,
 			server: serverToUse,
 			comskipOverride,
 		};
@@ -210,9 +220,7 @@
 	function formatEpisodeHeader(airing: HDHomeRunGuideEntry): string {
 		const parts: string[] = [];
 		if (airing.season_number && airing.episode_number) {
-			const epNum = airing.episode_number.includes('.')
-				? airing.episode_number.split('.')[1]
-				: airing.episode_number;
+			const epNum = airing.episode_number.includes('.') ? airing.episode_number.split('.')[1] : airing.episode_number;
 			parts.push(`S${airing.season_number}E${epNum}`);
 		} else if (airing.episode_number) {
 			if (airing.episode_number.includes('.')) {
@@ -255,7 +263,12 @@
 
 <svelte:window onpointerdown={handleWindowPointerDown} onkeydown={handleWindowKeydown} />
 
-<div class="options-backdrop" onclick={onClose} onkeydown={(e) => e.key === 'Escape' && onClose()} role="presentation"></div>
+<div
+	class="options-backdrop"
+	onclick={onClose}
+	onkeydown={(e) => e.key === 'Escape' && onClose()}
+	role="presentation"
+></div>
 <div
 	class="options-dialog"
 	bind:this={dialogEl}
@@ -361,46 +374,51 @@
 				</select>
 			</label>
 
-			<div class="match-mode-field">
-				<span class="match-mode-label">{$_('hdhomerun.detail.keyword_rule_match_mode_label')}</span>
-				<div class="match-mode-choices">
-					<label class="radio">
-						<input type="radio" name="title-match-mode" value="exact" bind:group={titleMatchMode} />
-						{$_('hdhomerun.detail.keyword_rule_match_exact')}
-					</label>
-					<label class="radio">
-						<input type="radio" name="title-match-mode" value="contains" bind:group={titleMatchMode} />
-						{$_('hdhomerun.detail.keyword_rule_match_contains')}
-					</label>
+			{#if showSeriesFields}
+				<div class="match-mode-field">
+					<span class="match-mode-label">{$_('hdhomerun.detail.keyword_rule_match_mode_label')}</span>
+					<div class="match-mode-choices">
+						<label class="radio">
+							<input type="radio" name="title-match-mode" value="exact" bind:group={titleMatchMode} />
+							{$_('hdhomerun.detail.keyword_rule_match_exact')}
+						</label>
+						<label class="radio">
+							<input type="radio" name="title-match-mode" value="contains" bind:group={titleMatchMode} />
+							{$_('hdhomerun.detail.keyword_rule_match_contains')}
+						</label>
+					</div>
 				</div>
-			</div>
 
-			<div class="keyword-field">
-				<label>
-					{$_('hdhomerun.detail.keyword_rule_keyword_label')}
-					<input
-						type="text"
-						bind:value={keywordQuery}
-						placeholder={$_('hdhomerun.detail.keyword_rule_keyword_placeholder')}
-					/>
-				</label>
-				{#if airing.episode_title && !keywordQuery.toLowerCase().includes(airing.episode_title.toLowerCase())}
-					<button
-						type="button"
-						class="keyword-suggestion-chip"
-						onclick={() => {
-							if (!keywordQuery.trim()) {
-								keywordQuery = airing.episode_title!;
-							} else {
-								keywordQuery = `${keywordQuery.trim()}, ${airing.episode_title}`;
-							}
-						}}
-					>
-						+ {$_('hdhomerun.detail.use_subtitle_as_keyword', { values: { subtitle: airing.episode_title } })}
-					</button>
-				{/if}
-				<span class="hint">{$_('hdhomerun.detail.keyword_rule_keyword_hint')}</span>
-			</div>
+				<div class="keyword-field">
+					<label>
+						{$_('hdhomerun.detail.keyword_rule_keyword_label')}
+						<input
+							type="text"
+							bind:value={keywordQuery}
+							placeholder={$_('hdhomerun.detail.keyword_rule_keyword_placeholder')}
+						/>
+					</label>
+					{#if airing.matchup_teams}
+						{#each airing.matchup_teams.filter((name) => !hasKeyword(name)) as name (name)}
+							<button
+								type="button"
+								class="keyword-suggestion-chip"
+								onclick={() => {
+									addKeyword(name);
+									channelMode = 'any';
+								}}
+							>
+								+ {$_('hdhomerun.detail.use_team_as_keyword', { values: { team: name } })}
+							</button>
+						{/each}
+					{:else if airing.episode_title && !hasKeyword(airing.episode_title)}
+						<button type="button" class="keyword-suggestion-chip" onclick={() => addKeyword(airing.episode_title!)}>
+							+ {$_('hdhomerun.detail.use_subtitle_as_keyword', { values: { subtitle: airing.episode_title } })}
+						</button>
+					{/if}
+					<span class="hint">{$_('hdhomerun.detail.keyword_rule_keyword_hint')}</span>
+				</div>
+			{/if}
 
 			{#if isKeywordActive}
 				<div class="keyword-server-note">
@@ -414,7 +432,9 @@
 					{#if effectiveChannelNumber}
 						<label class="radio">
 							<input type="radio" name="channel-mode" value="current" bind:group={channelMode} />
-							{$_('hdhomerun.detail.channel_mode_current', { values: { channel: `${effectiveChannelNumber} ${channelName}`.trim() } })}
+							{$_('hdhomerun.detail.channel_mode_current', {
+								values: { channel: `${effectiveChannelNumber} ${channelName}`.trim() },
+							})}
 						</label>
 					{/if}
 					<label class="radio">
@@ -471,58 +491,66 @@
 				</label>
 			</div>
 
-			<label class="checkbox">
-				<input type="checkbox" bind:checked={recentOnly} />
-				{$_('hdhomerun.detail.new_episodes_only_label')}
-			</label>
+			{#if showSeriesFields}
+				<label class="checkbox">
+					<input type="checkbox" bind:checked={recentOnly} />
+					{$_('hdhomerun.detail.new_episodes_only_label')}
+				</label>
 
-			{#if isOfficialDvrTarget}
-				<p class="hint dedup-hint">
-					{$_('hdhomerun.detail.hdhomerun_dedup_note')}
-					<a
-						href="https://info.hdhomerun.com/info/dvr:instructions"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="dedup-link"
-					>
-						{$_('hdhomerun.detail.hdhomerun_dedup_link')} ↗
-					</a>
-				</p>
-			{/if}
+				{#if isOfficialDvrTarget}
+					<p class="hint dedup-hint">
+						{$_('hdhomerun.detail.hdhomerun_dedup_note')}
+						<a
+							href="https://info.hdhomerun.com/info/dvr:instructions"
+							target="_blank"
+							rel="noopener noreferrer"
+							class="dedup-link"
+						>
+							{$_('hdhomerun.detail.hdhomerun_dedup_link')} ↗
+						</a>
+					</p>
+				{/if}
 
-			{#if isOfficialDvrTarget}
-				<p class="hint">{$_('hdhomerun.detail.retention_official_dvr_note')}</p>
-			{:else}
-				<div class="retention-field">
-					<span class="retention-label">{$_('hdhomerun.detail.retention_label')}</span>
-					<div class="retention-choices">
-						<label class="radio">
-							<input type="radio" name="retention-mode" value="unlimited" bind:group={retentionMode} />
-							{$_('hdhomerun.detail.retention_unlimited')}
-						</label>
-						<label class="radio">
-							<input type="radio" name="retention-mode" value="limited" bind:group={retentionMode} />
-							{$_('hdhomerun.detail.retention_keep_last', { values: { count: retentionCount } })}
-						</label>
+				{#if isOfficialDvrTarget}
+					<p class="hint">{$_('hdhomerun.detail.retention_official_dvr_note')}</p>
+				{:else}
+					<div class="retention-field">
+						<span class="retention-label">{$_('hdhomerun.detail.retention_label')}</span>
+						<div class="retention-choices">
+							<label class="radio">
+								<input type="radio" name="retention-mode" value="unlimited" bind:group={retentionMode} />
+								{$_('hdhomerun.detail.retention_unlimited')}
+							</label>
+							<label class="radio">
+								<input type="radio" name="retention-mode" value="limited" bind:group={retentionMode} />
+								{$_('hdhomerun.detail.retention_keep_last', { values: { count: retentionCount } })}
+							</label>
+						</div>
+						{#if retentionMode === 'limited'}
+							<input
+								type="number"
+								min="1"
+								step="1"
+								class="retention-count"
+								bind:value={retentionCount}
+								aria-label={$_('hdhomerun.detail.retention_label')}
+							/>
+						{/if}
 					</div>
-					{#if retentionMode === 'limited'}
-						<input
-							type="number"
-							min="1"
-							step="1"
-							class="retention-count"
-							bind:value={retentionCount}
-							aria-label={$_('hdhomerun.detail.retention_label')}
-						/>
-					{/if}
-				</div>
+				{/if}
 			{/if}
 		</div>
 	</div>
 
 	<div class="options-footer">
 		{#if isLive && onWatch}
-			<button class="options-button watch" onclick={() => { onWatch?.(); onClose(); }}>
+			<button
+				class="options-button watch"
+				onclick={() => {
+					onWatch?.();
+					onClose();
+				}}
+			>
 				{$_('hdhomerun.detail.watch_button')}
 			</button>
 		{/if}
@@ -538,12 +566,7 @@
 					{$_('hdhomerun.detail.cancel_recording')}
 				</button>
 			{/if}
-			<button
-				type="button"
-				class="options-button secondary"
-				disabled={loading}
-				onclick={onClose}
-			>
+			<button type="button" class="options-button secondary" disabled={loading} onclick={onClose}>
 				{$_('common.close')}
 			</button>
 			<button
@@ -562,33 +585,24 @@
 				{$_('hdhomerun.detail.update_recording')}
 			</button>
 		{:else}
-			<button
-				type="button"
-				class="options-button secondary"
-				disabled={loading}
-				onclick={onClose}
-			>
+			<button type="button" class="options-button secondary" disabled={loading} onclick={onClose}>
 				{$_('common.cancel')}
 			</button>
-			<button
-				type="button"
-				class="options-button record"
-				disabled={loading}
-				onclick={() => handleConfirm('episode')}
-			>
-				🔴 {$_('hdhomerun.detail.record_episode')}
-			</button>
+			{#if !team}
+				<button type="button" class="options-button record" disabled={loading} onclick={() => handleConfirm('episode')}>
+					🔴 {$_(recordOneLabel(airing))}
+				</button>
+			{/if}
 			{#if canRecordSeries}
-				<button
-					type="button"
-					class="options-button primary"
-					disabled={loading}
-					onclick={() => handleConfirm('series')}
-				>
+				<button type="button" class="options-button primary" disabled={loading} onclick={() => handleConfirm('series')}>
 					{#if isKeywordActive}
-						{$_('hdhomerun.detail.record_series_with_keywords')}
+						{$_(
+							airing.matchup_teams
+								? 'hdhomerun.detail.record_matching_games'
+								: 'hdhomerun.detail.record_series_with_keywords',
+						)}
 					{:else}
-						{$_('hdhomerun.detail.record_series')}
+						{$_(recordSeriesLabel(airing))}
 					{/if}
 				</button>
 			{/if}
@@ -691,7 +705,9 @@
 		cursor: pointer;
 		padding: 0.2rem 0.4rem;
 		border-radius: 0.3rem;
-		transition: color 0.15s ease, background 0.15s ease;
+		transition:
+			color 0.15s ease,
+			background 0.15s ease;
 	}
 
 	.options-close:hover {
@@ -1023,7 +1039,9 @@
 		font-weight: 500;
 		color: var(--color-text);
 		cursor: pointer;
-		transition: background 0.15s ease, border-color 0.15s ease;
+		transition:
+			background 0.15s ease,
+			border-color 0.15s ease;
 	}
 
 	.options-button:hover:not(:disabled) {

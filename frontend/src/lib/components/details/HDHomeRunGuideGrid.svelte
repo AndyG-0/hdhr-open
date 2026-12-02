@@ -23,6 +23,7 @@
 	} from '#lib/guide-grid-layout.ts';
 	import { isAiringMatch, type SearchResultItem } from '#lib/guide-search.ts';
 	import GuideSearchResults from './GuideSearchResults.svelte';
+	import { canRecordSeries } from '#lib/recordable.ts';
 	import HDHomeRunGuideCellMenu from './HDHomeRunGuideCellMenu.svelte';
 	import HDHomeRunRecordingOptionsDialog from './HDHomeRunRecordingOptionsDialog.svelte';
 	import HDHomeRunCancelRuleModal from './HDHomeRunCancelRuleModal.svelte';
@@ -458,7 +459,7 @@
 	});
 
 	let menuState = $state<{ airing: HDHomeRunGuideEntry; channel: HDHomeRunChannel; x: number; y: number } | null>(null);
-	let optionsDialogState = $state<{ airing: HDHomeRunGuideEntry; channel: HDHomeRunChannel } | null>(null);
+	let optionsDialogState = $state<{ airing: HDHomeRunGuideEntry; channel: HDHomeRunChannel; team?: string } | null>(null);
 	let fallbackConfirmTarget = $state<{
 		mode: 'episode' | 'series';
 		airing: HDHomeRunGuideEntry;
@@ -756,6 +757,11 @@
 				title: airing.title,
 			});
 		}}
+		onRecordTeam={(team) => {
+			if (!menuState) return;
+			optionsDialogState = { airing: menuState.airing, channel: menuState.channel, team };
+			closeContextMenu();
+		}}
 		onOpenOptions={() => {
 			if (!menuState) return;
 			optionsDialogState = { airing: menuState.airing, channel: menuState.channel };
@@ -817,7 +823,8 @@
 		channelNumber={optionsDialogState.channel.channel_number}
 		{channels}
 		isHd={optionsDialogState.channel.is_hd}
-		canRecordSeries={!!(optionsDialogState.airing.series_id || optionsDialogState.airing.title)}
+		canRecordSeries={canRecordSeries(optionsDialogState.airing)}
+		team={optionsDialogState.team}
 		{officialDvrActive}
 		existingRule={findExistingRule(optionsDialogState.airing, optionsDialogState.channel)}
 		loading={isLoadingFor(

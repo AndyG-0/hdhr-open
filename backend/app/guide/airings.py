@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.dvr.builtin.poster_lookup import classify_category
+from app.dvr.builtin.poster_lookup import classify_category, is_movie, matchup_teams
 
 
 def row_to_airing(row: dict[str, Any], channel_number: str) -> dict[str, Any]:
@@ -29,6 +29,8 @@ def row_to_airing(row: dict[str, Any], channel_number: str) -> dict[str, Any]:
         "category_type": classify_category(
             title=row.get("title") or "", episode_title=row.get("episode_title"), category=row.get("category")
         ),
+        "is_movie": is_movie(row),
+        "matchup_teams": matchup_teams(row.get("episode_title"), row.get("category")),
         "is_new": bool(row.get("is_new", 0)),
         "audio": row.get("audio"),
         "has_cc": bool(row.get("has_subtitles", 1)) if row.get("has_subtitles") is not None else True,

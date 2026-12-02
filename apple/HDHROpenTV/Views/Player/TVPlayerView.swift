@@ -10,7 +10,7 @@ public struct TVPlayerView: View {
 
     @State private var showControls = true
     @State private var controlsTimer: Task<Void, Never>?
-    @State private var showRecordingOptionsSheet = false
+    @State private var optionsRequest: RecordingOptionsRequest?
     @State private var loadingQuip: String = LoadingQuips.random()
     /// SwiftUI doesn't automatically retarget focus onto the ZStack just
     /// because `.focusable(!showControls)` makes it newly eligible the
@@ -216,11 +216,12 @@ public struct TVPlayerView: View {
             // Record Menu Overlay
             if playerViewModel.showRecordMenu {
                 let existingRule = guideViewModel.findRule(for: playerViewModel.activeChannel?.channelNumber, airing: playerViewModel.activeAiring)
-                let canRecordSeries = !(playerViewModel.activeAiring?.seriesId?.isEmpty ?? true) || !(playerViewModel.activeAiring?.title.isEmpty ?? true)
+                let airing = playerViewModel.activeAiring
 
                 TVPlayerRecordMenuOverlay(
                     existingRule: existingRule,
-                    canRecordSeries: canRecordSeries,
+                    airing: airing,
+                    canRecordSeries: airing?.canRecordSeries ?? false,
                     isPromoted: playerViewModel.isPromoted,
                     isPromoting: playerViewModel.isPromoting,
                     onSaveCurrentRecording: {
@@ -246,6 +247,10 @@ public struct TVPlayerView: View {
                             )
                         }
                     },
+                    onRecordTeam: { team in
+                        playerViewModel.showRecordMenu = false
+                        optionsRequest = RecordingOptionsRequest(team: team)
+                    },
                     onCancelRule: {
                         playerViewModel.showRecordMenu = false
                         if let rule = existingRule {
@@ -254,7 +259,7 @@ public struct TVPlayerView: View {
                     },
                     onOptions: {
                         playerViewModel.showRecordMenu = false
-                        showRecordingOptionsSheet = true
+                        optionsRequest = RecordingOptionsRequest()
                     },
                     onDismiss: { playerViewModel.showRecordMenu = false }
                 )
@@ -306,16 +311,17 @@ public struct TVPlayerView: View {
                 }
             }
         }
-        .fullScreenCover(isPresented: $showRecordingOptionsSheet) {
+        .fullScreenCover(item: $optionsRequest) { request in
             if let channel = playerViewModel.activeChannel, let airing = playerViewModel.activeAiring {
                 let existingRule = guideViewModel.findRule(for: channel.channelNumber, airing: airing)
                 TVRecordingOptionsModal(
                     channel: channel,
                     airing: airing,
-                    canRecordSeries: !(airing.seriesId?.isEmpty ?? true) || !airing.title.isEmpty,
+                    canRecordSeries: airing.canRecordSeries,
                     existingRule: existingRule,
+                    team: request.team,
                     onConfirm: { recordSeries, options in
-                        showRecordingOptionsSheet = false
+                        optionsRequest = nil
                         Task {
                             if let rule = existingRule {
                                 try? await guideViewModel.updateRule(
@@ -344,7 +350,7 @@ public struct TVPlayerView: View {
                     },
                     onCancelRule: existingRule.map { rule in
                         {
-                            showRecordingOptionsSheet = false
+                            optionsRequest = nil
                             Task { try? await guideViewModel.cancelRule(ruleId: rule.recordingRuleId) }
                         }
                     }

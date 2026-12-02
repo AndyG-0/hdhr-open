@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import type { HDHomeRunGuideEntry, HDHomeRunRecordingRule, RecordingRuleOptions, HDHomeRunChannel } from '#lib/api.ts';
+	import { canRecordSeries, recordOneLabel, recordSeriesLabel } from '#lib/recordable.ts';
 	import HDHomeRunRecordingOptionsDialog from '../details/HDHomeRunRecordingOptionsDialog.svelte';
 
 	interface Props {
@@ -36,6 +37,14 @@
 		onCancelRecording,
 		onConfirmOptions,
 	}: Props = $props();
+
+	let team = $state<string | undefined>();
+
+	function openOptions(forTeam?: string) {
+		team = forTeam;
+		showRecordMenu = false;
+		showOptionsDialog = true;
+	}
 </script>
 
 <div class="menu-popover-wrap">
@@ -68,10 +77,7 @@
 					<button
 						class="menu-item"
 						disabled={isActionLoading}
-						onclick={() => {
-							showRecordMenu = false;
-							showOptionsDialog = true;
-						}}
+						onclick={() => openOptions()}
 					>
 						⚙️ {$_('player.recording_options')}
 					</button>
@@ -80,20 +86,22 @@
 					</button>
 				{:else}
 					<button class="menu-item" disabled={isActionLoading} onclick={() => onRecordEpisode()}>
-						🔴 {$_('player.record_episode')}
+						🔴 {$_(recordOneLabel(effectiveAiring))}
 					</button>
-					{#if effectiveAiring?.series_id || effectiveAiring?.title}
+					{#if canRecordSeries(effectiveAiring)}
+						{#each effectiveAiring?.matchup_teams ?? [] as name (name)}
+							<button class="menu-item" disabled={isActionLoading} onclick={() => openOptions(name)}>
+								{$_('hdhomerun.detail.record_team', { values: { team: name } })}
+							</button>
+						{/each}
 						<button class="menu-item" disabled={isActionLoading} onclick={() => onRecordSeries()}>
-							{$_('player.record_series')}
+							{$_(recordSeriesLabel(effectiveAiring))}
 						</button>
 					{/if}
 					<button
 						class="menu-item"
 						disabled={isActionLoading}
-						onclick={() => {
-							showRecordMenu = false;
-							showOptionsDialog = true;
-						}}
+						onclick={() => openOptions()}
 					>
 						⚙️ {$_('player.recording_options')}
 					</button>
@@ -109,7 +117,8 @@
 		{channelName}
 		channelNumber={channelNumber ?? effectiveAiring.channel_number}
 		{channels}
-		canRecordSeries={Boolean(effectiveAiring.series_id || effectiveAiring.title)}
+		canRecordSeries={canRecordSeries(effectiveAiring)}
+		{team}
 		{officialDvrActive}
 		existingRule={currentRule}
 		loading={isActionLoading}

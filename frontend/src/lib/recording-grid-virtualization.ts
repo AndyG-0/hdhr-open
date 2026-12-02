@@ -58,7 +58,10 @@ export function computeVisibleRowRange({
 	overscanRows = 2,
 }: VisibleRowRangeParams): VisibleRowRange {
 	if (totalRows <= 0 || rowHeightPx <= 0) return { startRow: 0, endRow: 0 };
-	const start = Math.max(0, Math.floor(scrollTopWithinGridPx / rowHeightPx) - overscanRows);
+	// Both ends are capped at totalRows: once the grid has scrolled entirely
+	// above the viewport the window is empty at the end, so the spacers still
+	// add up to the grid's real height instead of growing with the scroll.
+	const start = Math.min(totalRows, Math.max(0, Math.floor(scrollTopWithinGridPx / rowHeightPx) - overscanRows));
 	const end = Math.min(totalRows, Math.ceil((scrollTopWithinGridPx + viewportHeightPx) / rowHeightPx) + overscanRows);
 	return { startRow: start, endRow: Math.max(start, end) };
 }

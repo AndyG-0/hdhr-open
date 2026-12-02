@@ -102,6 +102,9 @@ export interface HDHomeRunGuideEntry extends ProgramArtworkSource {
 	original_airdate?: number | string | null;
 	channel_number?: string;
 	category?: string | null;
+	is_movie?: boolean;
+	// Of a game.
+	matchup_teams?: [string, string] | null;
 	is_new?: boolean | null;
 	audio?: string | null;
 	has_cc?: boolean | null;

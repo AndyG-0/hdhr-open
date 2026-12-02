@@ -397,4 +397,50 @@ describe('HDHomeRunGuideGrid.svelte', () => {
 
 		expect(screen.getAllByText('● Recording')).toHaveLength(1);
 	});
+
+	it("records a team's games from the cell menu", async () => {
+		const start = Math.floor(Date.now() / 1000) + 1500;
+		const onRecordSeries = vi.fn();
+		render(HDHomeRunGuideGrid, {
+			props: {
+				channels: [mockChannel],
+				fullGuide: [
+					{
+						channel_number: '4.1',
+						channel_name: 'KDFW',
+						airings: [
+							{
+								title: 'NFL Football',
+								episode_title: 'Chicago Bears at Detroit Lions',
+								matchup_teams: ['Chicago Bears', 'Detroit Lions'],
+								start,
+								end: start + 10800,
+							},
+						],
+					},
+				],
+				recordingRules: [],
+				pendingRuleIds: new Set<string>(),
+				favoriteChannels: new Set<string>(),
+				savingFavorite: false,
+				recordingLoading: null,
+				officialDvrActive: false,
+				onWatch: vi.fn(),
+				onRecordEpisode: vi.fn(),
+				onRecordSeries,
+				onCancelRule: vi.fn(),
+				onToggleFavorite: vi.fn(),
+			},
+		});
+
+		await fireEvent.pointerDown(screen.getByText('NFL Football'), { button: 0 });
+		await vi.advanceTimersByTimeAsync(600);
+		await fireEvent.click(screen.getByRole('menuitem', { name: 'Record Detroit Lions…' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Record Matching Games' }));
+
+		expect(onRecordSeries).toHaveBeenCalledOnce();
+		expect(onRecordSeries.mock.calls[0]).toContainEqual(
+			expect.objectContaining({ keywordQuery: 'Detroit Lions', channel: null }),
+		);
+	});
 });
