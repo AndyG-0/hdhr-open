@@ -16,6 +16,8 @@ from app.async_utils import run_in_background
 from app.config import resolve_dvr_server_priority
 from app.dvr import rule_engine
 from app.dvr.builtin.rule_expander import expand_rules, remove_rule, update_rule
+from app.dvr.builtin.sports_autorecord import placeholder_title
+from app.dvr.builtin.sports_guide_match import NOT_ON_CHANNEL, WAITING_FOR_GUIDE, is_generic_game_title
 from app.dvr.rule_engine import (
     create_builtin_recording_rule as _create_builtin_recording_rule,
 )
@@ -80,7 +82,20 @@ async def _move_watch_to_builtin(rule: dict[str, Any], payload: RecordingRuleUpd
     await _remove_local_rule(rule)
 
 
-def _format_local_rule(rule: dict[str, Any]) -> dict[str, Any]:
+def _sports_fields(rule: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
+    """What a sports auto-record rule's own title doesn't tell: which game it
+    is for, and whether the guide lists it."""
+    title = rule.get("title") or ""
+    fields: dict[str, Any] = {}
+    unnamed = title == placeholder_title(rule.get("channel_id") or "") or is_generic_game_title(event["league"], title)
+    if unnamed and event.get("matchup_title"):
+        fields["DisplayTitle"] = event["matchup_title"]
+    if event.get("guide_state") in (WAITING_FOR_GUIDE, NOT_ON_CHANNEL):
+        fields["SportsGuideState"] = event["guide_state"]
+    return fields
+
+
+def _format_local_rule(rule: dict[str, Any], event: dict[str, Any] | None = None) -> dict[str, Any]:
     """Formats a `recording_rules` row (provider "builtin" or
     "hdhomerun_series_watch" - both are local SQLite rows, just owned by
     different engines) into the same shape official HDHomeRun DVR rules use.
@@ -117,6 +132,7 @@ def _format_local_rule(rule: dict[str, Any]) -> dict[str, Any]:
         "provider": rule.get("provider") or "builtin",
         "Paused": paused,
         "paused": paused,
+        **(_sports_fields(rule, event) if event else {}),
     }
 
 
@@ -127,8 +143,9 @@ async def list_recording_rules():
 
     # 1. Builtin recording rules from SQLite
     builtin_rules = await asyncio.to_thread(db.list_recording_rules, "builtin")
+    events_by_rule = {e["recording_rule_id"]: e for e in await asyncio.to_thread(db.list_tracked_events)}
     for rule in builtin_rules:
-        results.append(_format_local_rule(rule))
+        results.append(_format_local_rule(rule, events_by_rule.get(rule["id"])))
 
     # 2. Free-tier "series watch" intents tracked locally because the
     # official engine's auto-record API doesn't work for this account (see

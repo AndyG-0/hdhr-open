@@ -15,6 +15,7 @@ from app.config import (
     effective_settings,
     is_on,
 )
+from app.dvr.builtin.sports_autorecord import sync_sports_autorecord
 from app.integrations import hdhomerun_series_watch
 from app.storage.db import save_app_settings
 
@@ -90,4 +91,7 @@ async def update_settings(payload: UpdateSettingsRequest):
     if "hdhomerun_free_series_workaround_enabled" in overrides:
         # Turning it off withdraws what it has pending; on resumes right away.
         run_in_background(hdhomerun_series_watch.sync_series_watches())
+    if "sports_autorecord_top25_enabled" in overrides:
+        # Turning it off withdraws the games it scheduled.
+        run_in_background(sync_sports_autorecord())
     return _public_shape(effective_settings())

@@ -5,5 +5,12 @@
 		"reason": "Vulnerable esbuild is bundled by svelte-i18n@4.0.1 -- the latest published release -- as its own direct dependency (node_modules/svelte-i18n/node_modules/esbuild); no newer svelte-i18n release exists that updates it, so there is no forward fix. npm's only reported fix path is downgrading to svelte-i18n@3.7.1, which predates the v4 API this app's src/lib/i18n/ already relies on across 46 files -- a downgrade, not a fix. The advisory describes esbuild's own dev server accepting cross-origin requests; this app never invokes svelte-i18n's bundled CLI (bin: svelte-i18n -> dist/cli.js is unreferenced by any npm script here), so that esbuild copy is never actually run. Re-evaluate if a future svelte-i18n release bumps its esbuild dependency.",
 		"addedDate": "2026-10-10",
 		"addedBy": "AndyG-0"
+	},
+	{
+		"id": "GHSA-ghv9-86vm-4v8m",
+		"package": "cross-spawn",
+		"reason": "Child dependency: cross-spawn@7.0.6 comes only from eslint (a direct dev dependency). The fix must come from the upstream dependency, eslint, raising its minimum: its latest release (10.16.0) still declares cross-spawn ^7.0.6, so updating eslint doesn't require a fixed version. (That range does admit the fixed 7.1.x, so a lockfile-only update is possible; child dependencies aren't updated on their own here.) The advisory is command injection on Windows when untrusted arguments are passed to batch files. eslint uses it for CLI options such as --init, --inspect-config and --env-info, which no npm script here passes (lint is `eslint .`), and it isn't part of the production image (npm ci --omit=dev, on Alpine). Re-evaluate when eslint requires cross-spawn >=7.1.0.",
+		"addedDate": "2026-12-01",
+		"addedBy": "AndyG-0"
 	}
 ]

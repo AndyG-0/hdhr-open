@@ -129,3 +129,12 @@ def test_changing_the_series_workaround_syncs_watches(client, tmp_db, monkeypatc
     sync.assert_not_called()
     client.patch("/api/settings", json={"hdhomerun_free_series_workaround_enabled": "false"})
     sync.assert_called_once()
+
+
+def test_changing_top25_syncs_right_away(client, tmp_db, monkeypatch):
+    sync = AsyncMock()
+    monkeypatch.setattr(settings_api, "sync_sports_autorecord", sync)
+    client.patch("/api/settings", json={"timezone": "UTC"})
+    assert not sync.called
+    client.patch("/api/settings", json={"sports_autorecord_top25_enabled": False})
+    assert sync.called

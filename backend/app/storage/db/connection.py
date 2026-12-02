@@ -684,6 +684,14 @@ def _migration_25(conn: sqlite3.Connection) -> None:
             conn.execute(f"UPDATE {table} SET image_url = NULL WHERE image_url {badges}")
 
 
+# Whether the guide lists a game on the channel it would be recorded from (see
+# app.dvr.builtin.sports_guide_match).
+def _migration_26(conn: sqlite3.Connection) -> None:
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(sports_tracked_events)")}
+    if cols and "guide_state" not in cols:
+        conn.execute("ALTER TABLE sports_tracked_events ADD COLUMN guide_state TEXT")
+
+
 _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _MIGRATION_1,
     _MIGRATION_2,
@@ -710,6 +718,7 @@ _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _migration_23,
     _migration_24,
     _migration_25,
+    _migration_26,
 )
 
 

@@ -14,7 +14,9 @@
 
 	function formatDate(seconds: number | null): string {
 		if (seconds === null) return '';
-		return new Date(seconds * 1000).toLocaleString([], {
+		const date = new Date(seconds * 1000);
+		return date.toLocaleString([], {
+			year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
 			month: 'short',
 			day: 'numeric',
 			hour: 'numeric',
@@ -27,7 +29,7 @@
 	<div class="recording-rules">
 		{#each rules as rule (rule.RecordingRuleID)}
 			<div class="rule-card">
-				<div class="rule-title">{rule.Title}</div>
+				<div class="rule-title">{rule.DisplayTitle || rule.Title}</div>
 				<div class="rule-details">
 					<span
 						class="rule-server-badge {rule.provider ?? rule.Provider ?? 'builtin'}"
@@ -44,6 +46,15 @@
 					{#if rule.paused || rule.Paused}
 						<span class="rule-badge paused" title={$_('hdhomerun.detail.series_watch_paused_tooltip')}>
 							{$_('hdhomerun.detail.series_watch_paused_badge')}
+						</span>
+					{/if}
+					{#if rule.SportsGuideState}
+						<span
+							class="rule-badge"
+							class:fallback={rule.SportsGuideState === 'not_on_channel'}
+							title={$_(`hdhomerun.detail.sports_${rule.SportsGuideState}_tooltip`)}
+						>
+							{$_(`hdhomerun.detail.sports_${rule.SportsGuideState}_badge`)}
 						</span>
 					{/if}
 					{#if rule.fallback_reason || rule.FallbackReason}

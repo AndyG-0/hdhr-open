@@ -34,8 +34,8 @@ MAJOR_NETWORK_DENYLIST = {
 
 def normalize_major_network_token(value: str | None) -> str | None:
     """Returns the canonical OTA token (e.g. "CBS") if `value` names a major
-    over-the-air network, else None. Matches both HDHomeRun's `affiliate`
-    field and ESPN's free-text `broadcast_network` strings."""
+    over-the-air network, else None. For HDHomeRun's `affiliate` field; ESPN's
+    network names go through `espn_network_token`."""
     if not value:
         return None
     match = re.match(r"[A-Za-z]+", value.strip())
@@ -45,6 +45,24 @@ def normalize_major_network_token(value: str | None) -> str | None:
     if token in MAJOR_NETWORK_DENYLIST:
         return None
     return token if token in MAJOR_NETWORKS else None
+
+
+_ESPN_NETWORK_NAMES = {name: name for name in MAJOR_NETWORKS} | {
+    "THE CW": "CW",
+    "CW NETWORK": "CW",
+    "THE CW NETWORK": "CW",
+}
+
+
+def espn_network_token(network: str | None) -> str | None:
+    """The canonical OTA token of one of ESPN's network names, else None.
+
+    The whole name must be the network's: "CBS Sports Network" is cable. A
+    simulcast such as "NBC/Peacock" counts, unless it names two OTA networks.
+    """
+    parts = (" ".join(part.split()).upper() for part in re.split(r"[/,]", network or ""))
+    tokens = {_ESPN_NETWORK_NAMES[part] for part in parts if part in _ESPN_NETWORK_NAMES}
+    return tokens.pop() if len(tokens) == 1 else None
 
 
 def is_major_network(affiliate: str | None) -> bool:

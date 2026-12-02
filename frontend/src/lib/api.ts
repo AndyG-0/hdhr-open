@@ -185,6 +185,9 @@ export interface HDHomeRunRecordingRule {
 	// workaround opt-in is off: the watch is kept but no airings get scheduled.
 	Paused?: boolean;
 	paused?: boolean;
+	// Sports auto-record: the game, where Title doesn't tell, and why it isn't scheduled (yet).
+	DisplayTitle?: string;
+	SportsGuideState?: 'waiting_for_guide' | 'not_on_channel';
 }
 
 /** An airing the built-in DVR's rules are going to record, or that was skipped. */
