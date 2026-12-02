@@ -6,6 +6,7 @@
 		computeColumnWidth,
 		computeRowHeight,
 		computeVisibleRowRange,
+		GRID_GAP_PX,
 		VIRTUALIZATION_THRESHOLD,
 	} from '#lib/recording-grid-virtualization.ts';
 
@@ -18,24 +19,22 @@
 		onDelete: (recording: HDHomeRunRecording) => void;
 	}
 
-	let {
-		items,
-		deletingRecordingId,
-		onPlay,
-		onPopout,
-		onToggleProtected,
-		onDelete,
-	}: Props = $props();
+	let { items, deletingRecordingId, onPlay, onPopout, onToggleProtected, onDelete }: Props = $props();
 
 	let gridEl: HTMLDivElement | null = $state(null);
 	let containerWidthPx = $state(0);
 	let viewportHeightPx = $state(0);
 	let scrollTopWithinGridPx = $state(0);
+	// Height of a rendered row (card + gap), once there is one to measure. The
+	// estimate from computeRowHeight is only a fallback: real cards are taller
+	// whenever their badges wrap, and spacers sized from a low estimate shift
+	// the cards around while scrolling.
+	let measuredRowHeightPx = $state(0);
 
 	const shouldVirtualize = $derived(items.length > VIRTUALIZATION_THRESHOLD);
 	const columns = $derived(computeColumnsPerRow(containerWidthPx));
 	const columnWidthPx = $derived(computeColumnWidth(containerWidthPx, columns));
-	const rowHeightPx = $derived(computeRowHeight(columnWidthPx));
+	const rowHeightPx = $derived(measuredRowHeightPx > 0 ? measuredRowHeightPx : computeRowHeight(columnWidthPx));
 	const totalRows = $derived(Math.ceil(items.length / columns));
 
 	const visibleRange = $derived(
@@ -47,8 +46,8 @@
 	const windowedItems = $derived(
 		shouldVirtualize ? items.slice(visibleRange.startRow * columns, visibleRange.endRow * columns) : items,
 	);
-	const topSpacerPx = $derived(shouldVirtualize ? visibleRange.startRow * rowHeightPx : 0);
-	const bottomSpacerPx = $derived(shouldVirtualize ? (totalRows - visibleRange.endRow) * rowHeightPx : 0);
+	const topSpacerPx = $derived(shouldVirtualize ? Math.max(0, visibleRange.startRow * rowHeightPx) : 0);
+	const bottomSpacerPx = $derived(shouldVirtualize ? Math.max(0, (totalRows - visibleRange.endRow) * rowHeightPx) : 0);
 
 	// Measured from the grid's own position in the viewport (rather than tracking
 	// document scroll position separately) so it stays correct even when content
@@ -57,11 +56,14 @@
 		if (!gridEl) return;
 		scrollTopWithinGridPx = Math.max(0, -gridEl.getBoundingClientRect().top);
 		viewportHeightPx = window.innerHeight;
+		// Grid items stretch to their row's height, so any rendered card gives it.
+		const card = gridEl.querySelector<HTMLElement>(':scope > :not(.grid-spacer)');
+		if (card && card.offsetHeight > 0) measuredRowHeightPx = card.offsetHeight + GRID_GAP_PX;
 	}
 
 	let scrollRafId: number | null = null;
 
-	function onWindowScroll() {
+	function onScroll() {
 		if (scrollRafId !== null) return;
 		scrollRafId = requestAnimationFrame(() => {
 			updateScrollMetrics();
@@ -72,11 +74,14 @@
 	$effect(() => {
 		if (!shouldVirtualize) return;
 		updateScrollMetrics();
-		window.addEventListener('scroll', onWindowScroll, { passive: true });
-		window.addEventListener('resize', onWindowScroll);
+		// Scroll events don't bubble, and the page usually scrolls inside a
+		// container (.recordings-page) rather than the window, so listen in the
+		// capture phase on the document to hear scrolling of any ancestor.
+		document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+		window.addEventListener('resize', onScroll);
 		return () => {
-			window.removeEventListener('scroll', onWindowScroll);
-			window.removeEventListener('resize', onWindowScroll);
+			document.removeEventListener('scroll', onScroll, { capture: true });
+			window.removeEventListener('resize', onScroll);
 			if (scrollRafId !== null) cancelAnimationFrame(scrollRafId);
 			scrollRafId = null;
 		};

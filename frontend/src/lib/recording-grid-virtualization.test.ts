@@ -81,6 +81,32 @@ describe('recording-grid-virtualization', () => {
 			expect(range.endRow).toBe(2);
 		});
 
+		it('is empty at the end once the grid has scrolled entirely above the viewport', () => {
+			// 10 rows of 400px = 4000px, scrolled 8000px past the grid's top.
+			expect(
+				computeVisibleRowRange({
+					scrollTopWithinGridPx: 8000,
+					viewportHeightPx: 900,
+					rowHeightPx: 400,
+					totalRows: 10,
+				}),
+			).toEqual({ startRow: 10, endRow: 10 });
+		});
+
+		it('always stays within 0..totalRows, so the spacers add up to the grid height', () => {
+			for (let scrollTop = 0; scrollTop <= 20000; scrollTop += 250) {
+				const { startRow, endRow } = computeVisibleRowRange({
+					scrollTopWithinGridPx: scrollTop,
+					viewportHeightPx: 900,
+					rowHeightPx: 400,
+					totalRows: 10,
+				});
+				expect(startRow).toBeGreaterThanOrEqual(0);
+				expect(startRow).toBeLessThanOrEqual(endRow);
+				expect(endRow).toBeLessThanOrEqual(10);
+			}
+		});
+
 		it('returns an empty range for zero rows or zero row height', () => {
 			expect(
 				computeVisibleRowRange({ scrollTopWithinGridPx: 0, viewportHeightPx: 500, rowHeightPx: 300, totalRows: 0 }),
