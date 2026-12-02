@@ -209,4 +209,77 @@ describe('VirtualizedRecordingGrid.svelte', () => {
 		expect(spacers[1].style.height).toBe(`${22 * 500}px`);
 		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 0 });
 	});
+
+	it('keeps the tallest row height seen, so the spacers never shrink mid-scroll', async () => {
+		// On a phone each card is its own row and card heights differ; re-sizing
+		// the spacers from a shorter card made iOS jump the list back up.
+		stubLayout({ clientWidthPx: 752, gridTopPx: 0, innerHeightPx: 500 });
+		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 600 });
+
+		const scroller = document.createElement('div');
+		document.body.appendChild(scroller);
+		const items = Array.from({ length: 100 }, (_, i) => makeRecording(i));
+		const { container } = render(VirtualizedRecordingGrid, {
+			target: scroller,
+			props: {
+				items,
+				deletingRecordingId: null,
+				onPlay: noop,
+				onPopout: noop,
+				onToggleProtected: noop,
+				onDelete: noop,
+			},
+		});
+		await tick();
+
+		// 616px rows: 1 visible row + 2 overscan rendered, 22 below.
+		const bottomSpacer = () => container.querySelectorAll<HTMLDivElement>('.grid-spacer')[1];
+		expect(bottomSpacer().style.height).toBe(`${22 * 616}px`);
+		const grid = container.querySelector<HTMLDivElement>('.recordings')!;
+		expect(grid.style.getPropertyValue('--row-min')).toBe('600px');
+
+		// The cards now in view are shorter; the row height must not shrink.
+		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 480 });
+		// Run the frame callback after rAF returns, as a real browser does, so
+		// the grid's pending-frame guard clears and later scrolls are heard.
+		vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+			queueMicrotask(() => cb(0));
+			return 1;
+		});
+		scroller.dispatchEvent(new Event('scroll'));
+		await Promise.resolve();
+		await tick();
+
+		expect(bottomSpacer().style.height).toBe(`${22 * 616}px`);
+		expect(grid.style.getPropertyValue('--row-min')).toBe('600px');
+
+		// A taller card does grow it.
+		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 684 });
+		scroller.dispatchEvent(new Event('scroll'));
+		await Promise.resolve();
+		await tick();
+
+		expect(grid.style.getPropertyValue('--row-min')).toBe('684px');
+		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 0 });
+		scroller.remove();
+	});
+
+	it('sets no minimum card height below the virtualization threshold', () => {
+		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 600 });
+		const items = Array.from({ length: 10 }, (_, i) => makeRecording(i));
+		const { container } = render(VirtualizedRecordingGrid, {
+			props: {
+				items,
+				deletingRecordingId: null,
+				onPlay: noop,
+				onPopout: noop,
+				onToggleProtected: noop,
+				onDelete: noop,
+			},
+		});
+		const grid = container.querySelector<HTMLDivElement>('.recordings')!;
+		expect(grid.classList.contains('virtualized')).toBe(false);
+		expect(grid.style.getPropertyValue('--row-min')).toBe('');
+		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 0 });
+	});
 });

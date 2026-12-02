@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { HDHomeRunRecording } from '#lib/api.ts';
 	import RecordingCard from '#lib/components/RecordingCard.svelte';
 	import {
@@ -29,12 +30,23 @@
 	// estimate from computeRowHeight is only a fallback: real cards are taller
 	// whenever their badges wrap, and spacers sized from a low estimate shift
 	// the cards around while scrolling.
+	//
+	// It is the tallest card seen so far and never shrinks, and every card is
+	// given at least that height (--row-min below), so rendered rows match the
+	// spacers exactly. On a phone the grid is one column and each card is its
+	// own row, so card heights differ; re-measuring whichever card happened to
+	// be first made the spacers (and the grid's total height) change size mid-
+	// scroll, and iOS, which has no scroll anchoring, jumped the list back up.
 	let measuredRowHeightPx = $state(0);
+	// Card height depends on its width, so a measurement only holds for the
+	// column width it was taken at (rotation/resize starts over).
+	let measuredAtColumnWidthPx = $state(0);
 
 	const shouldVirtualize = $derived(items.length > VIRTUALIZATION_THRESHOLD);
 	const columns = $derived(computeColumnsPerRow(containerWidthPx));
 	const columnWidthPx = $derived(computeColumnWidth(containerWidthPx, columns));
-	const rowHeightPx = $derived(measuredRowHeightPx > 0 ? measuredRowHeightPx : computeRowHeight(columnWidthPx));
+	const hasMeasurement = $derived(measuredRowHeightPx > 0 && measuredAtColumnWidthPx === columnWidthPx);
+	const rowHeightPx = $derived(hasMeasurement ? measuredRowHeightPx : computeRowHeight(columnWidthPx));
 	const totalRows = $derived(Math.ceil(items.length / columns));
 
 	const visibleRange = $derived(
@@ -56,9 +68,18 @@
 		if (!gridEl) return;
 		scrollTopWithinGridPx = Math.max(0, -gridEl.getBoundingClientRect().top);
 		viewportHeightPx = window.innerHeight;
-		// Grid items stretch to their row's height, so any rendered card gives it.
-		const card = gridEl.querySelector<HTMLElement>(':scope > :not(.grid-spacer)');
-		if (card && card.offsetHeight > 0) measuredRowHeightPx = card.offsetHeight + GRID_GAP_PX;
+		let tallestCardPx = 0;
+		for (const card of gridEl.querySelectorAll<HTMLElement>(':scope > :not(.grid-spacer)')) {
+			tallestCardPx = Math.max(tallestCardPx, card.offsetHeight);
+		}
+		if (tallestCardPx <= 0) return;
+		const measuredPx = tallestCardPx + GRID_GAP_PX;
+		if (measuredAtColumnWidthPx !== columnWidthPx) {
+			measuredAtColumnWidthPx = columnWidthPx;
+			measuredRowHeightPx = measuredPx;
+		} else if (measuredPx > measuredRowHeightPx) {
+			measuredRowHeightPx = measuredPx;
+		}
 	}
 
 	let scrollRafId: number | null = null;
@@ -72,8 +93,12 @@
 	}
 
 	$effect(() => {
-		if (!shouldVirtualize) return;
-		updateScrollMetrics();
+		if (!shouldVirtualize || !gridEl) return;
+		// Re-measure when the column width changes (the old measurement no
+		// longer applies), but don't subscribe to the measurement state that
+		// updateScrollMetrics itself writes.
+		void columnWidthPx;
+		untrack(updateScrollMetrics);
 		// Scroll events don't bubble, and the page usually scrolls inside a
 		// container (.recordings-page) rather than the window, so listen in the
 		// capture phase on the document to hear scrolling of any ancestor.
@@ -99,7 +124,12 @@
 	});
 </script>
 
-<div class="recordings" bind:this={gridEl}>
+<div
+	class="recordings"
+	class:virtualized={shouldVirtualize}
+	style={shouldVirtualize && hasMeasurement ? `--row-min: ${rowHeightPx - GRID_GAP_PX}px;` : undefined}
+	bind:this={gridEl}
+>
 	{#if shouldVirtualize}
 		<div class="grid-spacer" style={`height: ${topSpacerPx}px;`}></div>
 	{/if}
@@ -131,5 +161,10 @@
 
 	.grid-spacer {
 		grid-column: 1 / -1;
+	}
+
+	/* Every card fills a full row, so rows match the spacers' row height. */
+	.recordings.virtualized > :global(:not(.grid-spacer)) {
+		min-height: var(--row-min, auto);
 	}
 </style>
