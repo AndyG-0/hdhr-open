@@ -95,6 +95,13 @@ class CoreViewModelsComprehensiveTest {
         vm.updateRule(ruleId = "r1", isSeries = true)
         testDispatcher.scheduler.advanceUntilIdle()
 
+        // "Any channel" is no channel for a new rule, and clears an old rule's.
+        val anyChannel = RecordingRuleOptions(keywordQuery = "Chicago Bears")
+        vm.recordSeries(seriesId = "s1", channelNumber = "2.1", options = anyChannel)
+        coVerify { apiClient.addRecordingRule(match { it.keywordQuery == "Chicago Bears" && it.channel == null }) }
+        vm.updateRule(ruleId = "r1", isSeries = true, options = anyChannel, channelNumber = "2.1")
+        coVerify { apiClient.updateRecordingRule("r1", match { it.channel == "" }) }
+
         vm.cancelRule("r1")
         testDispatcher.scheduler.advanceUntilIdle()
 

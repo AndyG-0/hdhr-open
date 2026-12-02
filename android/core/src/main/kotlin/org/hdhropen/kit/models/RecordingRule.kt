@@ -46,7 +46,8 @@ data class RecordingRuleOptions(
     val titleMatchMode: String? = null,
     val keywordQuery: String? = null,
     // Channel scope override — pipe-delimited for multi-channel rules
-    // (e.g. "4.1|5.1"). Null means "use the airing's own channel".
+    // (e.g. "4.1|5.1"). Null means any channel for a series rule, and the
+    // airing's own channel for an episode.
     val channel: String? = null,
     val startPadding: Int? = null,
     val endPadding: Int? = null,

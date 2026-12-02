@@ -260,6 +260,27 @@ final class GuideViewModelTests: XCTestCase {
         XCTAssertEqual(vm.recordingRules.first?.title, "Updated")
     }
 
+    func testAnyChannelIsNotReplacedByTheTunedChannel() async throws {
+        MockURLProtocol.resetLog()
+        MockURLProtocol.handlers["/api/dvr/recording-rules"] = (Data("[]".utf8), 200)
+        MockURLProtocol.handlers["/api/dvr/recording-rules/rule1"] = (Data("[]".utf8), 200)
+        func sent(_ path: String) throws -> [String: Any] {
+            let body = try XCTUnwrap(MockURLProtocol.requestBodies[path])
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        }
+        let options = RecordingRuleOptions(keywordQuery: "Chicago Bears")
+
+        let vm = makeViewModel()
+        try await vm.recordSeries(seriesId: "s1", channelNumber: "4.1", options: options)
+        let created = try sent("/api/dvr/recording-rules")
+        XCTAssertEqual(created["keyword_query"] as? String, "Chicago Bears")
+        XCTAssertNil(created["channel"] as? String)
+
+        // An empty channel clears the one an existing rule has.
+        try await vm.updateRule(ruleId: "rule1", isSeries: true, options: options, seriesId: "s1", channelNumber: "4.1")
+        XCTAssertEqual(try sent("/api/dvr/recording-rules/rule1")["channel"] as? String, "")
+    }
+
     func testCancelRuleDeletesRuleAndReloads() async throws {
         MockURLProtocol.handlers["/api/dvr/recording-rules/rule1"] = (Data("[]".utf8), 200)
         MockURLProtocol.handlers["/api/dvr/recording-rules"] = (Data("[]".utf8), 200)

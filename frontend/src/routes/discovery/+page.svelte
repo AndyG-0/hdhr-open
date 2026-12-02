@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api, type HDHomeRunChannel, type HDHomeRunGuideEntry, type RecordingRuleOptions } from '#lib/api.ts';
 	import DiscoveryCard from '#lib/components/DiscoveryCard.svelte';
+	import { canRecordSeries } from '#lib/recordable.ts';
 	import HDHomeRunRecordingOptionsDialog from '#lib/components/details/HDHomeRunRecordingOptionsDialog.svelte';
 	import { buildEpisodeRulePayload, buildSeriesRulePayload } from '#lib/recording-rule-actions.ts';
 	import { onMount } from 'svelte';
@@ -195,7 +196,7 @@
 		channelNumber={selectedAiring.channel_number ?? ''}
 		{channels}
 		isHd={channel?.is_hd ?? false}
-		canRecordSeries={!!(selectedAiring.series_id || selectedAiring.title)}
+		canRecordSeries={canRecordSeries(selectedAiring)}
 		{officialDvrActive}
 		loading={recordingLoading === (selectedAiring.series_id || selectedAiring.title)}
 		onConfirm={(mode, options) => {

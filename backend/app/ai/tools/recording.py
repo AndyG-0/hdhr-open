@@ -329,6 +329,8 @@ register(
         name="schedule_recording",
         description=(
             "Propose scheduling a recording (a single airing, or a recurring series/keyword rule). "
+            "A movie (is_movie in guide results) has no series: always give its date_time. "
+            "A game's series is its whole league: for one team, also give the team as keyword_query. "
             "This only proposes the action for the user to confirm — it never schedules anything by itself."
         ),
         parameters={

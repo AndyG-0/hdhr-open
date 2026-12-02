@@ -30,8 +30,34 @@ data class HDHomeRunGuideEntry(
     val hasCC: Boolean? = null,
     val audio: String? = null,
     val bucket: String? = null,
-    val source: String? = null
+    val source: String? = null,
+    @SerialName("is_movie")
+    val isMovie: Boolean? = null,
+    // Set for a game.
+    @SerialName("matchup_teams")
+    val matchupTeams: List<String>? = null
 ) {
+    // A movie has no series: a rule for one would record its every showing.
+    val canRecordSeries: Boolean
+        get() = isMovie != true && (!seriesId.isNullOrEmpty() || title.isNotEmpty())
+
+    val isGame: Boolean
+        get() = !matchupTeams.isNullOrEmpty()
+
+    val recordOneLabel: String
+        get() = when {
+            isMovie == true -> "Record Movie"
+            isGame -> "Record Game"
+            else -> "Record Episode"
+        }
+
+    // A game's series is its whole league.
+    val recordSeriesLabel: String
+        get() = if (isGame) "Record All $title" else "Record Series"
+
+    val recordKeywordSeriesLabel: String
+        get() = if (isGame) "Record Matching Games" else "Record Series (with keywords)"
+
     val formattedAudio: String?
         get() {
             val a = audio?.trim() ?: return null

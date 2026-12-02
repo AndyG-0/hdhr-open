@@ -129,7 +129,7 @@ public struct TVDiscoveryView: View {
             TVRecordingOptionsModal(
                 channel: channel(for: airing),
                 airing: airing,
-                canRecordSeries: true,
+                canRecordSeries: airing.canRecordSeries,
                 existingRule: nil,
                 onConfirm: { recordSeries, options in
                     let targetChannel = channel(for: airing)

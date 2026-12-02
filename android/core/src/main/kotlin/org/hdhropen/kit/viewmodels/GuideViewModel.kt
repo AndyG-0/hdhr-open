@@ -168,7 +168,7 @@ class GuideViewModel(
     ) {
         val payload = AddRecordingRulePayload(
             seriesId = seriesId.ifEmpty { "auto" },
-            channel = options?.channel ?: channelNumber,
+            channel = if (options != null) options.channel else channelNumber,
             title = options?.title,
             titleMatchMode = options?.titleMatchMode,
             keywordQuery = options?.keywordQuery,
@@ -190,10 +190,12 @@ class GuideViewModel(
         start: Double? = null,
         channelNumber: String? = null
     ) {
+        // A null channel isn't sent, which would keep the rule's old one: an
+        // empty one clears it.
         val payload = AddRecordingRulePayload(
             seriesId = if (seriesId.isNullOrEmpty()) "auto" else seriesId,
             dateTime = if (isSeries) null else start,
-            channel = options?.channel ?: channelNumber,
+            channel = options?.channel ?: if (isSeries && options != null) "" else channelNumber,
             title = options?.title,
             titleMatchMode = options?.titleMatchMode,
             keywordQuery = options?.keywordQuery,

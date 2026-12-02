@@ -82,6 +82,7 @@ fun PlayerBottomBar(
     onPromoteToRecording: () -> Unit,
     onRecordEpisode: () -> Unit,
     onRecordSeries: () -> Unit,
+    onRecordTeam: (String) -> Unit = {},
     onCancelRule: (String) -> Unit,
     onOpenRecordingOptions: () -> Unit,
     onSelectAudioTrack: (HDHomeRunRecordingAudioInfo) -> Unit,
@@ -230,15 +231,24 @@ fun PlayerBottomBar(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Record Episode") },
+                                text = { Text(activeAiring?.recordOneLabel ?: "Record Episode") },
                                 onClick = {
                                     showRecordMenu = false
                                     onRecordEpisode()
                                 }
                             )
-                            if (!activeAiring?.seriesId.isNullOrEmpty() || !activeAiring?.title.isNullOrEmpty()) {
+                            if (activeAiring?.canRecordSeries == true) {
+                                activeAiring.matchupTeams.orEmpty().forEach { team ->
+                                    DropdownMenuItem(
+                                        text = { Text("Record $team…") },
+                                        onClick = {
+                                            showRecordMenu = false
+                                            onRecordTeam(team)
+                                        }
+                                    )
+                                }
                                 DropdownMenuItem(
-                                    text = { Text("Record Series") },
+                                    text = { Text(activeAiring.recordSeriesLabel) },
                                     onClick = {
                                         showRecordMenu = false
                                         onRecordSeries()

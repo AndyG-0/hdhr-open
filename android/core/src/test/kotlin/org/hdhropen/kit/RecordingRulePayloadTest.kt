@@ -5,6 +5,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.hdhropen.kit.models.AddRecordingRulePayload
+import org.hdhropen.kit.models.HDHomeRunGuideEntry
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -75,5 +76,24 @@ class RecordingRulePayloadTest {
         )
         val obj = json.encodeToJsonElement(AddRecordingRulePayload.serializer(), payload).jsonObject
         assertEquals("hdhomerun", obj["server"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun testGuideEntryRecordLabels() {
+        fun decode(text: String) = json.decodeFromString(HDHomeRunGuideEntry.serializer(), text)
+
+        val movie = decode("""{"title": "Heat", "series_id": "MV1", "is_movie": true, "matchup_teams": null}""")
+        assertFalse(movie.canRecordSeries)
+        assertEquals("Record Movie", movie.recordOneLabel)
+
+        val game = decode("""{"title": "NFL Football", "matchup_teams": ["Chicago Bears", "Detroit Lions"]}""")
+        assertTrue(game.canRecordSeries)
+        assertEquals("Record Game", game.recordOneLabel)
+        assertEquals("Record All NFL Football", game.recordSeriesLabel)
+
+        val show = decode("""{"title": "Cheers"}""")
+        assertTrue(show.canRecordSeries)
+        assertEquals("Record Episode", show.recordOneLabel)
+        assertEquals("Record Series", show.recordSeriesLabel)
     }
 }

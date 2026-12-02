@@ -10,7 +10,7 @@ public struct iOSProgramDetailSheet: View {
     @EnvironmentObject private var recordingsViewModel: RecordingsViewModel
     @Environment(\.dismiss) private var dismiss
 
-    @State private var showRecordingOptionsSheet = false
+    @State private var optionsRequest: RecordingOptionsRequest?
 
     public init(channel: HDHomeRunChannel, airing: HDHomeRunGuideEntry) {
         self.channel = channel
@@ -179,30 +179,43 @@ public struct iOSProgramDetailSheet: View {
                                     dismiss()
                                 }
                             }) {
-                                Label("Record Episode", systemImage: "record.circle")
+                                Label(airing.recordOneLabel, systemImage: "record.circle")
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 12)
                             }
                             .buttonStyle(.bordered)
 
-                            Button(action: {
-                                Task {
-                                    try? await guideViewModel.recordSeries(
-                                        seriesId: airing.seriesId ?? "",
-                                        channelNumber: channel.channelNumber
-                                    )
-                                    dismiss()
+                            if airing.canRecordSeries {
+                                ForEach(airing.matchupTeams ?? [], id: \.self) { team in
+                                    Button(action: {
+                                        optionsRequest = RecordingOptionsRequest(team: team)
+                                    }) {
+                                        Label("Record \(team)…", systemImage: "person.3")
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 12)
+                                    }
+                                    .buttonStyle(.bordered)
                                 }
-                            }) {
-                                Label("Record Series", systemImage: "recordingtape")
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
+
+                                Button(action: {
+                                    Task {
+                                        try? await guideViewModel.recordSeries(
+                                            seriesId: airing.seriesId ?? "",
+                                            channelNumber: channel.channelNumber
+                                        )
+                                        dismiss()
+                                    }
+                                }) {
+                                    Label(airing.recordSeriesLabel, systemImage: "recordingtape")
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 12)
+                                }
+                                .buttonStyle(.bordered)
                             }
-                            .buttonStyle(.bordered)
                         }
 
                         Button(action: {
-                            showRecordingOptionsSheet = true
+                            optionsRequest = RecordingOptionsRequest()
                         }) {
                             Label("Recording Options…", systemImage: "slider.horizontal.3")
                                 .frame(maxWidth: .infinity)
@@ -225,12 +238,13 @@ public struct iOSProgramDetailSheet: View {
                     await recordingsViewModel.loadDvrInfo()
                 }
             }
-            .sheet(isPresented: $showRecordingOptionsSheet) {
+            .sheet(item: $optionsRequest) { request in
                 iOSRecordingOptionsSheet(
                     channel: channel,
                     airing: airing,
-                    canRecordSeries: true,
+                    canRecordSeries: airing.canRecordSeries,
                     existingRule: existingRule,
+                    team: request.team,
                     onConfirm: { recordSeries, options in
                         Task {
                             if let rule = existingRule {

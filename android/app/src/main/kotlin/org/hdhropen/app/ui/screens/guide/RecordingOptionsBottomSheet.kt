@@ -31,6 +31,7 @@ fun RecordingOptionsBottomSheet(
     canRecordSeries: Boolean,
     officialDvrActive: Boolean,
     existingRule: HDHomeRunRecordingRule?,
+    team: String? = null,
     onConfirm: (isSeries: Boolean, options: RecordingRuleOptions) -> Unit,
     onCancelRule: (() -> Unit)?,
     onDismiss: () -> Unit
@@ -46,7 +47,7 @@ fun RecordingOptionsBottomSheet(
         )
     }
     var titleMatchMode by remember { mutableStateOf(existingRule?.titleMatchMode ?: "exact") }
-    var keywordQuery by remember { mutableStateOf(existingRule?.keywordQuery ?: "") }
+    var keywordQuery by remember { mutableStateOf(existingRule?.keywordQuery ?: team ?: "") }
     var channelMode by remember {
         mutableStateOf(
             if (chOnly != null) {
@@ -54,6 +55,8 @@ fun RecordingOptionsBottomSheet(
                 else if (chOnly == channel.channelNumber) "current"
                 else "custom"
             } else if (existingRule != null) {
+                "any"
+            } else if (team != null) {
                 "any"
             } else {
                 "current"
@@ -79,6 +82,13 @@ fun RecordingOptionsBottomSheet(
         )
     }
     var retentionCount by remember { mutableStateOf((maxKeep ?: 3).toString()) }
+
+    // A movie that already has a series rule can still be edited as one.
+    val showSeriesFields = airing.isMovie != true || existingRule?.isSeriesRule == true
+
+    // The teams of a game, else the episode title.
+    val keywordSuggestions = (if (airing.isGame) airing.matchupTeams.orEmpty() else listOfNotNull(airing.episodeTitle))
+        .filter { it.isNotEmpty() && !keywordQuery.contains(it, ignoreCase = true) }
 
     val isKeywordActive = keywordQuery.trim().isNotEmpty() || titleMatchMode == "contains"
     val isOfficialDvrTarget = !isKeywordActive && (server == "hdhomerun" || (server == "default" && officialDvrActive))
@@ -142,36 +152,39 @@ fun RecordingOptionsBottomSheet(
 
             Spacer(Modifier.height(12.dp))
 
-            RadioGroupField(
-                label = "Title Match",
-                options = listOf("exact" to "Exact title", "contains" to "Title contains"),
-                selected = titleMatchMode,
-                onSelect = { titleMatchMode = it }
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            OutlinedTextField(
-                value = keywordQuery,
-                onValueChange = { keywordQuery = it },
-                label = { Text("Keywords (optional)") },
-                placeholder = { Text("e.g. Ohio State, Michigan") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
-            if (!airing.episodeTitle.isNullOrEmpty() && !keywordQuery.lowercase().contains(airing.episodeTitle!!.lowercase())) {
-                TextButton(onClick = {
-                    keywordQuery = if (keywordQuery.isBlank()) airing.episodeTitle!! else "${keywordQuery.trim()}, ${airing.episodeTitle}"
-                }) {
-                    Text("+ Use \"${airing.episodeTitle}\" as keyword")
-                }
-            }
-            if (isKeywordActive) {
-                Text(
-                    text = "Keyword and contains-match rules always record via the built-in DVR.",
-                    style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
-                    modifier = Modifier.padding(top = 4.dp)
+            if (showSeriesFields) {
+                RadioGroupField(
+                    label = "Title Match",
+                    options = listOf("exact" to "Exact title", "contains" to "Title contains"),
+                    selected = titleMatchMode,
+                    onSelect = { titleMatchMode = it }
                 )
+
+                Spacer(Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = keywordQuery,
+                    onValueChange = { keywordQuery = it },
+                    label = { Text("Keywords (optional)") },
+                    placeholder = { Text("e.g. Ohio State, Michigan") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                keywordSuggestions.forEach { term ->
+                    TextButton(onClick = {
+                        keywordQuery = if (keywordQuery.isBlank()) term else "${keywordQuery.trim()}, $term"
+                        if (airing.isGame) channelMode = "any"
+                    }) {
+                        Text("+ Use \"$term\" as keyword")
+                    }
+                }
+                if (isKeywordActive) {
+                    Text(
+                        text = "Keyword and contains-match rules always record via the built-in DVR.",
+                        style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -223,38 +236,40 @@ fun RecordingOptionsBottomSheet(
 
             Spacer(Modifier.height(8.dp))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { recentOnly = !recentOnly }
-            ) {
-                Checkbox(checked = recentOnly, onCheckedChange = { recentOnly = it })
-                Text("New episodes only", style = MaterialTheme.typography.bodyMedium)
-            }
+            if (showSeriesFields) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { recentOnly = !recentOnly }
+                ) {
+                    Checkbox(checked = recentOnly, onCheckedChange = { recentOnly = it })
+                    Text("New episodes only", style = MaterialTheme.typography.bodyMedium)
+                }
 
-            Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(8.dp))
 
-            if (isOfficialDvrTarget) {
-                Text(
-                    text = "Retention is managed by the official HDHomeRun DVR.",
-                    style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                )
-            } else {
-                RadioGroupField(
-                    label = "Keep episodes",
-                    options = listOf("unlimited" to "Unlimited", "limited" to "Keep last N"),
-                    selected = retentionMode,
-                    onSelect = { retentionMode = it }
-                )
-                if (retentionMode == "limited") {
-                    OutlinedTextField(
-                        value = retentionCount,
-                        onValueChange = { retentionCount = it.filter(Char::isDigit) },
-                        label = { Text("Episodes to keep") },
-                        modifier = Modifier.width(140.dp),
-                        singleLine = true
+                if (isOfficialDvrTarget) {
+                    Text(
+                        text = "Retention is managed by the official HDHomeRun DVR.",
+                        style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
                     )
+                } else {
+                    RadioGroupField(
+                        label = "Keep episodes",
+                        options = listOf("unlimited" to "Unlimited", "limited" to "Keep last N"),
+                        selected = retentionMode,
+                        onSelect = { retentionMode = it }
+                    )
+                    if (retentionMode == "limited") {
+                        OutlinedTextField(
+                            value = retentionCount,
+                            onValueChange = { retentionCount = it.filter(Char::isDigit) },
+                            label = { Text("Episodes to keep") },
+                            modifier = Modifier.width(140.dp),
+                            singleLine = true
+                        )
+                    }
                 }
             }
 
@@ -278,19 +293,21 @@ fun RecordingOptionsBottomSheet(
                     }
                 }
             } else {
-                Button(
-                    onClick = { onConfirm(false, buildOptions()); onDismiss() },
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Text("Record Episode")
+                if (team == null) {
+                    Button(
+                        onClick = { onConfirm(false, buildOptions()); onDismiss() },
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Text(airing.recordOneLabel)
+                    }
+                    Spacer(Modifier.height(10.dp))
                 }
                 if (canRecordSeries) {
-                    Spacer(Modifier.height(10.dp))
                     Button(
                         onClick = { onConfirm(true, buildOptions()); onDismiss() },
                         modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
-                        Text(if (isKeywordActive) "Record Series (with keywords)" else "Record Series")
+                        Text(if (isKeywordActive) airing.recordKeywordSeriesLabel else airing.recordSeriesLabel)
                     }
                 }
             }

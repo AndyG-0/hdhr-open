@@ -125,4 +125,54 @@ class RecordingOptionsBottomSheetTest {
         assertTrue(cancelled)
         assertTrue(dismissed)
     }
+
+    private var confirmed: Pair<Boolean, RecordingRuleOptions>? = null
+
+    private fun showSheet(airing: HDHomeRunGuideEntry, team: String? = null) {
+        val channel = HDHomeRunChannel(channelNumber = "5.1", name = "KPIX")
+        composeTestRule.setContent {
+            HDHROpenTheme {
+                RecordingOptionsBottomSheet(
+                    channel = channel,
+                    airing = airing,
+                    channels = listOf(channel),
+                    canRecordSeries = airing.canRecordSeries,
+                    officialDvrActive = false,
+                    existingRule = null,
+                    team = team,
+                    onConfirm = { isSeries, options -> confirmed = isSeries to options },
+                    onCancelRule = null,
+                    onDismiss = {}
+                )
+            }
+        }
+    }
+
+    @Test
+    fun testMovieHasNoSeriesOptions() {
+        showSheet(HDHomeRunGuideEntry(title = "Heat", seriesId = "MV1", isMovie = true))
+
+        composeTestRule.onNodeWithText("Title contains").assertDoesNotExist()
+        composeTestRule.onNodeWithText("New episodes only").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Record Series").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Record Movie").performScrollTo().performClick()
+
+        assertEquals(false, confirmed?.first)
+        assertEquals("5.1", confirmed?.second?.channel)
+    }
+
+    @Test
+    fun testTeamRecordsItsGamesOnAnyChannel() {
+        showSheet(
+            HDHomeRunGuideEntry(title = "NFL Football", matchupTeams = listOf("Chicago Bears", "Detroit Lions")),
+            team = "Chicago Bears"
+        )
+
+        composeTestRule.onNodeWithText("Record Game").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Record Matching Games").performScrollTo().performClick()
+
+        assertEquals(true, confirmed?.first)
+        assertEquals("Chicago Bears", confirmed?.second?.keywordQuery)
+        assertNull(confirmed?.second?.channel)
+    }
 }

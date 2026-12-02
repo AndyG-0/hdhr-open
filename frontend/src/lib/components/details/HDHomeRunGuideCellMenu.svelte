@@ -2,6 +2,7 @@
 	import { _ } from 'svelte-i18n';
 	import type { HDHomeRunGuideEntry, HDHomeRunRecordingRule, ScheduledAiring } from '#lib/api.ts';
 	import { splitCategoryTags } from '#lib/recording-category.ts';
+	import { canRecordSeries, recordOneLabel, recordSeriesLabel } from '#lib/recordable.ts';
 
 	interface Props {
 		airing: HDHomeRunGuideEntry;
@@ -20,6 +21,7 @@
 		onPopout?: () => void;
 		onRecordEpisode: () => void;
 		onRecordSeries: () => void;
+		onRecordTeam?: (team: string) => void;
 		onOpenOptions: () => void;
 		onCancelRule: (ruleId: string) => void;
 		onClose: () => void;
@@ -42,6 +44,7 @@
 		onPopout,
 		onRecordEpisode,
 		onRecordSeries,
+		onRecordTeam,
 		onOpenOptions,
 		onCancelRule,
 		onClose,
@@ -232,11 +235,18 @@
 			</button>
 		{:else}
 			<button class="menu-item primary" disabled={loading} onclick={onRecordEpisode} role="menuitem">
-				🔴 {$_('hdhomerun.detail.record_episode')}
+				🔴 {$_(recordOneLabel(airing))}
 			</button>
-			{#if airing.series_id || airing.title}
+			{#if canRecordSeries(airing)}
+				{#if onRecordTeam}
+					{#each airing.matchup_teams ?? [] as team (team)}
+						<button class="menu-item" disabled={loading} onclick={() => onRecordTeam(team)} role="menuitem">
+							{$_('hdhomerun.detail.record_team', { values: { team } })}
+						</button>
+					{/each}
+				{/if}
 				<button class="menu-item" disabled={loading} onclick={onRecordSeries} role="menuitem">
-					{$_('hdhomerun.detail.record_series')}
+					{$_(recordSeriesLabel(airing))}
 				</button>
 			{/if}
 			<button class="menu-item" disabled={loading} onclick={onOpenOptions} role="menuitem">

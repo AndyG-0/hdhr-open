@@ -171,7 +171,7 @@ fun DiscoveryScreen(
                 channel = channel,
                 airing = entry,
                 channels = channels,
-                canRecordSeries = true,
+                canRecordSeries = entry.canRecordSeries,
                 officialDvrActive = dvrInfo?.isBuiltin == false,
                 existingRule = null,
                 onConfirm = { isSeries, options ->

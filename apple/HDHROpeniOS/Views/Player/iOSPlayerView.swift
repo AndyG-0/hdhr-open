@@ -23,7 +23,7 @@ public struct iOSPlayerView: View {
     @State private var showControls = true
     @State private var controlsTimer: Task<Void, Never>?
     @State private var showPlaybackInfo = false
-    @State private var showRecordingOptionsSheet = false
+    @State private var optionsRequest: RecordingOptionsRequest?
     @State private var loadingQuip: String = LoadingQuips.random()
     @State private var showAutoSkipPill = false
 
@@ -339,8 +339,7 @@ public struct iOSPlayerView: View {
                                     for: playerViewModel.activeChannel?.channelNumber,
                                     airing: playerViewModel.activeAiring
                                 )
-                                let canRecordSeries = !(playerViewModel.activeAiring?.seriesId?.isEmpty ?? true) ||
-                                    !(playerViewModel.activeAiring?.title.isEmpty ?? true)
+                                let airing = playerViewModel.activeAiring
 
                                 Menu {
                                     if let rule = existingRule {
@@ -366,10 +365,18 @@ public struct iOSPlayerView: View {
                                                 )
                                             }
                                         } label: {
-                                            Label("Record Episode", systemImage: "record.circle")
+                                            Label(airing?.recordOneLabel ?? "Record Episode", systemImage: "record.circle")
                                         }
 
-                                        if canRecordSeries {
+                                        if let airing, airing.canRecordSeries {
+                                            ForEach(airing.matchupTeams ?? [], id: \.self) { team in
+                                                Button {
+                                                    optionsRequest = RecordingOptionsRequest(team: team)
+                                                } label: {
+                                                    Label("Record \(team)…", systemImage: "person.3")
+                                                }
+                                            }
+
                                             Button {
                                                 Task {
                                                     try? await guideViewModel.recordSeries(
@@ -378,12 +385,12 @@ public struct iOSPlayerView: View {
                                                     )
                                                 }
                                             } label: {
-                                                Label("Record Series", systemImage: "recordingtape")
+                                                Label(airing.recordSeriesLabel, systemImage: "recordingtape")
                                             }
                                         }
 
                                         Button {
-                                            showRecordingOptionsSheet = true
+                                            optionsRequest = RecordingOptionsRequest()
                                         } label: {
                                             Label("Recording Options…", systemImage: "slider.horizontal.3")
                                         }
@@ -485,14 +492,15 @@ public struct iOSPlayerView: View {
                 }
             }
         }
-        .sheet(isPresented: $showRecordingOptionsSheet) {
+        .sheet(item: $optionsRequest) { request in
             if let channel = playerViewModel.activeChannel, let airing = playerViewModel.activeAiring {
                 let existingRule = guideViewModel.findRule(for: channel.channelNumber, airing: airing)
                 iOSRecordingOptionsSheet(
                     channel: channel,
                     airing: airing,
-                    canRecordSeries: !(airing.seriesId?.isEmpty ?? true) || !airing.title.isEmpty,
+                    canRecordSeries: airing.canRecordSeries,
                     existingRule: existingRule,
+                    team: request.team,
                     onConfirm: { recordSeries, options in
                         Task {
                             if recordSeries {
@@ -509,14 +517,14 @@ public struct iOSPlayerView: View {
                                     options: options
                                 )
                             }
-                            showRecordingOptionsSheet = false
+                            optionsRequest = nil
                         }
                     },
                     onCancelRule: existingRule.map { rule in
                         {
                             Task {
                                 try? await guideViewModel.cancelRule(ruleId: rule.recordingRuleId)
-                                showRecordingOptionsSheet = false
+                                optionsRequest = nil
                             }
                         }
                     }

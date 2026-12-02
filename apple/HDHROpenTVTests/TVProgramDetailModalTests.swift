@@ -306,4 +306,35 @@ final class TVProgramDetailModalTests: XCTestCase {
         XCTAssertNoThrow(try view.inspect().find(button: "Favorite Channel"))
         XCTAssertNoThrow(try view.inspect().find(button: "Close"))
     }
+
+    private func makeHostedView(of airing: HDHomeRunGuideEntry) -> some View {
+        let (guideViewModel, recordingsViewModel) = makeEnvironmentObjects()
+        return makeView(
+            channel: makeChannel(),
+            airing: airing,
+            existingRule: nil,
+            isFavorite: false,
+            guideViewModel: guideViewModel,
+            recordingsViewModel: recordingsViewModel,
+            flags: { _ in }
+        )
+        .environmentObject(guideViewModel)
+        .environmentObject(recordingsViewModel)
+    }
+
+    func testMovieHasNoSeriesButton() throws {
+        let view = makeHostedView(of: HDHomeRunGuideEntry(seriesId: "MV1", title: "Heat", isMovie: true))
+
+        XCTAssertNoThrow(try view.inspect().find(button: "Record Movie"))
+        XCTAssertThrowsError(try view.inspect().find(button: "Record Series"))
+    }
+
+    func testGameOffersItsTeams() throws {
+        let view = makeHostedView(of: HDHomeRunGuideEntry(title: "NFL Football", matchupTeams: ["Chicago Bears", "Detroit Lions"]))
+
+        XCTAssertNoThrow(try view.inspect().find(button: "Record Game"))
+        XCTAssertNoThrow(try view.inspect().find(button: "Record All NFL Football"))
+        XCTAssertNoThrow(try view.inspect().find(button: "Record Chicago Bears…"))
+        XCTAssertNoThrow(try view.inspect().find(button: "Record Detroit Lions…"))
+    }
 }

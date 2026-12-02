@@ -10,12 +10,14 @@ import SwiftUI
 /// every other in-player tvOS popup in this app is built.
 public struct TVPlayerRecordMenuOverlay: View {
     let existingRule: HDHomeRunRecordingRule?
+    let airing: HDHomeRunGuideEntry?
     let canRecordSeries: Bool
     let isPromoted: Bool
     let isPromoting: Bool
     let onSaveCurrentRecording: () -> Void
     let onRecordEpisode: () -> Void
     let onRecordSeries: () -> Void
+    let onRecordTeam: (String) -> Void
     let onCancelRule: () -> Void
     let onOptions: () -> Void
     let onDismiss: () -> Void
@@ -24,27 +26,32 @@ public struct TVPlayerRecordMenuOverlay: View {
 
     private enum RecordMenuFocus: Hashable {
         case close, cancel, save, episode, series, options
+        case team(String)
     }
 
     public init(
         existingRule: HDHomeRunRecordingRule?,
+        airing: HDHomeRunGuideEntry? = nil,
         canRecordSeries: Bool,
         isPromoted: Bool,
         isPromoting: Bool,
         onSaveCurrentRecording: @escaping () -> Void,
         onRecordEpisode: @escaping () -> Void,
         onRecordSeries: @escaping () -> Void,
+        onRecordTeam: @escaping (String) -> Void = { _ in },
         onCancelRule: @escaping () -> Void,
         onOptions: @escaping () -> Void,
         onDismiss: @escaping () -> Void
     ) {
         self.existingRule = existingRule
+        self.airing = airing
         self.canRecordSeries = canRecordSeries
         self.isPromoted = isPromoted
         self.isPromoting = isPromoting
         self.onSaveCurrentRecording = onSaveCurrentRecording
         self.onRecordEpisode = onRecordEpisode
         self.onRecordSeries = onRecordSeries
+        self.onRecordTeam = onRecordTeam
         self.onCancelRule = onCancelRule
         self.onOptions = onOptions
         self.onDismiss = onDismiss
@@ -91,15 +98,24 @@ public struct TVPlayerRecordMenuOverlay: View {
                         .focused($focusedElement, equals: .save)
 
                         Button(action: onRecordEpisode) {
-                            Label("Record Episode", systemImage: "record.circle")
+                            Label(airing?.recordOneLabel ?? "Record Episode", systemImage: "record.circle")
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 10)
                         }
                         .focused($focusedElement, equals: .episode)
 
                         if canRecordSeries {
+                            ForEach(airing?.matchupTeams ?? [], id: \.self) { team in
+                                Button(action: { onRecordTeam(team) }) {
+                                    Label("Record \(team)…", systemImage: "person.3")
+                                        .padding(.horizontal, 16)
+                                        .padding(.vertical, 10)
+                                }
+                                .focused($focusedElement, equals: .team(team))
+                            }
+
                             Button(action: onRecordSeries) {
-                                Label("Record Series", systemImage: "recordingtape")
+                                Label(airing?.recordSeriesLabel ?? "Record Series", systemImage: "recordingtape")
                                     .padding(.horizontal, 16)
                                     .padding(.vertical, 10)
                             }

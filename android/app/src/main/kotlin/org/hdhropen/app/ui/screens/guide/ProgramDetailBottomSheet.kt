@@ -43,6 +43,7 @@ fun ProgramDetailBottomSheet(
     val recordingRules by guideViewModel.recordingRules.collectAsStateWithLifecycle()
     val favoriteChannels by guideViewModel.favoriteChannels.collectAsStateWithLifecycle()
     var showOptionsSheet by remember { mutableStateOf(false) }
+    var optionsTeam by remember { mutableStateOf<String?>(null) }
 
     val isFav = favoriteChannels.contains(channel.channelNumber)
     val existingRule = remember(recordingRules, channel, airing) {
@@ -295,7 +296,10 @@ fun ProgramDetailBottomSheet(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedButton(
-                    onClick = { showOptionsSheet = true },
+                    onClick = {
+                        optionsTeam = null
+                        showOptionsSheet = true
+                    },
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = RoundedCornerShape(12.dp)
                 ) {
@@ -321,37 +325,58 @@ fun ProgramDetailBottomSheet(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
-                        Icon(Icons.Default.FiberManualRecord, contentDescription = "Record Episode", tint = RedLive)
+                        Icon(Icons.Default.FiberManualRecord, contentDescription = airing.recordOneLabel, tint = RedLive)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Record Ep", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium)
+                        Text(if (airing.recordOneLabel == "Record Episode") "Record Ep" else airing.recordOneLabel, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium)
                     }
 
-                    // Record Series — the ViewModel now defaults an empty/nil
-                    // seriesId to "auto" server-side, so this no longer needs
-                    // to be gated on the airing having a real seriesId.
-                    Button(
-                        onClick = {
-                            coroutineScope.launch {
-                                guideViewModel.recordSeries(
-                                    seriesId = airing.seriesId ?: "",
-                                    channelNumber = channel.channelNumber
-                                )
-                            }
-                        },
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Icon(Icons.Default.VideoLibrary, contentDescription = "Record Series", tint = YellowAccent)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Record Series", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium)
+                    if (airing.canRecordSeries) {
+                        // Record Series — the ViewModel now defaults an empty/nil
+                        // seriesId to "auto" server-side, so this no longer needs
+                        // to be gated on the airing having a real seriesId.
+                        Button(
+                            onClick = {
+                                coroutineScope.launch {
+                                    guideViewModel.recordSeries(
+                                        seriesId = airing.seriesId ?: "",
+                                        channelNumber = channel.channelNumber
+                                    )
+                                }
+                            },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Icon(Icons.Default.VideoLibrary, contentDescription = airing.recordSeriesLabel, tint = YellowAccent)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(airing.recordSeriesLabel, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+
+                if (airing.canRecordSeries) {
+                    airing.matchupTeams.orEmpty().forEach { team ->
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = {
+                                optionsTeam = team
+                                showOptionsSheet = true
+                            },
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Record $team…", style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedButton(
-                    onClick = { showOptionsSheet = true },
+                    onClick = {
+                        optionsTeam = null
+                        showOptionsSheet = true
+                    },
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = RoundedCornerShape(12.dp)
                 ) {
@@ -368,9 +393,10 @@ fun ProgramDetailBottomSheet(
             channel = channel,
             airing = airing,
             channels = channels,
-            canRecordSeries = true,
+            canRecordSeries = airing.canRecordSeries,
             officialDvrActive = officialDvrActive,
             existingRule = existingRule,
+            team = optionsTeam,
             onConfirm = { isSeries, options ->
                 coroutineScope.launch {
                     if (existingRule != null) {
