@@ -25,6 +25,8 @@
 	import TunerStatusPopover from '#lib/components/details/TunerStatusPopover.svelte';
 	import { dedupeById, recordingPlayUrl, recordingTitle, splitByProgress } from '#lib/recording-list.ts';
 	import { getCategoryType } from '#lib/recording-category.ts';
+	import { captureScrollAnchor } from '#lib/scroll-anchor.ts';
+	import { tick } from 'svelte';
 	import {
 		buildEpisodeRulePayload,
 		buildSeriesRulePayload,
@@ -47,6 +49,7 @@
 	let hasMoreRecordings = $state(true);
 	let loadingMoreRecordings = $state(false);
 	let recordingsSentinelEl = $state<HTMLDivElement | null>(null);
+	let recordingsPageEl = $state<HTMLDivElement | null>(null);
 	let recordingRules = $state<HDHomeRunRecordingRule[]>([]);
 	let editingRule = $state<HDHomeRunRecordingRule | null>(null);
 	let channels = $state<HDHomeRunChannel[]>([]);
@@ -182,6 +185,10 @@
 	async function loadMoreRecordings() {
 		if (loadingMoreRecordings || !hasMoreRecordings) return;
 		loadingMoreRecordings = true;
+		// A fast fling can carry the user past the grid (e.g. to Scheduled
+		// Recordings) before this page lands; the new cards then go in above
+		// them. iOS Safari doesn't scroll-anchor, so keep their place by hand.
+		let restoreScrollAnchor: (() => void) | null = null;
 		try {
 			const search = debouncedSearchQuery || undefined;
 			const page = await api.listRecordings({ search, limit: RECORDINGS_PAGE_SIZE, offset: recordingsOffset });
@@ -196,6 +203,7 @@
 			);
 			const fresh = dedupeById(page).filter((r) => r.recording_id == null || !knownIds.has(r.recording_id));
 			const split = splitByProgress(fresh, Date.now() / 1000);
+			if (recordingsPageEl) restoreScrollAnchor = captureScrollAnchor(recordingsPageEl);
 			recordingsInProgress = [...recordingsInProgress, ...split.inProgress];
 			allRecordings = [...allRecordings, ...split.finished];
 			recordingsOffset += page.length;
@@ -204,7 +212,13 @@
 			// Leave hasMoreRecordings as-is; the sentinel stays in view so the
 			// next scroll/intersection tick simply retries.
 		} finally {
+			// Inside the anchored change too: the "Loading" hint below the
+			// sentinel disappearing also moves what's under it.
 			loadingMoreRecordings = false;
+			if (restoreScrollAnchor) {
+				await tick();
+				restoreScrollAnchor();
+			}
 		}
 	}
 
@@ -512,7 +526,7 @@
 	}
 </script>
 
-<div class="recordings-page">
+<div class="recordings-page" bind:this={recordingsPageEl}>
 	{#if loading}
 		<p class="hint">{$_('common.loading')}</p>
 	{:else if !tunerConfigured}
