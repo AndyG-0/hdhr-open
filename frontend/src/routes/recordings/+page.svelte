@@ -25,8 +25,6 @@
 	import TunerStatusPopover from '#lib/components/details/TunerStatusPopover.svelte';
 	import { dedupeById, recordingPlayUrl, recordingTitle, splitByProgress } from '#lib/recording-list.ts';
 	import { getCategoryType } from '#lib/recording-category.ts';
-	import { captureScrollAnchor } from '#lib/scroll-anchor.ts';
-	import { tick } from 'svelte';
 	import {
 		buildEpisodeRulePayload,
 		buildSeriesRulePayload,
@@ -44,12 +42,14 @@
 	let dvrInfo = $state<HDHomeRunDvrInfo | null>(null);
 	let recordingsInProgress = $state<HDHomeRunRecording[]>([]);
 	let allRecordings = $state<HDHomeRunRecording[]>([]);
-	const RECORDINGS_PAGE_SIZE = 30;
-	let recordingsOffset = $state(0);
-	let hasMoreRecordings = $state(true);
-	let loadingMoreRecordings = $state(false);
-	let recordingsSentinelEl = $state<HTMLDivElement | null>(null);
-	let recordingsPageEl = $state<HTMLDivElement | null>(null);
+	// The backend's per-request maximum; not a cap on how many are shown.
+	const RECORDINGS_BATCH_SIZE = 500;
+	// False until the first full load finishes; until then the recordings and
+	// Scheduled Recordings sections are held back so nothing below the grid can
+	// be scrolled to before the grid arrives above it.
+	let recordingsLoaded = $state(false);
+	let recordingsFetchedSoFar = $state(0);
+	let recordingsRequest = 0;
 	let recordingRules = $state<HDHomeRunRecordingRule[]>([]);
 	let editingRule = $state<HDHomeRunRecordingRule | null>(null);
 	let channels = $state<HDHomeRunChannel[]>([]);
@@ -159,80 +159,42 @@
 		return () => clearTimeout(timer);
 	});
 
+	// Every recording is fetched before any is shown, a batch at a time with
+	// no cap on the total. Loading them as the user scrolled put each batch in
+	// above anyone who had flung on past the grid (e.g. to Scheduled
+	// Recordings), and iOS Safari, which doesn't scroll-anchor, then snapped
+	// them back into the grid. VirtualizedRecordingGrid keeps large lists cheap
+	// to render.
 	async function reloadRecordings() {
 		const search = debouncedSearchQuery || undefined;
+		const request = ++recordingsRequest;
+		const isStale = () => request !== recordingsRequest;
 		try {
-			const firstPage = await api.listRecordings({ search, limit: RECORDINGS_PAGE_SIZE, offset: 0 });
-			const recordings = dedupeById(firstPage);
-			const split = splitByProgress(recordings, Date.now() / 1000);
+			const fetched: HDHomeRunRecording[] = [];
+			for (;;) {
+				const page = await api.listRecordings({ search, limit: RECORDINGS_BATCH_SIZE, offset: fetched.length });
+				if (isStale()) return;
+				fetched.push(...page);
+				recordingsFetchedSoFar = fetched.length;
+				if (page.length < RECORDINGS_BATCH_SIZE) break;
+			}
+			// Recordings starting or finishing between batches can shift the
+			// offsets by a row, so the same recording may come back twice.
+			const split = splitByProgress(dedupeById(fetched), Date.now() / 1000);
 			recordingsInProgress = split.inProgress;
 			allRecordings = split.finished;
-			recordingsOffset = firstPage.length;
-			hasMoreRecordings = firstPage.length === RECORDINGS_PAGE_SIZE;
 		} catch {
+			if (isStale()) return;
 			recordingsInProgress = [];
 			allRecordings = [];
-			recordingsOffset = 0;
-			hasMoreRecordings = false;
 		}
+		recordingsLoaded = true;
+		recordingsFetchedSoFar = 0;
 	}
 
 	$effect(() => {
 		void debouncedSearchQuery;
 		reloadRecordings();
-	});
-
-	async function loadMoreRecordings() {
-		if (loadingMoreRecordings || !hasMoreRecordings) return;
-		loadingMoreRecordings = true;
-		// A fast fling can carry the user past the grid (e.g. to Scheduled
-		// Recordings) before this page lands; the new cards then go in above
-		// them. iOS Safari doesn't scroll-anchor, so keep their place by hand.
-		let restoreScrollAnchor: (() => void) | null = null;
-		try {
-			const search = debouncedSearchQuery || undefined;
-			const page = await api.listRecordings({ search, limit: RECORDINGS_PAGE_SIZE, offset: recordingsOffset });
-			// Offset pagination can drift as recordings start/finish while the
-			// user scrolls (an in-progress recording completing shifts every
-			// later page by one row) — dedup by id guards against a recording
-			// showing up twice across pages. Entries without a recording_id
-			// (rare, some official-HDHomeRun-DVR rows) aren't deduped; an
-			// accepted edge case rather than building a composite key for it.
-			const knownIds = new Set(
-				[...recordingsInProgress, ...allRecordings].map((r) => r.recording_id).filter((id) => id != null),
-			);
-			const fresh = dedupeById(page).filter((r) => r.recording_id == null || !knownIds.has(r.recording_id));
-			const split = splitByProgress(fresh, Date.now() / 1000);
-			if (recordingsPageEl) restoreScrollAnchor = captureScrollAnchor(recordingsPageEl);
-			recordingsInProgress = [...recordingsInProgress, ...split.inProgress];
-			allRecordings = [...allRecordings, ...split.finished];
-			recordingsOffset += page.length;
-			hasMoreRecordings = page.length === RECORDINGS_PAGE_SIZE;
-		} catch {
-			// Leave hasMoreRecordings as-is; the sentinel stays in view so the
-			// next scroll/intersection tick simply retries.
-		} finally {
-			// Inside the anchored change too: the "Loading" hint below the
-			// sentinel disappearing also moves what's under it.
-			loadingMoreRecordings = false;
-			if (restoreScrollAnchor) {
-				await tick();
-				restoreScrollAnchor();
-			}
-		}
-	}
-
-	$effect(() => {
-		if (!recordingsSentinelEl) return;
-		const el = recordingsSentinelEl;
-		const io = new IntersectionObserver(
-			(entries) => {
-				if (entries[0]?.isIntersecting) loadMoreRecordings();
-			},
-			{ rootMargin: '400px' },
-		);
-		io.observe(el);
-		return () => io.disconnect();
 	});
 
 	function handleTerminateTuner(tuner: HDHomeRunTuner) {
@@ -526,7 +488,7 @@
 	}
 </script>
 
-<div class="recordings-page" bind:this={recordingsPageEl}>
+<div class="recordings-page">
 	{#if loading}
 		<p class="hint">{$_('common.loading')}</p>
 	{:else if !tunerConfigured}
@@ -649,28 +611,50 @@
 			</div>
 		</div>
 
-		<h2>{$_('hdhomerun.detail.recordings_in_progress')}</h2>
-		{#if displayedRecordingsInProgress.length > 0}
-			<div class="recordings">
-				{#each displayedRecordingsInProgress as recording, i (recording.recording_id ?? i)}
-					<RecordingCard
-						{recording}
-						variant="in-progress"
-						onWatchLive={() => watchLiveForRecording(recording)}
-						onPopout={() => popoutRecording(recording)}
-					/>
-				{/each}
-			</div>
+		{#if !recordingsLoaded}
+			<p class="hint" role="status">
+				{recordingsFetchedSoFar > 0
+					? $_('hdhomerun.detail.loading_recordings_progress', { values: { count: recordingsFetchedSoFar } })
+					: $_('hdhomerun.detail.loading_recordings')}
+			</p>
 		{:else}
-			<p class="hint">{$_('hdhomerun.detail.no_recordings')}</p>
-		{/if}
+			<h2>{$_('hdhomerun.detail.recordings_in_progress')}</h2>
+			{#if displayedRecordingsInProgress.length > 0}
+				<div class="recordings">
+					{#each displayedRecordingsInProgress as recording, i (recording.recording_id ?? i)}
+						<RecordingCard
+							{recording}
+							variant="in-progress"
+							onWatchLive={() => watchLiveForRecording(recording)}
+							onPopout={() => popoutRecording(recording)}
+						/>
+					{/each}
+				</div>
+			{:else}
+				<p class="hint">{$_('hdhomerun.detail.no_recordings')}</p>
+			{/if}
 
-		{#if typeFilter === 'all'}
-			{#if serverFilteredRecordings.length > 0}
-				<h2>{$_('hdhomerun.detail.recorded_programs')}</h2>
-				{#each categorySections as cat (cat.id)}
+			{#if typeFilter === 'all'}
+				{#if serverFilteredRecordings.length > 0}
+					<h2>{$_('hdhomerun.detail.recorded_programs')}</h2>
+					{#each categorySections as cat (cat.id)}
+						{#if cat.items.length > 0}
+							<h3 class="category-heading">{cat.emoji} {$_(cat.headingKey)} ({cat.items.length})</h3>
+							<VirtualizedRecordingGrid
+								items={cat.items}
+								{deletingRecordingId}
+								onPlay={playRecording}
+								onPopout={popoutRecording}
+								onToggleProtected={toggleProtected}
+								onDelete={deleteRecording}
+							/>
+						{/if}
+					{/each}
+				{/if}
+			{:else}
+				{#each categorySections.filter((c) => c.id === typeFilter) as cat (cat.id)}
+					<h2>{cat.emoji} {$_(cat.headingKey)} ({cat.items.length})</h2>
 					{#if cat.items.length > 0}
-						<h3 class="category-heading">{cat.emoji} {$_(cat.headingKey)} ({cat.items.length})</h3>
 						<VirtualizedRecordingGrid
 							items={cat.items}
 							{deletingRecordingId}
@@ -679,49 +663,30 @@
 							onToggleProtected={toggleProtected}
 							onDelete={deleteRecording}
 						/>
+					{:else}
+						<p class="hint">{$_(cat.emptyKey)}</p>
 					{/if}
 				{/each}
 			{/if}
-		{:else}
-			{#each categorySections.filter((c) => c.id === typeFilter) as cat (cat.id)}
-				<h2>{cat.emoji} {$_(cat.headingKey)} ({cat.items.length})</h2>
-				{#if cat.items.length > 0}
-					<VirtualizedRecordingGrid
-						items={cat.items}
-						{deletingRecordingId}
-						onPlay={playRecording}
-						onPopout={popoutRecording}
-						onToggleProtected={toggleProtected}
-						onDelete={deleteRecording}
-					/>
-				{:else}
-					<p class="hint">{$_(cat.emptyKey)}</p>
-				{/if}
-			{/each}
-		{/if}
 
-		<div class="recordings-sentinel" bind:this={recordingsSentinelEl}></div>
-		{#if loadingMoreRecordings}
-			<p class="hint">{$_('common.loading')}</p>
-		{/if}
-
-		<div class="section-header">
-			<h2>{$_('hdhomerun.detail.scheduled_recordings')}</h2>
-			<button class="new-keyword-rule-btn" onclick={() => (showKeywordRuleDialog = true)}>
-				{$_('hdhomerun.detail.keyword_rule_new_button')}
-			</button>
-		</div>
-		<RecordingRuleList
-			rules={displayedRecordingRules}
-			loadingRuleId={recordingLoading}
-			onEdit={(rule) => (editingRule = rule)}
-			onCancel={(rule) => (ruleToCancel = rule)}
-		/>
-		{#if serverFilter !== 'hdhomerun'}
-			<UpcomingAirings
-				rules={recordingRules}
-				onRulesChanged={async () => (recordingRules = await api.listRecordingRules())}
+			<div class="section-header">
+				<h2>{$_('hdhomerun.detail.scheduled_recordings')}</h2>
+				<button class="new-keyword-rule-btn" onclick={() => (showKeywordRuleDialog = true)}>
+					{$_('hdhomerun.detail.keyword_rule_new_button')}
+				</button>
+			</div>
+			<RecordingRuleList
+				rules={displayedRecordingRules}
+				loadingRuleId={recordingLoading}
+				onEdit={(rule) => (editingRule = rule)}
+				onCancel={(rule) => (ruleToCancel = rule)}
 			/>
+			{#if serverFilter !== 'hdhomerun'}
+				<UpcomingAirings
+					rules={recordingRules}
+					onRulesChanged={async () => (recordingRules = await api.listRecordingRules())}
+				/>
+			{/if}
 		{/if}
 	{/if}
 </div>
@@ -854,10 +819,6 @@
 		grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
 		gap: 1rem;
 		margin: 0.5rem 0 1.5rem;
-	}
-
-	.recordings-sentinel {
-		min-height: 1px;
 	}
 
 	.section-header {

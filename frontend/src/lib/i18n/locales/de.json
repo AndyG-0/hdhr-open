@@ -274,6 +274,8 @@
 			"recording_in_progress_hint": "Aufnahme läuft — nach Abschluss verfügbar.",
 			"watch_live_button": "▶ Live ansehen",
 			"no_recordings": "Keine laufenden Aufnahmen.",
+			"loading_recordings": "Aufnahmen werden geladen…",
+			"loading_recordings_progress": "Aufnahmen werden geladen… bisher {count, number}",
 			"recorded_programs": "Aufgenommene Sendungen",
 			"remove_duplicates_button": "Duplikate entfernen",
 			"remove_duplicates_title": "Doppelte Aufnahmen entfernen",
