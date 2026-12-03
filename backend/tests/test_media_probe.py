@@ -2,7 +2,15 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from app import async_utils, media_probe
+
+
+@pytest.fixture(autouse=True)
+def _fresh_decode_flag(monkeypatch):
+    # probe() remembers an ffprobe that lacks -analyze_frames.
+    monkeypatch.setattr(media_probe, "_decode_flag", media_probe._ANALYZE_FRAMES)
 
 
 class _FakeProcess:
@@ -165,6 +173,61 @@ async def test_probe_resolves_audio_titles_and_dispositions(monkeypatch):
     assert audio[3]["title"] == "Director's Commentary"
     assert audio[3]["is_commentary"] is True
 
+
+
+# What ffprobe 5.1 (Debian bookworm) and 7.1 (jellyfin-ffmpeg7) print.
+_NO_ANALYZE_FRAMES = b"Failed to set value '-read_intervals' for option 'analyze_frames': Option not found\n"
+
+
+async def test_probe_falls_back_to_count_frames_on_an_older_ffprobe(monkeypatch):
+    calls: list[tuple[str, ...]] = []
+
+    async def fake_exec(*argv, **kwargs):
+        calls.append(argv)
+        if "-analyze_frames" in argv:
+            return _FakeProcess(stderr=_NO_ANALYZE_FRAMES, returncode=1)
+        return _FakeProcess(stdout=json.dumps(_payload(closed_captions=1)).encode())
+
+    monkeypatch.setattr(async_utils.asyncio, "create_subprocess_exec", fake_exec)
+
+    result = await media_probe.probe("/recordings/long.ts")
+
+    assert result is not None
+    assert result["duration_seconds"] == 1771.49
+    assert result["has_captions"] is True
+    assert ["-analyze_frames" in c for c in calls] == [True, False]
+    assert "-count_frames" in calls[1]
+
+    # Remembered: the next probe goes straight to -count_frames.
+    await media_probe.probe("/recordings/other.ts")
+    assert len(calls) == 3
+    assert "-count_frames" in calls[2]
+
+
+async def test_probe_keeps_analyze_frames_after_an_unrelated_failure(monkeypatch):
+    calls: list[tuple[str, ...]] = []
+
+    async def fake_exec(*argv, **kwargs):
+        calls.append(argv)
+        return _FakeProcess(stderr=b"/recordings/gone.ts: No such file or directory\n", returncode=1)
+
+    monkeypatch.setattr(async_utils.asyncio, "create_subprocess_exec", fake_exec)
+
+    assert await media_probe.probe("/recordings/gone.ts") is None
+    assert len(calls) == 1
+    assert media_probe._decode_flag == "-analyze_frames"
+
+
+async def test_probe_logs_why_it_failed(monkeypatch, caplog):
+    async def fake_exec(*argv, **kwargs):
+        return _FakeProcess(stderr=b"/recordings/bad.ts: Invalid data found when processing input\n", returncode=1)
+
+    monkeypatch.setattr(async_utils.asyncio, "create_subprocess_exec", fake_exec)
+
+    with caplog.at_level("WARNING", logger="app.media_probe"):
+        assert await media_probe.probe("/recordings/bad.ts") is None
+
+    assert "Invalid data found when processing input" in caplog.text
 
 
 async def test_probe_returns_none_on_nonzero_exit(monkeypatch):
