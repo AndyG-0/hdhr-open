@@ -274,6 +274,8 @@
 			"recording_in_progress_hint": "Grabación en curso — disponible al finalizar.",
 			"watch_live_button": "▶ Ver en directo",
 			"no_recordings": "No hay grabaciones en curso.",
+			"loading_recordings": "Cargando grabaciones…",
+			"loading_recordings_progress": "Cargando grabaciones… {count, number} hasta ahora",
 			"recorded_programs": "Programas grabados",
 			"remove_duplicates_button": "Eliminar duplicados",
 			"remove_duplicates_title": "Eliminar grabaciones duplicadas",

@@ -1001,71 +1001,106 @@ describe('recordings +page.svelte', () => {
 		expect(screen.queryByText('Finished Show')).not.toBeInTheDocument();
 	});
 
-	it('carries the active search term into the next infinite-scroll page fetch', async () => {
-		// jsdom's IntersectionObserver is stubbed as a no-op (vitest-setup.ts) -
-		// swap in a variant that fires immediately, and exposes the callback so
-		// the test can simulate a second scroll-into-view after the search page
-		// has loaded.
-		const fireIntersectionBox: Array<() => void> = [];
-		class ImmediateIntersectionObserver {
-			#callback: (entries: Array<{ isIntersecting: boolean }>) => void;
-			constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
-				this.#callback = callback;
-				fireIntersectionBox[0] = () => callback([{ isIntersecting: true }]);
-			}
-			observe() {
-				this.#callback([{ isIntersecting: true }]);
-			}
-			unobserve() {}
-			disconnect() {}
-		}
-		const originalIO = globalThis.IntersectionObserver;
-		globalThis.IntersectionObserver = ImmediateIntersectionObserver as unknown as typeof IntersectionObserver;
+	it('fetches every recording up front in batches, with no cap on the total', async () => {
+		const finished = (i: number) => ({
+			recording_id: `rec-${i}`,
+			title: `Show ${i}`,
+			start: nowSeconds() - 7200,
+			record_end: nowSeconds() - 3600,
+			provider: 'builtin',
+		});
+		const total = 1503;
+		listRecordings.mockImplementation(async ({ offset = 0, limit = 500 }: { offset?: number; limit?: number } = {}) =>
+			Array.from({ length: Math.max(0, Math.min(limit, total - offset)) }, (_, i) => finished(offset + i)),
+		);
 
-		try {
-			const firstPage = Array.from({ length: 30 }, (_, i) => ({
+		render(PlayerHostHarness, { props: { page: Page } });
+
+		expect(await screen.findByRole('button', { name: /All Types \(1503\)/ })).toBeInTheDocument();
+		expect(listRecordings.mock.calls.map(([params]) => params.offset)).toEqual([0, 500, 1000, 1500]);
+		expect(listRecordings).toHaveBeenCalledWith(expect.objectContaining({ limit: 500 }));
+	});
+
+	it('carries the search term into every batch it fetches', async () => {
+		const page = (offset: number, length: number) =>
+			Array.from({ length }, (_, i) => ({
+				recording_id: `rec-${offset + i}`,
+				title: `Show ${offset + i}`,
+				start: nowSeconds() - 7200,
+				record_end: nowSeconds() - 3600,
+				provider: 'builtin',
+			}));
+		listRecordings.mockImplementation(async ({ search, offset = 0 }: { search?: string; offset?: number } = {}) => {
+			if (search !== 'show') return [];
+			return offset === 0 ? page(0, 500) : page(offset, 2);
+		});
+
+		render(PlayerHostHarness, { props: { page: Page } });
+		const searchInput = await screen.findByPlaceholderText('Search recordings...');
+		await fireEvent.input(searchInput, { target: { value: 'show' } });
+
+		expect(await screen.findByRole('button', { name: /All Types \(502\)/ }, { timeout: 2000 })).toBeInTheDocument();
+		expect(listRecordings).toHaveBeenCalledWith(expect.objectContaining({ search: 'show', offset: 0 }));
+		expect(listRecordings).toHaveBeenCalledWith(expect.objectContaining({ search: 'show', offset: 500 }));
+	});
+
+	it('holds back Scheduled Recordings until every recording has loaded', async () => {
+		let finishFirstBatch: (rows: unknown[]) => void = () => {};
+		let finishLastBatch: (rows: unknown[]) => void = () => {};
+		listRecordings
+			.mockImplementationOnce(() => new Promise((resolve) => (finishFirstBatch = resolve)))
+			.mockImplementationOnce(() => new Promise((resolve) => (finishLastBatch = resolve)));
+
+		render(PlayerHostHarness, { props: { page: Page } });
+
+		expect(await screen.findByText('Loading recordings…')).toBeInTheDocument();
+		expect(screen.queryByText('Scheduled Recordings')).not.toBeInTheDocument();
+
+		finishFirstBatch(
+			Array.from({ length: 500 }, (_, i) => ({
 				recording_id: `rec-${i}`,
 				title: `Show ${i}`,
 				start: nowSeconds() - 7200,
 				record_end: nowSeconds() - 3600,
 				provider: 'builtin',
-			}));
-			listRecordings.mockImplementation(async (params: { search?: string; offset?: number } = {}) => {
-				if (params.search === 'show' && (params.offset ?? 0) > 0) {
-					return [
-						{
-							recording_id: 'rec-page-2',
-							title: 'Second Page Show',
-							start: nowSeconds() - 1800,
-							record_end: nowSeconds() - 900,
-							provider: 'builtin',
-						},
-					];
-				}
-				if (params.search === 'show') return firstPage;
-				return [];
-			});
+			})),
+		);
+		expect(await screen.findByText('Loading recordings… 500 so far')).toBeInTheDocument();
+		expect(screen.queryByText('Scheduled Recordings')).not.toBeInTheDocument();
+		expect(screen.queryByText('Show 0')).not.toBeInTheDocument();
 
-			render(PlayerHostHarness, { props: { page: Page } });
+		finishLastBatch([]);
+		expect(await screen.findByText('Scheduled Recordings')).toBeInTheDocument();
+		expect(screen.queryByText(/Loading recordings/)).not.toBeInTheDocument();
+	});
 
-			const searchInput = await screen.findByPlaceholderText('Search recordings...');
-			await fireEvent.input(searchInput, { target: { value: 'show' } });
+	it('ignores a search response that arrives after a newer one', async () => {
+		const row = (title: string) => ({
+			recording_id: title,
+			title,
+			start: nowSeconds() - 7200,
+			record_end: nowSeconds() - 3600,
+			provider: 'builtin',
+		});
+		let finishSlowSearch: (rows: unknown[]) => void = () => {};
+		listRecordings.mockImplementation(async ({ search }: { search?: string } = {}) => {
+			if (search === 'old') return new Promise((resolve) => (finishSlowSearch = resolve));
+			if (search === 'new') return [row('New Result')];
+			return [];
+		});
 
-			await vi.waitFor(
-				() => expect(listRecordings).toHaveBeenCalledWith(expect.objectContaining({ search: 'show', offset: 0 })),
-				{ timeout: 1000 },
-			);
-			expect(await screen.findByText('Show 0')).toBeInTheDocument();
+		render(PlayerHostHarness, { props: { page: Page } });
+		const searchInput = await screen.findByPlaceholderText('Search recordings...');
+		await fireEvent.input(searchInput, { target: { value: 'old' } });
+		await vi.waitFor(() => expect(listRecordings).toHaveBeenCalledWith(expect.objectContaining({ search: 'old' })), {
+			timeout: 1000,
+		});
+		await fireEvent.input(searchInput, { target: { value: 'new' } });
+		expect(await screen.findByText('New Result', {}, { timeout: 2000 })).toBeInTheDocument();
 
-			fireIntersectionBox[0]?.();
-
-			await vi.waitFor(
-				() => expect(listRecordings).toHaveBeenCalledWith(expect.objectContaining({ search: 'show', offset: 30 })),
-				{ timeout: 1000 },
-			);
-			expect(await screen.findByText('Second Page Show')).toBeInTheDocument();
-		} finally {
-			globalThis.IntersectionObserver = originalIO;
-		}
+		finishSlowSearch([row('Old Result')]);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(screen.queryByText('Old Result')).not.toBeInTheDocument();
+		expect(screen.getByText('New Result')).toBeInTheDocument();
 	});
 });

@@ -274,6 +274,8 @@
 			"recording_in_progress_hint": "Recording in progress — available to watch once finished.",
 			"watch_live_button": "▶ Watch Live",
 			"no_recordings": "No recordings in progress.",
+			"loading_recordings": "Loading recordings…",
+			"loading_recordings_progress": "Loading recordings… {count, number} so far",
 			"recorded_programs": "Recorded Programs",
 			"remove_duplicates_button": "Remove duplicates",
 			"remove_duplicates_title": "Remove Duplicate Recordings",
