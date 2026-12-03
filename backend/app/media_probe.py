@@ -10,10 +10,13 @@ gives an unreliable/partial duration and stream list.
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
-from app.async_utils import run_subprocess
+from app.async_utils import SubprocessResult, run_subprocess
+
+logger = logging.getLogger(__name__)
 
 _PROBE_TIMEOUT_SECONDS = 20
 
@@ -29,18 +32,55 @@ async def probe(url: str) -> dict[str, Any] | None:
     unreachable, a malformed file) just means the player falls back to no
     duration/scrubbing/captions rather than a broken detail request.
     """
+    global _decode_flag
+    result = await _run_probe(url, _decode_flag)
+    if _decode_flag == _ANALYZE_FRAMES and _rejects_option(result, _ANALYZE_FRAMES):
+        # An ffprobe from before -analyze_frames - the Docker image's
+        # Debian 5.1 and jellyfin-ffmpeg 7.1 both are - refuses to run at
+        # all with it. Theirs fills in closed_captions from -count_frames.
+        logger.info("ffprobe has no %s; probing with %s instead", _ANALYZE_FRAMES, _COUNT_FRAMES)
+        _decode_flag = _COUNT_FRAMES
+        result = await _run_probe(url, _decode_flag)
+
+    if result.spawn_error is not None:
+        logger.warning("Could not run ffprobe on %s: %s", url, result.spawn_error)
+        return None
+    if result.timed_out:
+        logger.warning("ffprobe on %s took longer than %ss", url, _PROBE_TIMEOUT_SECONDS)
+        return None
+    if result.returncode != 0 or not result.stdout:
+        logger.warning("ffprobe on %s failed (exit %s): %s", url, result.returncode, _stderr_text(result))
+        return None
+
+    try:
+        payload = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        logger.warning("ffprobe on %s gave output that isn't JSON", url)
+        return None
+
+    return _parse(payload)
+
+
+# closed_captions is only populated when frames are actually decoded. ffprobe
+# 7.1 and older do that for -count_frames; newer ones only for -analyze_frames
+# (and no longer for -count_frames). probe() starts with the newer one and
+# switches for good the first time ffprobe says it doesn't know it.
+_ANALYZE_FRAMES = "-analyze_frames"
+_COUNT_FRAMES = "-count_frames"
+_decode_flag = _ANALYZE_FRAMES
+
+
+async def _run_probe(url: str, decode_flag: str) -> SubprocessResult:
     argv = [
         "ffprobe",
         "-v",
         "error",
-        # closed_captions is only populated when frames are actually decoded
-        # (newer ffmpeg gates it behind -analyze_frames rather than deriving
-        # it from stream headers), so ask for that explicitly. -read_intervals
-        # caps it to the first 30s of video — ATSC CC data is embedded
-        # consistently throughout a broadcast, so that's enough to detect it
-        # without paying for a full-file decode (~30s+ for an hour-long
-        # recording vs ~1s for a capped probe).
-        "-analyze_frames",
+        decode_flag,
+        # Caps the decode to the first 30s of video — ATSC CC data is
+        # embedded consistently throughout a broadcast, so that's enough to
+        # detect it without paying for a full-file decode (~30s+ for an
+        # hour-long recording vs ~1s for a capped probe). The duration still
+        # covers the whole file.
         "-read_intervals",
         "%+30",
         "-print_format",
@@ -49,19 +89,18 @@ async def probe(url: str) -> dict[str, Any] | None:
         "-show_streams",
         url,
     ]
-    result = await run_subprocess(argv, timeout=_PROBE_TIMEOUT_SECONDS)
-    if result.spawn_error is not None or result.timed_out:
-        return None
+    return await run_subprocess(argv, timeout=_PROBE_TIMEOUT_SECONDS)
 
-    if result.returncode != 0 or not result.stdout:
-        return None
 
-    try:
-        payload = json.loads(result.stdout)
-    except json.JSONDecodeError:
-        return None
+def _stderr_text(result: SubprocessResult) -> str:
+    return result.stderr.decode("utf-8", errors="replace").strip()[-500:]
 
-    return _parse(payload)
+
+def _rejects_option(result: SubprocessResult, option: str) -> bool:
+    if result.spawn_error is not None or result.timed_out or result.returncode == 0:
+        return False
+    text = _stderr_text(result)
+    return option.lstrip("-") in text and ("Option not found" in text or "Unrecognized option" in text)
 
 
 async def probe_in_progress(url: str, min_bytes: int = _MIN_IN_PROGRESS_PROBE_BYTES) -> dict[str, Any] | None:

@@ -150,7 +150,9 @@ async def start(
         probe = await media_probe.probe(str(path))
         duration = (probe or {}).get("duration_seconds")
         if probe is None or not duration:
-            raise ConflictError("The recording's length could not be read")
+            raise ConflictError(
+                "The recording's length could not be read, so it can't be trimmed. The server log says why."
+            )
         start_seconds, end_seconds = float(start_seconds), min(float(end_seconds), duration)
         if not math.isfinite(start_seconds) or not math.isfinite(end_seconds) or start_seconds < 0:
             raise InvalidRequestError("Invalid start or end")
