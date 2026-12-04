@@ -45,7 +45,9 @@ async def _get_api_key() -> str | None:
     return api_key or None
 
 
-async def _find_best_match(client: httpx.AsyncClient, kind: Kind, title: str, api_key: str) -> dict[str, Any] | None:
+async def _find_best_match(
+    client: httpx.AsyncClient, kind: Kind, title: str, api_key: str, *, require_poster: bool = True
+) -> dict[str, Any] | None:
     """Search `/search/{kind}` and return the raw matched result dict, or `None`.
 
     TMDB's search endpoint is fuzzy and routinely returns loosely-related
@@ -84,8 +86,7 @@ async def _find_best_match(client: httpx.AsyncClient, kind: Kind, title: str, ap
     for result in results:
         if not isinstance(result, dict):
             continue
-        poster_path = result.get("poster_path")
-        if not poster_path:
+        if require_poster and not result.get("poster_path"):
             continue
         name = result.get("name") or result.get("title") or ""
         if _normalize_title(name) != query_norm:
@@ -207,6 +208,22 @@ async def search_poster(title: str, kind_hint: Kind | None = None) -> str | None
                 return poster_url
 
     return None
+
+
+async def search_movie_release(title: str) -> str | None:
+    """The release date (`YYYY-MM-DD`) of the movie titled exactly `title`, or `None`.
+
+    One `/search/movie` call, matched the same way as posters. Never raises.
+    """
+    if not title or not title.strip():
+        return None
+    api_key = await _get_api_key()
+    if not api_key:
+        return None
+    async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT) as client:
+        best = await _find_best_match(client, "movie", title, api_key, require_poster=False)
+    release_date = best.get("release_date") if best else None
+    return release_date if isinstance(release_date, str) and release_date else None
 
 
 class TMDBError(Exception):

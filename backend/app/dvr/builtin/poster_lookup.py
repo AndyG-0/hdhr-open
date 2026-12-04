@@ -169,7 +169,7 @@ async def find_poster_for_program(
     return thesportsdb.league_badge(title)
 
 
-def _normalize_key_part(value: str | None) -> str:
+def normalize_key_part(value: str | None) -> str:
     return re.sub(r"[^a-z0-9]+", "", (value or "").lower())
 
 
@@ -181,7 +181,7 @@ def build_cache_key(
     """Bucket-qualified normalized cache key, so e.g. a movie and an
     unrelated sports event that happen to share a title never collide."""
     cat_type = classify_category(title, episode_title, category)
-    return f"{cat_type}:{_normalize_key_part(title)}|{_normalize_key_part(episode_title)}"
+    return f"{cat_type}:{normalize_key_part(title)}|{normalize_key_part(episode_title)}"
 
 
 async def find_poster_cached(

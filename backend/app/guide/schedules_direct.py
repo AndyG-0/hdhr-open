@@ -15,8 +15,9 @@ from typing import Any
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
+from app.async_utils import run_in_background
 from app.config import resolve_poster_backfill_enabled
-from app.dvr.builtin import poster_lookup
+from app.dvr.builtin import poster_lookup, release_dates
 from app.integrations import schedules_direct
 from app.integrations.schedules_direct import SchedulesDirectError
 from app.storage import db
@@ -320,3 +321,5 @@ async def refresh_schedules_direct_guide() -> None:
 
         await poster_lookup.backfill_missing_images(all_rows, write_back=_write_back)
         await poster_lookup.cleanup_expired_poster_cache()
+        await release_dates.cleanup_expired_release_misses()
+        run_in_background(release_dates.prefetch_release_dates(all_rows))

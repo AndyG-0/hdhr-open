@@ -60,6 +60,11 @@ from .jobs import (
     finish_job_run,
     list_job_runs,
 )
+from .movie_release_cache import (
+    delete_expired_release_misses,
+    get_cached_release_dates,
+    upsert_release_dates,
+)
 from .poster_cache import (
     delete_expired_poster_cache,
     get_cached_posters,
@@ -228,6 +233,9 @@ __all__ = [
     "get_cached_posters",
     "upsert_poster_cache",
     "delete_expired_poster_cache",
+    "get_cached_release_dates",
+    "upsert_release_dates",
+    "delete_expired_release_misses",
     "create_recording_rule",
     "list_recording_rules",
     "get_recording_rule",

@@ -561,3 +561,17 @@ def test_migration_27_records_which_rule_made_each_recording(tmp_path, monkeypat
     assert rows["rec_s1"] == ("rule_series", "Jeopardy!", "series")
     assert rows["rec_s2"] == ("rule_game", "Arizona Cardinals", "sports_team")
     assert rows["rec_s3"] == (None, None, None)
+
+
+def test_migration_28_adds_the_movie_release_cache(tmp_path, monkeypatch):
+    test_db = tmp_path / "migration28_test.db"
+    monkeypatch.setattr(db, "DB_PATH", test_db)
+    db.init_db()
+    with sqlite3.connect(test_db) as conn:
+        conn.executescript("DROP TABLE movie_release_cache; PRAGMA user_version = 27;")
+
+    db.init_db()
+
+    with sqlite3.connect(test_db) as conn:
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(movie_release_cache)")}
+    assert cols == {"cache_key", "release_date", "looked_up_at"}

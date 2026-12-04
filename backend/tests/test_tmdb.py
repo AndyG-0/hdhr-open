@@ -372,3 +372,52 @@ async def test_find_details_returns_none_on_no_match(tmp_db):
     result = await tmdb.find_details("Nonexistent Show")
 
     assert result is None
+
+
+@pytest.mark.asyncio
+async def test_search_movie_release_returns_none_when_api_key_unconfigured(tmp_db):
+    assert await tmdb.search_movie_release("Snowbeast") is None
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_search_movie_release_returns_the_exact_match_release_date(tmp_db):
+    db.save_network_integration("tmdb", "tmdb", "TMDB", {"api_key": "test-key"})
+    respx.get("https://api.themoviedb.org/3/search/movie").mock(
+        return_value=Response(
+            200,
+            json={
+                "results": [
+                    {"title": "The Addams Family 2", "release_date": "2021-10-01", "popularity": 90.0},
+                    {"title": "The Addams Family", "release_date": "1991-11-22", "popularity": 50.0},
+                    {"title": "The Addams Family", "release_date": "1973-01-01", "popularity": 2.0},
+                ]
+            },
+        )
+    )
+
+    assert await tmdb.search_movie_release("The Addams Family") == "1991-11-22"
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_search_movie_release_accepts_a_match_without_a_poster(tmp_db):
+    db.save_network_integration("tmdb", "tmdb", "TMDB", {"api_key": "test-key"})
+    respx.get("https://api.themoviedb.org/3/search/movie").mock(
+        return_value=Response(
+            200, json={"results": [{"title": "Snowbeast", "release_date": "1977-04-28", "popularity": 1.0}]}
+        )
+    )
+
+    assert await tmdb.search_movie_release("Snowbeast") == "1977-04-28"
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_search_movie_release_returns_none_without_a_release_date(tmp_db):
+    db.save_network_integration("tmdb", "tmdb", "TMDB", {"api_key": "test-key"})
+    respx.get("https://api.themoviedb.org/3/search/movie").mock(
+        return_value=Response(200, json={"results": [{"title": "Snowbeast", "release_date": "", "popularity": 1.0}]})
+    )
+
+    assert await tmdb.search_movie_release("Snowbeast") is None
