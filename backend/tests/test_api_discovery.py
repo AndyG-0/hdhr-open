@@ -86,3 +86,25 @@ def test_get_discovery_skips_backfill_when_disabled(client, monkeypatch, tmp_db)
     assert response.status_code == 200
     assert response.json()["items"][0]["image_url"] is None
     backfill.assert_not_awaited()
+
+
+def test_get_discovery_fills_movie_release_dates(client, monkeypatch, tmp_db):
+    monkeypatch.setattr(discovery_api, "resolve_discovery_enabled", lambda: True)
+    monkeypatch.setattr(discovery_api, "resolve_poster_backfill_enabled", lambda: True)
+    movie = {**_item("Snowbeast", "https://example.com/p.jpg"), "is_movie": True, "original_airdate": None}
+    monkeypatch.setattr(
+        discovery_api.discovery,
+        "get_discovery_recommendations",
+        lambda: {"has_profile": True, "items": [movie]},
+    )
+    monkeypatch.setattr(discovery_api.poster_lookup, "backfill_missing_images", AsyncMock(return_value=0))
+
+    async def fake_fill(items):
+        for item in items:
+            item["original_airdate"] = "1977-04-28"
+
+    monkeypatch.setattr(discovery_api.release_dates, "fill_movie_items", fake_fill)
+
+    response = client.get("/api/discovery")
+
+    assert response.json()["items"][0]["original_airdate"] == "1977-04-28"

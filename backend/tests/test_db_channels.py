@@ -213,3 +213,15 @@ def test_resolve_guide_programs_keeps_xmltv_original_air_date_when_present(tmp_d
     resolved = db.resolve_guide_programs(channels, [xml_row, cloud_row], default_priority=("xmltv", "hdhomerun_cloud"))
 
     assert resolved["ch1"][0]["original_air_date"] == "2001-03-04"
+
+
+def test_resolve_guide_programs_fills_a_movie_release_date_from_the_cache(tmp_db):
+    db.upsert_release_dates([{"cache_key": "snowbeast", "release_date": "1977-04-28", "looked_up_at": "2026-12-01"}])
+    channels = [{"id": "ch1", "guide_provider": None}]
+    movie = {**_row("ch1", "xmltv", 100, "Snowbeast"), "category": "Movie"}
+    episode = {**_row("ch1", "xmltv", 2000, "Snowbeast"), "category": "Movie", "episode_title": "Pilot"}
+    dated = {**_row("ch1", "xmltv", 4000, "Snowbeast"), "category": "Movie", "original_air_date": "1999"}
+
+    resolved = db.resolve_guide_programs(channels, [movie, episode, dated])
+
+    assert [r["original_air_date"] for r in resolved["ch1"]] == ["1977-04-28", None, "1999"]

@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends
 
 from app.auth import get_current_user
 from app.config import resolve_discovery_enabled, resolve_poster_backfill_enabled
-from app.dvr.builtin import discovery, poster_lookup
+from app.dvr.builtin import discovery, poster_lookup, release_dates
 
 router = APIRouter(prefix="/api/discovery", tags=["discovery"], dependencies=[Depends(get_current_user)])
 
@@ -32,6 +32,10 @@ async def get_discovery():
         # shared poster_url_cache for guide ingestion and recording
         # backfill to reuse, and the response below benefits immediately
         # since `image_url` is mutated in place before we return.
-        await poster_lookup.backfill_missing_images(result["items"])
+        # Also fills each undated movie's release year from TMDB (cached forever).
+        await asyncio.gather(
+            poster_lookup.backfill_missing_images(result["items"]),
+            release_dates.fill_movie_items(result["items"]),
+        )
     await poster_lookup.add_sports_logos(result["items"])
     return {"enabled": True, **result}

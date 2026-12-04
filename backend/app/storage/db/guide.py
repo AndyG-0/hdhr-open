@@ -463,4 +463,9 @@ def resolve_guide_programs(
                 resolved_rows.append(r)
 
             result[channel["id"]] = sorted(resolved_rows, key=lambda r: r["start_ts"])
+
+    # Imported here: release_dates imports app.storage.db.
+    from app.dvr.builtin import release_dates
+
+    release_dates.fill_from_cache(row for rows in result.values() for row in rows)
     return result

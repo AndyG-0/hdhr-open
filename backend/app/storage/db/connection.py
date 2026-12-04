@@ -731,6 +731,19 @@ def _migration_27(conn: sqlite3.Connection) -> None:
         )
 
 
+# TMDB release dates of movies, keyed by normalized title (see
+# app.dvr.builtin.release_dates). release_date IS NULL is a confirmed miss,
+# retried after a while; a found date is kept forever.
+_migration_28 = """
+CREATE TABLE IF NOT EXISTS movie_release_cache (
+    cache_key TEXT PRIMARY KEY,
+    release_date TEXT,
+    looked_up_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_movie_release_cache_looked_up_at ON movie_release_cache (looked_up_at);
+"""
+
+
 _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _MIGRATION_1,
     _MIGRATION_2,
@@ -759,6 +772,7 @@ _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _migration_25,
     _migration_26,
     _migration_27,
+    _migration_28,
 )
 
 
