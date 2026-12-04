@@ -11,23 +11,22 @@ object GuideGridMath {
     const val HOUR_SECONDS = 3600.0
     const val DAY_SECONDS = 86400.0
 
+    /**
+     * Always starts six hours back (as far back as the guide is fetched), so the
+     * left edge doesn't move when the guide finishes loading, and reaches as far
+     * ahead as the loaded airings do.
+     */
     fun windowBounds(
         nowSeconds: Double,
         fullGuide: List<HDHomeRunFullGuideChannel>
     ): Pair<Double, Double> {
-        var minStart = nowSeconds - 2 * HOUR_SECONDS
         var maxEnd = nowSeconds + 4 * HOUR_SECONDS
-        val earliestAllowed = nowSeconds - 6 * HOUR_SECONDS
-
         for (entry in fullGuide) {
             for (airing in entry.airings) {
-                airing.start?.let { minStart = min(minStart, it) }
                 airing.end?.let { maxEnd = max(maxEnd, it) }
             }
         }
-
-        minStart = max(minStart, earliestAllowed)
-        val start = kotlin.math.floor(minStart / 1800.0) * 1800.0
+        val start = kotlin.math.floor((nowSeconds - 6 * HOUR_SECONDS) / 1800.0) * 1800.0
         return Pair(start, maxEnd)
     }
 

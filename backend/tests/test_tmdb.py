@@ -193,9 +193,7 @@ async def test_find_details_returns_normalized_details_with_cast(tmp_db):
     respx.get("https://api.themoviedb.org/3/search/tv").mock(
         return_value=Response(
             200,
-            json={
-                "results": [{"id": 2316, "name": "The Office", "poster_path": "/abc123.jpg", "popularity": 10.0}]
-            },
+            json={"results": [{"id": 2316, "name": "The Office", "poster_path": "/abc123.jpg", "popularity": 10.0}]},
         )
     )
     respx.get("https://api.themoviedb.org/3/tv/2316").mock(
@@ -241,7 +239,11 @@ async def test_find_details_returns_normalized_details_with_cast(tmp_db):
         "status": "Ended",
         "tagline": "Welcome to Dunder Mifflin.",
         "cast": [
-            {"name": "Steve Carell", "character": "Michael Scott", "profile_url": "https://image.tmdb.org/t/p/w500/steve.jpg"},
+            {
+                "name": "Steve Carell",
+                "character": "Michael Scott",
+                "profile_url": "https://image.tmdb.org/t/p/w500/steve.jpg",
+            },
             {"name": "No Profile Actor", "character": "Extra", "profile_url": None},
         ],
         "episode_name": None,
@@ -259,9 +261,7 @@ async def test_find_details_merges_matched_episode_fields(tmp_db):
     respx.get("https://api.themoviedb.org/3/search/tv").mock(
         return_value=Response(
             200,
-            json={
-                "results": [{"id": 2316, "name": "The Office", "poster_path": "/abc123.jpg", "popularity": 10.0}]
-            },
+            json={"results": [{"id": 2316, "name": "The Office", "poster_path": "/abc123.jpg", "popularity": 10.0}]},
         )
     )
     respx.get("https://api.themoviedb.org/3/tv/2316").mock(
@@ -302,9 +302,7 @@ async def test_find_details_omits_episode_fields_on_no_episode_match(tmp_db):
     respx.get("https://api.themoviedb.org/3/search/tv").mock(
         return_value=Response(
             200,
-            json={
-                "results": [{"id": 2316, "name": "The Office", "poster_path": "/abc123.jpg", "popularity": 10.0}]
-            },
+            json={"results": [{"id": 2316, "name": "The Office", "poster_path": "/abc123.jpg", "popularity": 10.0}]},
         )
     )
     respx.get("https://api.themoviedb.org/3/tv/2316").mock(
@@ -330,9 +328,7 @@ async def test_find_details_omits_episode_fields_when_season_request_fails(tmp_d
     respx.get("https://api.themoviedb.org/3/search/tv").mock(
         return_value=Response(
             200,
-            json={
-                "results": [{"id": 2316, "name": "The Office", "poster_path": "/abc123.jpg", "popularity": 10.0}]
-            },
+            json={"results": [{"id": 2316, "name": "The Office", "poster_path": "/abc123.jpg", "popularity": 10.0}]},
         )
     )
     respx.get("https://api.themoviedb.org/3/tv/2316").mock(
@@ -353,9 +349,7 @@ async def test_find_details_skips_episode_lookup_without_season_number(tmp_db):
     respx.get("https://api.themoviedb.org/3/search/tv").mock(
         return_value=Response(
             200,
-            json={
-                "results": [{"id": 2316, "name": "The Office", "poster_path": "/abc123.jpg", "popularity": 10.0}]
-            },
+            json={"results": [{"id": 2316, "name": "The Office", "poster_path": "/abc123.jpg", "popularity": 10.0}]},
         )
     )
     respx.get("https://api.themoviedb.org/3/tv/2316").mock(

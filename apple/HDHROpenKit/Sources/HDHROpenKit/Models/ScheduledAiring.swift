@@ -11,6 +11,8 @@ public struct ScheduledAiring: Identifiable, Codable, Sendable, Hashable {
     public let channelNumber: String
     public let start: TimeInterval
     public let status: String
+    public let ruleTitle: String?
+    public let ruleSource: String?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -22,6 +24,8 @@ public struct ScheduledAiring: Identifiable, Codable, Sendable, Hashable {
         case channelNumber = "channel_number"
         case start
         case status
+        case ruleTitle = "rule_title"
+        case ruleSource = "rule_source"
     }
 
     public init(
@@ -33,7 +37,9 @@ public struct ScheduledAiring: Identifiable, Codable, Sendable, Hashable {
         episodeNumber: Int? = nil,
         channelNumber: String,
         start: TimeInterval,
-        status: String
+        status: String,
+        ruleTitle: String? = nil,
+        ruleSource: String? = nil
     ) {
         self.id = id
         self.ruleId = ruleId
@@ -44,6 +50,8 @@ public struct ScheduledAiring: Identifiable, Codable, Sendable, Hashable {
         self.channelNumber = channelNumber
         self.start = start
         self.status = status
+        self.ruleTitle = ruleTitle
+        self.ruleSource = ruleSource
     }
 
     public var isInProgress: Bool {

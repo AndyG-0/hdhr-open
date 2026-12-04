@@ -284,9 +284,7 @@ async def _run_live_caption_loop(
             attempt_number += 1
             _reset_live_caption_output(output_path)
             attempt_start = time.monotonic()
-            logger.info(
-                "Live captions for %s channel %d: starting attempt #%d", recording_id, channel, attempt_number
-            )
+            logger.info("Live captions for %s channel %d: starting attempt #%d", recording_id, channel, attempt_number)
             should_restart = await _run_live_caption_process_once(
                 file_path, output_path, is_source_alive, capture_start_ts, channel
             )
@@ -508,9 +506,7 @@ async def _run_live_caption_process_once(
                 # (_LIVE_CAPTION_CUE_SILENCE_SECONDS) for a muxer that keeps
                 # producing bytes but never completes a cue block. Whichever
                 # budget is smaller bounds this read.
-                cue_budget_remaining = _LIVE_CAPTION_CUE_SILENCE_SECONDS - (
-                    time.monotonic() - last_cue_monotonic
-                )
+                cue_budget_remaining = _LIVE_CAPTION_CUE_SILENCE_SECONDS - (time.monotonic() - last_cue_monotonic)
                 if cue_budget_remaining <= 0:
                     cue_stalled = True
                     return

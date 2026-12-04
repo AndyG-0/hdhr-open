@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/svelte';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const {
@@ -174,6 +174,25 @@ describe('home +page.svelte (guide)', () => {
 		expect(await screen.findByText('Evening News')).toBeInTheDocument();
 		expect(screen.getByText('4.1')).toBeInTheDocument();
 		expect(screen.getByText('KDFW')).toBeInTheDocument();
+	});
+
+	it('loads the hours around now first, then the whole guide', async () => {
+		getHDHomeRunChannels.mockResolvedValue({ channels: [channel], guide_available: true });
+		let finishFullGuide: (guide: unknown) => void = () => {};
+		getHDHomeRunGuide
+			.mockResolvedValueOnce(guideWithLiveAiring())
+			.mockReturnValueOnce(new Promise((resolve) => (finishFullGuide = resolve)));
+
+		render(PlayerHostHarness, { props: { page: Page } });
+
+		// The short window shows before the full guide arrives.
+		expect(await screen.findByText('Evening News')).toBeInTheDocument();
+		const [start, end] = getHDHomeRunGuide.mock.calls[0];
+		expect(end - start).toBeLessThanOrEqual(12 * 3600);
+		expect(start).toBeLessThan(Date.now() / 1000);
+		await waitFor(() => expect(getHDHomeRunGuide).toHaveBeenCalledTimes(2));
+		expect(getHDHomeRunGuide.mock.calls[1]).toEqual([]);
+		finishFullGuide(guideWithLiveAiring());
 	});
 
 	it('shows a guide-unavailable hint when the tuner has no guide data', async () => {

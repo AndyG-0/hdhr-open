@@ -320,6 +320,7 @@ def test_get_status_scheduled_recording(client, tmp_db, monkeypatch):
     )
 
     from unittest.mock import MagicMock
+
     fake_capture = MagicMock()
     fake_capture.recording_id = "rec_123"
     fake_capture.scheduled_id = "sched_456"
@@ -370,6 +371,7 @@ def test_get_status_live_watch(client, tmp_db, monkeypatch):
     )
 
     from unittest.mock import MagicMock
+
     fake_capture = MagicMock()
     fake_capture.recording_id = "rec_watch_1"
     fake_capture.title = "WCMH"
@@ -456,6 +458,7 @@ def test_terminate_tuner_scheduled_recording(client, tmp_db, monkeypatch):
     monkeypatch.setattr(tuner_api.asyncio, "sleep", AsyncMock(return_value=None))
 
     from unittest.mock import MagicMock
+
     fake_capture = MagicMock()
     fake_capture.recording_id = "rec_sched_99"
     fake_capture.title = "News"
@@ -502,6 +505,7 @@ def test_terminate_tuner_live_watch(client, tmp_db, monkeypatch):
     monkeypatch.setattr(tuner_api.asyncio, "sleep", AsyncMock(return_value=None))
 
     from unittest.mock import MagicMock
+
     fake_capture = MagicMock()
     fake_capture.recording_id = "rec_live_77"
     fake_capture.title = "Live TV"
@@ -592,9 +596,7 @@ def test_terminate_tuner_falls_back_to_normalized_scan_when_dict_lookup_misses(c
     release_hw_mock = AsyncMock(return_value=True)
 
     monkeypatch.setattr(tuner_api.capture_pipeline, "get_active_capture_by_channel", AsyncMock(return_value=None))
-    monkeypatch.setattr(
-        tuner_api.capture_pipeline, "list_active_captures", AsyncMock(return_value=[fake_capture])
-    )
+    monkeypatch.setattr(tuner_api.capture_pipeline, "list_active_captures", AsyncMock(return_value=[fake_capture]))
     monkeypatch.setattr(tuner_api.capture_pipeline, "stop_capture", stop_capture_mock)
     monkeypatch.setattr(tuner_api.tuner_allocator, "release_tuner", release_tuner_mock)
     monkeypatch.setattr(tuner_api.hdhomerun_client, "release_hardware_tuner", release_hw_mock)
@@ -673,9 +675,7 @@ def test_terminate_tuner_kills_a_durable_orphan_pid_surviving_a_restart(client, 
         assert rec["status"] == "failed"  # the fake file never actually grew past the min-bytes threshold
 
         with db._connect() as conn:
-            row = conn.execute(
-                "SELECT status FROM scheduled_recordings WHERE id = 'sched_orphan_alive'"
-            ).fetchone()
+            row = conn.execute("SELECT status FROM scheduled_recordings WHERE id = 'sched_orphan_alive'").fetchone()
             assert row[0] == "failed"
     finally:
         proc.kill()

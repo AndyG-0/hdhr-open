@@ -166,7 +166,6 @@ def _load_commercial_segments(recording_id: str, local_path: Path | None) -> lis
     return segments
 
 
-
 _TS_PACKET_SIZE = 188
 
 
@@ -464,9 +463,7 @@ async def stream_recording_hls(
     see the matching comment on `api/streaming.py`'s `stream_channel_hls`.
     """
     settings = await get_hdhomerun_settings()
-    active_capture = (
-        await capture_pipeline.get_active_capture(body.recording_id) if body.recording_id else None
-    )
+    active_capture = await capture_pipeline.get_active_capture(body.recording_id) if body.recording_id else None
     target_url = await asyncio.to_thread(
         _resolve_target_media_url, settings, body.url, body.recording_id, body.provider
     )
@@ -627,15 +624,11 @@ async def recording_detail(
 
     if record_end is None or record_end > time.time():
         if recording_id not in _probe_cache_in_progress:
-            target_url = await asyncio.to_thread(
-                _resolve_target_media_url, settings, url, recording_id, provider
-            )
+            target_url = await asyncio.to_thread(_resolve_target_media_url, settings, url, recording_id, provider)
             result = await media_probe.probe_in_progress(target_url)
             if result is not None:
                 _probe_cache_in_progress_set(recording_id, result)
-        cached = dict(
-            _probe_cache_in_progress.get(recording_id, {"video": None, "audio": [], "has_captions": False})
-        )
+        cached = dict(_probe_cache_in_progress.get(recording_id, {"video": None, "audio": [], "has_captions": False}))
         # The ffprobe-based has_captions guess above is a one-shot check
         # cached for the life of the recording, and only looks at the first
         # 30s of the file - it can easily fire before the live-caption

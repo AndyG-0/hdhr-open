@@ -147,8 +147,8 @@ public struct TVProgramDetailModal: View {
                                 .font(.headline)
                                 .foregroundColor(Theme.textSecondary)
 
-                            if let airDate = airing.originalAirdate, !airDate.isEmpty {
-                                Text("Original Air Date: \(airDate)")
+                            if let airDate = airing.airDateLabel {
+                                Text(airDate)
                                     .font(.subheadline)
                                     .foregroundColor(.secondary)
                             }

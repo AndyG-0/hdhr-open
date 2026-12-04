@@ -4,6 +4,7 @@
 // run on different hosts without a rebuild.
 import { PUBLIC_API_BASE_URL } from '$app/env/public';
 import { logger } from '#lib/logger.ts';
+import type { RuleSource } from '#lib/rule-source.ts';
 
 export interface AppSettings {
 	timezone: string;
@@ -191,6 +192,8 @@ export interface HDHomeRunRecordingRule {
 	// Sports auto-record: the game, where Title doesn't tell, and why it isn't scheduled (yet).
 	DisplayTitle?: string;
 	SportsGuideState?: 'waiting_for_guide' | 'not_on_channel';
+	// The team (or "Top 25 · league") a sports game rule was made for.
+	SportsTeam?: string;
 }
 
 /** An airing the built-in DVR's rules are going to record, or that was skipped. */
@@ -206,6 +209,8 @@ export interface ScheduledAiring {
 	record_start: number;
 	record_end: number;
 	status: 'scheduled' | 'in_progress' | 'cancelled';
+	rule_title?: string | null;
+	rule_source?: RuleSource | null;
 }
 
 export interface RecordingRuleOptions {
@@ -451,6 +456,9 @@ export interface HDHomeRunRecording extends ProgramArtworkSource {
 	status?: string;
 	// Built-in DVR only: never deleted automatically.
 	protected?: boolean;
+	// Built-in DVR only: the rule that recorded it, kept after the rule is gone.
+	rule_title?: string | null;
+	rule_source?: RuleSource | null;
 }
 
 export interface HDHomeRunRecordingDuplicateGroup {

@@ -454,9 +454,7 @@ async def test_schedule_recording_dispatch_only_calls_preview(tmp_db, monkeypatc
 
     monkeypatch.setattr(registry.TOOL_REGISTRY["schedule_recording"], "execute", spy_execute)
 
-    result = await registry.dispatch(
-        "schedule_recording", {"channel": "5.1", "series_id": "auto"}, ai_settings=ENABLED
-    )
+    result = await registry.dispatch("schedule_recording", {"channel": "5.1", "series_id": "auto"}, ai_settings=ENABLED)
 
     assert result.kind == "action_preview"
     assert result.action_id is not None

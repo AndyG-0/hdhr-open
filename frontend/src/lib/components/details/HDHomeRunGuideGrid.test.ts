@@ -166,6 +166,47 @@ describe('HDHomeRunGuideGrid.svelte', () => {
 		expect(screen.queryByText(/Celebrity guests and gossip/i)).not.toBeInTheDocument();
 	});
 
+	function gridProps(fullGuide: HDHomeRunFullGuideChannel[] | null) {
+		return {
+			channels: [mockChannel],
+			fullGuide,
+			recordingRules: [],
+			pendingRuleIds: new Set<string>(),
+			favoriteChannels: new Set<string>(),
+			savingFavorite: false,
+			recordingLoading: null,
+			officialDvrActive: false,
+			onWatch: vi.fn(),
+			onRecordEpisode: vi.fn(),
+			onRecordSeries: vi.fn(),
+			onCancelRule: vi.fn(),
+			onToggleFavorite: vi.fn(),
+		};
+	}
+
+	function nowLinePx(container: HTMLElement): number {
+		const style = container.querySelector('.channel-track .now-line')?.getAttribute('style') ?? '';
+		return Number(/left:\s*([\d.]+)px/.exec(style)?.[1]);
+	}
+
+	it('opens on now while the guide is still loading', () => {
+		const { container } = render(HDHomeRunGuideGrid, { props: gridProps(null) });
+
+		const body = container.querySelector('.pane-body') as HTMLElement;
+		expect(body.scrollLeft).toBeGreaterThan(0);
+		expect(body.scrollLeft).toBeCloseTo(nowLinePx(container) - 60, 0);
+	});
+
+	it('stays on now when the guide arrives', async () => {
+		const { container, rerender } = render(HDHomeRunGuideGrid, { props: gridProps(null) });
+		const body = container.querySelector('.pane-body') as HTMLElement;
+		const before = nowLinePx(container) - body.scrollLeft;
+
+		await rerender(gridProps(mockFullGuide));
+
+		expect(nowLinePx(container) - body.scrollLeft).toBeCloseTo(before, 0);
+	});
+
 	it('positions the now-line inside every channel row, not just the header', () => {
 		const { container } = render(HDHomeRunGuideGrid, {
 			props: {

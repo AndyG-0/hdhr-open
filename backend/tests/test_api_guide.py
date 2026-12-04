@@ -33,7 +33,6 @@ def admin_client():
     return TestClient(app)
 
 
-
 def _configure_tuner(tmp_db):
     save_network_integration("hdhomerun", "hdhomerun", "HDHomeRun", {"tuner_host": "hdhomerun.local", "tuner_port": 80})
 
@@ -562,6 +561,7 @@ def test_get_xmltv_feed_channels(admin_client, tmp_db, monkeypatch):
         "</tv>"
     )
     from xml.etree import ElementTree
+
     root = ElementTree.fromstring(xml_data)
     monkeypatch.setattr(guide_api.xmltv, "_fetch_xmltv_root", AsyncMock(return_value=root))
 
@@ -604,15 +604,17 @@ def test_get_xmltv_stats_with_data(client, tmp_db):
     db.upsert_channel("ch1", "4.1", "WNBC", True)
     db.upsert_xmltv_channel_map("ch1", "I4.1.wnbc.com", "WNBC")
     db.save_guide_provider_state("xmltv", "2026-08-22T10:00:00+00:00", '{"channels_in_feed": 25}')
-    db.upsert_guide_programs([
-        {
-            "channel_id": "ch1",
-            "source_provider": "xmltv",
-            "title": "Morning News",
-            "start_ts": 1787300000.0,
-            "end_ts": 1787472800.0,
-        }
-    ])
+    db.upsert_guide_programs(
+        [
+            {
+                "channel_id": "ch1",
+                "source_provider": "xmltv",
+                "title": "Morning News",
+                "start_ts": 1787300000.0,
+                "end_ts": 1787472800.0,
+            }
+        ]
+    )
 
     response = client.get("/api/guide/xmltv/stats")
     assert response.status_code == 200
@@ -631,7 +633,7 @@ def test_get_xmltv_stats_with_data(client, tmp_db):
 def test_reload_xmltv_success(admin_client, tmp_db, monkeypatch):
     save_network_integration("xmltv", "xmltv", "XMLTV", {"url": "http://example.com/feed.xml"})
     db.upsert_channel("ch1", "4.1", "WNBC", True)
-    
+
     xml_data = (
         "<tv>"
         '  <channel id="4.1">'
@@ -643,6 +645,7 @@ def test_reload_xmltv_success(admin_client, tmp_db, monkeypatch):
         "</tv>"
     )
     from xml.etree import ElementTree
+
     root = ElementTree.fromstring(xml_data)
     monkeypatch.setattr(guide_api.xmltv, "_fetch_xmltv_root", AsyncMock(return_value=root))
 
@@ -825,6 +828,3 @@ def test_get_guide_refresh_invalidates_cache(client, tmp_db):
 
     second = client.get("/api/guide", params={"start": now - 3600, "end": now + 3600})
     assert [a["title"] for a in second.json()[0]["airings"]] == ["Updated Show"]
-
-
-

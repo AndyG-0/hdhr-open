@@ -32,4 +32,10 @@ describe('RecordingRuleList.svelte', () => {
 		renderList({ DateTimeOnly: at(year + 1) });
 		expect(screen.getByText(new RegExp(String(year + 1)))).toBeTruthy();
 	});
+
+	it('says which team a game rule is for', () => {
+		renderList({ DateTimeOnly: 1_900_000_000, SportsTeam: 'Arizona Cardinals' });
+		expect(screen.getByText('Game · Arizona Cardinals')).toBeTruthy();
+		expect(screen.queryByText('Single Episode')).toBeNull();
+	});
 });

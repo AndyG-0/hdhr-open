@@ -562,9 +562,7 @@ async def test_run_live_caption_process_once_uses_channel_flag_and_output_path(m
     monkeypatch.setattr(captions_live, "pump_tail_follow", fake_pump)
 
     task = asyncio.create_task(
-        captions_live._run_live_caption_process_once(
-            tmp_path / "capture.ts", output_path, lambda: True, None, 2
-        )
+        captions_live._run_live_caption_process_once(tmp_path / "capture.ts", output_path, lambda: True, None, 2)
     )
     await asyncio.sleep(0.01)
 

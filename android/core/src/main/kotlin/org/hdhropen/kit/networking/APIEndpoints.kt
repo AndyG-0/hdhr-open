@@ -4,7 +4,10 @@ import java.net.URLEncoder
 
 object APIEndpoints {
     fun guideChannels(): String = "/api/guide/channels"
-    fun guide(): String = "/api/guide"
+    fun guide(start: Double? = null, end: Double? = null): String {
+        val query = listOfNotNull(start?.let { "start=${it.toLong()}" }, end?.let { "end=${it.toLong()}" })
+        return if (query.isEmpty()) "/api/guide" else "/api/guide?${query.joinToString("&")}"
+    }
     fun refreshGuide(): String = "/api/guide/refresh"
 
     fun discovery(): String = "/api/discovery"

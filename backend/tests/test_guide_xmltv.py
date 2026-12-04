@@ -306,6 +306,7 @@ async def test_refresh_leaves_existing_data_when_fetch_fails(tmp_db, monkeypatch
 
 def test_parse_xmltv_time_supports_various_formats():
     from zoneinfo import ZoneInfo
+
     tz_chicago = ZoneInfo("America/Chicago")
 
     # 14 digits with +HH:MM
@@ -415,8 +416,6 @@ async def test_refresh_parses_audio_subtitles_and_subtitle(tmp_db, monkeypatch):
     assert rows[0]["has_subtitles"] == 1
     assert rows[0]["is_new"] == 1
     assert rows[0]["category"] == "news"
-
-
 
 
 # --- fetching the feed -----------------------------------------------------

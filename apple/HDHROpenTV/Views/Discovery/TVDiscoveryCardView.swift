@@ -79,6 +79,13 @@ public struct TVDiscoveryCardView: View {
                             .lineLimit(1)
                     }
 
+                    if let airDate = airing.discoveryAirDateLabel() {
+                        Text(airDate)
+                            .font(.caption)
+                            .foregroundColor(Theme.textSecondary)
+                            .lineLimit(1)
+                    }
+
                     if let badgeLabel = sourceBadgeLabel {
                         Text(badgeLabel)
                             .font(.caption2.bold())

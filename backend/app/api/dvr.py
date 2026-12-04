@@ -138,6 +138,8 @@ def _format_builtin_recording(r: dict[str, Any]) -> dict[str, Any]:
         "status": r.get("status", "completed"),
         "provider": "builtin",
         "protected": bool(r.get("protected")),
+        "rule_title": r.get("rule_title"),
+        "rule_source": r.get("rule_source"),
     }
 
 
@@ -179,9 +181,7 @@ async def _gather_recordings(*, search: str | None, limit: int | None, offset: i
         # The official-DVR source below is fetched whole over HTTP and
         # filtered in Python regardless, so the builtin side only needs to
         # out-fetch as far as this page goes, not the whole table.
-        builtin_rows = await asyncio.to_thread(
-            db.search_recordings, search=search, limit=offset + limit, offset=0
-        )
+        builtin_rows = await asyncio.to_thread(db.search_recordings, search=search, limit=offset + limit, offset=0)
     elif limit is not None:
         builtin_rows = await asyncio.to_thread(db.search_recordings, search=search, limit=limit, offset=offset)
     else:

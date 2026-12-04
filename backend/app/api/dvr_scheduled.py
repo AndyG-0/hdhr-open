@@ -13,7 +13,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict
 
 from app.async_utils import run_in_background
-from app.dvr.builtin import rule_expander
+from app.dvr.builtin import rule_expander, rule_source
 from app.storage import db
 
 router = APIRouter()
@@ -30,6 +30,8 @@ class UpdateScheduledRequest(BaseModel):
 def _list_upcoming() -> list[dict[str, Any]]:
     now = time.time()
     number_by_id = {c["id"]: c["channel_number"] for c in db.list_channels(True)}
+    upcoming = [s for s in db.list_scheduled_recordings() if s["status"] in _UPCOMING_STATUSES and s["end_ts"] > now]
+    rules = rule_source.describe_rules({s["rule_id"] for s in upcoming if s.get("rule_id")})
     return [
         {
             "id": s["id"],
@@ -43,9 +45,10 @@ def _list_upcoming() -> list[dict[str, Any]]:
             "record_start": s["start_ts"],
             "record_end": s["end_ts"],
             "status": s["status"],
+            "rule_title": rules.get(s.get("rule_id") or "", {}).get("rule_title"),
+            "rule_source": rules.get(s.get("rule_id") or "", {}).get("rule_source"),
         }
-        for s in db.list_scheduled_recordings()
-        if s["status"] in _UPCOMING_STATUSES and s["end_ts"] > now
+        for s in upcoming
     ]
 
 

@@ -139,9 +139,7 @@ class TunerAllocator:
                 del self._channel_owners[channel]
                 logger.info("Released last token for channel %s (token %s); tuner now free", channel, token)
                 return True
-            logger.info(
-                "Released token %s for channel %s (remaining attached tokens: %d)", token, channel, len(owners)
-            )
+            logger.info("Released token %s for channel %s (remaining attached tokens: %d)", token, channel, len(owners))
             return False
 
     async def release_channel(self, channel_number: str) -> None:

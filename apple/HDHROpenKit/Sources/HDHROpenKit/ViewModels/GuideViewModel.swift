@@ -31,14 +31,16 @@ public final class GuideViewModel: ObservableObject {
         guard !isLoading else { return }
         isLoading = true
         error = nil
-        defer { isLoading = false }
 
         async let channelsTask = loadChannels()
-        async let guideTask = loadGuide()
+        async let guideTask = loadGuideNearNow()
         async let favoritesTask = loadFavorites()
         async let rulesTask = loadRules()
 
         _ = await (channelsTask, guideTask, favoritesTask, rulesTask)
+        // The grid can show (and scroll to now) once the hours around now are in.
+        isLoading = false
+        await loadFullGuide()
     }
 
     public func loadChannels() async {
@@ -52,13 +54,29 @@ public final class GuideViewModel: ObservableObject {
         }
     }
 
+    /// The full guide is slow to fetch, so the hours around now come first.
+    /// Until they do, each row only knows its current and next show, and the
+    /// shows before them look missing.
     public func loadGuide() async {
+        await loadGuideNearNow()
+        await loadFullGuide()
+    }
+
+    private func loadGuideNearNow() async {
+        let now = Date().timeIntervalSince1970
+        await fetchGuide(start: now - 6 * 3600, end: now + 6 * 3600)
+    }
+
+    private func loadFullGuide() async {
+        let now = Date().timeIntervalSince1970
+        await fetchGuide(start: now - 6 * 3600, end: now + 48 * 3600)
+    }
+
+    private func fetchGuide(start: TimeInterval, end: TimeInterval) async {
         do {
-            let now = Date().timeIntervalSince1970
-            let guide = try await apiClient.getGuide(start: now - 6 * 3600, end: now + 48 * 3600)
-            fullGuide = guide
+            fullGuide = try await apiClient.getGuide(start: start, end: end)
         } catch {
-            Log.general.warning("Failed to load full guide: \(error.localizedDescription)")
+            Log.general.warning("Failed to load guide: \(error.localizedDescription)")
         }
     }
 

@@ -126,8 +126,8 @@ public struct iOSProgramDetailSheet: View {
                             .font(.subheadline)
                             .foregroundColor(.secondary)
 
-                        if let airDate = airing.originalAirdate, !airDate.isEmpty {
-                            Text("Original Air Date: \(airDate)")
+                        if let airDate = airing.airDateLabel {
+                            Text(airDate)
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }

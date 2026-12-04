@@ -10,6 +10,7 @@ public struct iOSRecordingDetailSheet: View {
 
     @State private var isSavingProtection = false
     @State private var protectionError: String?
+    @State private var recordingToDelete: HDHomeRunRecording?
 
     public init(recording: HDHomeRunRecording) {
         self.recording = recording
@@ -81,6 +82,18 @@ public struct iOSRecordingDetailSheet: View {
                                 .foregroundColor(.secondary)
                         }
 
+                        if let airDate = recording.airDateLabel() {
+                            Text(airDate)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+
+                        if let ruleLabel = recording.ruleLabel {
+                            Text(ruleLabel)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+
                         HStack(spacing: 12) {
                             if let des = recording.episodeDesignation {
                                 Text(des)
@@ -127,8 +140,7 @@ public struct iOSRecordingDetailSheet: View {
 
                         if !recording.isHDHomeRunNative {
                             Button(role: .destructive, action: {
-                                dismiss()
-                                Task { try? await recordingsViewModel.deleteRecording(recording) }
+                                recordingToDelete = recording
                             }) {
                                 Label("Delete Recording", systemImage: "trash")
                                     .frame(maxWidth: .infinity)
@@ -139,6 +151,10 @@ public struct iOSRecordingDetailSheet: View {
                     }
                 }
                 .padding(20)
+            }
+            .deleteRecordingConfirmation(for: $recordingToDelete) { recording in
+                dismiss()
+                Task { try? await recordingsViewModel.deleteRecording(recording) }
             }
             .navigationTitle("Recording Info")
             .navigationBarTitleDisplayMode(.inline)

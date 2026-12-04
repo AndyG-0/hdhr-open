@@ -1,5 +1,6 @@
 package org.hdhropen.app.ui.screens.guide
 
+import org.hdhropen.kit.utilities.airDateLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -237,11 +238,11 @@ fun ProgramDetailBottomSheet(
             )
 
             // Original Air Date
-            val origAirDate = airing.originalAirdate
-            if (!origAirDate.isNullOrEmpty()) {
+            val origAirDate = airing.airDateLabel()
+            if (origAirDate != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Original Air Date: $origAirDate",
+                    text = origAirDate,
                     style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.extendedColors.textMuted)
                 )
             }

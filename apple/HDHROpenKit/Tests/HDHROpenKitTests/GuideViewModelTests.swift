@@ -95,6 +95,19 @@ final class GuideViewModelTests: XCTestCase {
         XCTAssertEqual(vm.fullGuide.first?.airings.first?.title, "Show")
     }
 
+    func testLoadGuideFetchesTheHoursAroundNowBeforeTheRest() async {
+        MockURLProtocol.handlers["/api/guide"] = (Data("""
+        [{"channel_number": "4.1", "channel_name": "A", "airings": [{"title": "Show", "start": 1700000000, "end": 1700003600}]}]
+        """.utf8), 200)
+        MockURLProtocol.resetLog()
+
+        let vm = makeViewModel()
+        await vm.loadGuide()
+
+        XCTAssertEqual(MockURLProtocol.requestLog.filter { $0.hasSuffix("/api/guide") }.count, 2)
+        XCTAssertEqual(vm.fullGuide.count, 1)
+    }
+
     func testLoadGuideFailureIsSilent() async {
         MockURLProtocol.handlers["/api/guide"] = (Data("{\"detail\":\"boom\"}".utf8), 500)
 

@@ -108,16 +108,18 @@ def test_migration_1_allows_multi_provider_coexistence(tmp_path, monkeypatch):
         assert version == len(db._MIGRATIONS)
 
     # Verify both providers can now exist for same channel and start_ts
-    db.upsert_guide_programs([
-        {
-            "id": "p2",
-            "channel_id": "c1",
-            "source_provider": "xmltv",
-            "title": "XMLTV Show",
-            "start_ts": 1000.0,
-            "end_ts": 2000.0,
-        }
-    ])
+    db.upsert_guide_programs(
+        [
+            {
+                "id": "p2",
+                "channel_id": "c1",
+                "source_provider": "xmltv",
+                "title": "XMLTV Show",
+                "start_ts": 1000.0,
+                "end_ts": 2000.0,
+            }
+        ]
+    )
 
     programs = db.list_guide_programs(["c1"], 0, 5000)
     assert len(programs) == 2
@@ -516,3 +518,46 @@ def test_migration_26_adds_guide_state(tmp_path, monkeypatch):
 
     with sqlite3.connect(test_db) as conn:
         assert "guide_state" in {row[1] for row in conn.execute("PRAGMA table_info(sports_tracked_events)")}
+
+
+def test_migration_27_records_which_rule_made_each_recording(tmp_path, monkeypatch):
+    test_db = tmp_path / "migration27_test.db"
+    monkeypatch.setattr(db, "DB_PATH", test_db)
+    db.init_db()
+    with sqlite3.connect(test_db) as conn:
+        conn.executescript(
+            "ALTER TABLE recordings DROP COLUMN rule_id; ALTER TABLE recordings DROP COLUMN rule_title; "
+            "ALTER TABLE recordings DROP COLUMN rule_source; PRAGMA user_version = 26;"
+        )
+    db.create_recording_rule({"id": "rule_series", "provider": "builtin", "type": "series", "title": "Jeopardy!"})
+    db.create_recording_rule({"id": "rule_game", "provider": "builtin", "type": "single", "title": "NFL Football"})
+    db.create_sports_favorite({"id": "fav_1", "league": "nfl", "team_display_name": "Arizona Cardinals"})
+    db.upsert_tracked_event(
+        {
+            "espn_event_id": "e1",
+            "favorite_id": "fav_1",
+            "recording_rule_id": "rule_game",
+            "league": "nfl",
+            "start_ts": 1,
+        }
+    )
+    with sqlite3.connect(test_db) as conn:
+        for sched_id, rule_id in (("s1", "rule_series"), ("s2", "rule_game"), ("s3", "rule_gone")):
+            conn.execute(
+                "INSERT INTO scheduled_recordings (id, rule_id, channel_id, title, start_ts, end_ts, status) "
+                "VALUES (?, ?, '4.1', 'x', 0, 1, 'completed')",
+                (sched_id, rule_id),
+            )
+            conn.execute(
+                "INSERT INTO recordings (id, scheduled_recording_id, title, channel_id, channel_name_snapshot, "
+                "start_ts, end_ts, file_path, status) VALUES (?, ?, 'x', '4.1', 'K', 0, 1, '/x', 'completed')",
+                (f"rec_{sched_id}", sched_id),
+            )
+
+    db.init_db()
+
+    with sqlite3.connect(test_db) as conn:
+        rows = {r[0]: r[1:] for r in conn.execute("SELECT id, rule_id, rule_title, rule_source FROM recordings")}
+    assert rows["rec_s1"] == ("rule_series", "Jeopardy!", "series")
+    assert rows["rec_s2"] == ("rule_game", "Arizona Cardinals", "sports_team")
+    assert rows["rec_s3"] == (None, None, None)

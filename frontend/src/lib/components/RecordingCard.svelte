@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { HDHomeRunRecording } from '#lib/api.ts';
 	import ProgramArtwork from '#lib/components/ProgramArtwork.svelte';
+	import { formatAirDate } from '#lib/air-date.ts';
+	import { ruleSourceLabel } from '#lib/rule-source.ts';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -25,6 +27,17 @@
 		onDelete,
 		deleting,
 	}: Props = $props();
+
+	const ruleLabel = $derived(ruleSourceLabel($_, recording.rule_source, recording.rule_title));
+
+	const airDateLabel = $derived.by(() => {
+		const isMovie = getCategoryType(recording) === 'movies';
+		const text = formatAirDate(recording.original_air_date, isMovie);
+		if (!text) return null;
+		return isMovie
+			? $_('hdhomerun.detail.released', { values: { year: text } })
+			: $_('hdhomerun.detail.original_air_date', { values: { date: text } });
+	});
 
 	function formatBytes(bytes: number | null | undefined): string {
 		if (bytes === null || bytes === undefined) return get(_)('common.unknown');
@@ -191,6 +204,8 @@
 			</div>
 			<span class="rec-title">{recording.title}</span>
 			{#if recording.episode_title}<span class="rec-sub">{recording.episode_title}</span>{/if}
+			{#if airDateLabel}<span class="rec-airdate">{airDateLabel}</span>{/if}
+			{#if ruleLabel}<span class="rec-rule">{ruleLabel}</span>{/if}
 			{#if recording.synopsis}<p class="rec-synopsis">{recording.synopsis}</p>{/if}
 			<div class="rec-meta">
 				{#if recording.channel_name || recording.channel_number}
@@ -231,6 +246,8 @@
 		<div class="rec-info">
 			<span class="rec-title">{recording.title}</span>
 			{#if recording.episode_title}<span class="rec-sub">{recording.episode_title}</span>{/if}
+			{#if airDateLabel}<span class="rec-airdate">{airDateLabel}</span>{/if}
+			{#if ruleLabel}<span class="rec-rule">{ruleLabel}</span>{/if}
 			{#if recording.synopsis}<p class="rec-synopsis">{recording.synopsis}</p>{/if}
 			<div class="rec-meta">
 				<span class="rec-server-badge {recording.provider ?? 'builtin'}">
@@ -396,6 +413,12 @@
 	}
 
 	.rec-sub {
+		font-size: 0.8rem;
+		color: var(--color-text-muted);
+	}
+
+	.rec-airdate,
+	.rec-rule {
 		font-size: 0.8rem;
 		color: var(--color-text-muted);
 	}

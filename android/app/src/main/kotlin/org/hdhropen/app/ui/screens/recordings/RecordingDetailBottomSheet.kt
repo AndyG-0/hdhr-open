@@ -25,6 +25,8 @@ import kotlinx.coroutines.launch
 import org.hdhropen.app.ui.theme.*
 import org.hdhropen.kit.models.HDHomeRunRecording
 import org.hdhropen.kit.networking.APIError
+import org.hdhropen.kit.utilities.airDateLabel
+import org.hdhropen.kit.utilities.ruleLabel
 import org.hdhropen.kit.viewmodels.RecordingsViewModel
 
 @Composable
@@ -73,6 +75,29 @@ fun RecordingDetailBottomSheet(
     onPlay: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
+    var confirmingDelete by remember { mutableStateOf(false) }
+
+    if (confirmingDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmingDelete = false },
+            title = { Text("Delete recording?") },
+            text = { Text(recording.deleteConfirmationMessage) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmingDelete = false
+                    coroutineScope.launch {
+                        recordingsViewModel.deleteRecording(recording)
+                        onDismiss()
+                    }
+                }) {
+                    Text("Delete", color = RedLive)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingDelete = false }) { Text("Keep") }
+            }
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -101,6 +126,22 @@ fun RecordingDetailBottomSheet(
                 Text(
                     text = epStr,
                     style = MaterialTheme.typography.bodyMedium.copy(color = YellowAccent)
+                )
+            }
+
+            recording.airDateLabel()?.let { airDate ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = airDate,
+                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                )
+            }
+
+            recording.ruleLabel()?.let { ruleLabel ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = ruleLabel,
+                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
                 )
             }
 
@@ -166,12 +207,7 @@ fun RecordingDetailBottomSheet(
 
                 // Delete Action Button
                 OutlinedButton(
-                    onClick = {
-                        coroutineScope.launch {
-                            recordingsViewModel.deleteRecording(recording)
-                            onDismiss()
-                        }
-                    },
+                    onClick = { confirmingDelete = true },
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = RedLive)

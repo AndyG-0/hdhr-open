@@ -25,9 +25,7 @@ async def get_trim_status(recording_id: str):
 
 @router.post("/recordings/{recording_id}/trim", status_code=202)
 async def start_trim(recording_id: str, body: TrimRequest):
-    await trim.start(
-        recording_id, body.start_seconds, body.end_seconds, dvr_streaming.invalidate_recording_cache
-    )
+    await trim.start(recording_id, body.start_seconds, body.end_seconds, dvr_streaming.invalidate_recording_cache)
     return await trim.status(recording_id)
 
 

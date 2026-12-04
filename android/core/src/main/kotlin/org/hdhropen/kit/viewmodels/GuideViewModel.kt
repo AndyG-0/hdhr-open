@@ -58,14 +58,16 @@ class GuideViewModel(
 
             try {
                 val channelsDef = async { loadChannels() }
-                val guideDef = async { loadGuide() }
+                val guideDef = async { loadGuideNearNow() }
                 val favsDef = async { loadFavorites() }
                 val rulesDef = async { loadRules() }
 
                 awaitAll(channelsDef, guideDef, favsDef, rulesDef)
             } finally {
+                // The grid can show (and scroll to now) once the hours around now are in.
                 _isLoading.value = false
             }
+            loadFullGuide()
         }
     }
 
@@ -80,12 +82,28 @@ class GuideViewModel(
         }
     }
 
+    /**
+     * The full guide is slow to fetch, so the hours around now come first. Until
+     * they do, each row only knows its current and next show, and the shows
+     * before them look missing.
+     */
     suspend fun loadGuide() {
+        loadGuideNearNow()
+        loadFullGuide()
+    }
+
+    private suspend fun loadGuideNearNow() {
+        val now = System.currentTimeMillis() / 1000.0
+        fetchGuide(now - NEAR_NOW_SECONDS, now + NEAR_NOW_SECONDS)
+    }
+
+    private suspend fun loadFullGuide() = fetchGuide(null, null)
+
+    private suspend fun fetchGuide(start: Double?, end: Double?) {
         try {
-            val guide = apiClient.getGuide()
-            _fullGuide.value = guide
+            _fullGuide.value = apiClient.getGuide(start, end)
         } catch (e: Exception) {
-            Log.general.warning("Failed to load full guide: ${e.localizedMessage}")
+            Log.general.warning("Failed to load guide: ${e.localizedMessage}")
         }
     }
 
@@ -228,5 +246,9 @@ class GuideViewModel(
             return list
         }
         return emptyList()
+    }
+
+    private companion object {
+        const val NEAR_NOW_SECONDS = 6 * 3600.0
     }
 }

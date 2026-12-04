@@ -19,7 +19,11 @@ data class ScheduledAiring(
     @SerialName("channel_number")
     val channelNumber: String,
     val start: Double,
-    val status: String
+    val status: String,
+    @SerialName("rule_title")
+    val ruleTitle: String? = null,
+    @SerialName("rule_source")
+    val ruleSource: String? = null
 ) {
     val isInProgress: Boolean get() = status == "in_progress"
     val isSkipped: Boolean get() = status == "cancelled"

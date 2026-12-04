@@ -348,7 +348,7 @@ def _status_of(event: dict[str, Any]) -> str | None:
 async def get_game_status(
     leagues: Sequence[str], team_a: str, team_b: str, start_ts: float, end_ts: float
 ) -> str | None:
-    """"live", "finished" or "cancelled" for the game a recording from
+    """ "live", "finished" or "cancelled" for the game a recording from
     `start_ts` to `end_ts` is of, or None if it can't be told.
 
     Both team names must match exactly (as a place, a nickname, or both), and

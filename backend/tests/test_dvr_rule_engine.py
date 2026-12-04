@@ -14,9 +14,7 @@ async def test_create_rule_with_fallback_returns_none_when_preferred_engine_acce
     happened, so the function must report that with a None reason - the
     thin dvr_rules.create_recording_rule route relies on this to decide
     whether to set the X-DVR-Fallback response headers at all."""
-    mock_add = AsyncMock(
-        return_value=[{"RecordingRuleID": "off_1", "SeriesID": "SH123", "Provider": "hdhomerun"}]
-    )
+    mock_add = AsyncMock(return_value=[{"RecordingRuleID": "off_1", "SeriesID": "SH123", "Provider": "hdhomerun"}])
     monkeypatch.setattr(hdhomerun_client, "add_recording_rule", mock_add)
 
     payload = RecordingRuleCreateRequest(series_id="SH123", channel="4.1", date_time=1725465600)

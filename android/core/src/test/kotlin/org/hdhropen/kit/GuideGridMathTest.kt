@@ -9,6 +9,20 @@ import org.junit.Test
 class GuideGridMathTest {
 
     @Test
+    fun windowStartsSixHoursBackWhetherOrNotTheGuideHasLoaded() {
+        val now = 1_800_000.0 // half-hour aligned
+        val shortGuide = listOf(
+            HDHomeRunFullGuideChannel(
+                channelNumber = "1.1",
+                channelName = "Channel 1",
+                airings = listOf(HDHomeRunGuideEntry(title = "Show", start = now - 3600.0, end = now + 3600.0))
+            )
+        )
+        assertEquals(now - 6 * 3600.0, GuideGridMath.windowBounds(now, emptyList()).first, 0.0)
+        assertEquals(now - 6 * 3600.0, GuideGridMath.windowBounds(now, shortGuide).first, 0.0)
+    }
+
+    @Test
     fun testGuideGridMathCalculations() {
         val now = 1700000000.0 // arbitrary epoch seconds
 

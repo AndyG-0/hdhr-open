@@ -22,8 +22,10 @@ function airing(start: number, end: number, title = 'Show'): HDHomeRunGuideEntry
 afterEach(() => vi.useRealTimers());
 
 describe('computeWindowBounds', () => {
-	it('covers two hours back and four ahead without a guide', () => {
-		expect(computeWindowBounds(null, NOW)).toEqual({ start: NOW - 2 * HOUR, end: NOW + 4 * HOUR });
+	it('starts six hours back while the guide loads, where it will start once loaded', () => {
+		expect(computeWindowBounds(null, NOW)).toEqual({ start: NOW - 6 * HOUR, end: NOW + 4 * HOUR });
+		const shortGuide = [{ channel_number: '4.1', airings: [airing(NOW - HOUR, NOW + HOUR)] }];
+		expect(computeWindowBounds(shortGuide as never, NOW).start).toBe(NOW - 6 * HOUR);
 	});
 
 	it('goes back at most six hours, and as far ahead as the guide does', () => {

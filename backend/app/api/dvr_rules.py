@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Response
 from app.async_utils import run_in_background
 from app.config import resolve_dvr_server_priority
 from app.dvr import rule_engine
+from app.dvr.builtin import rule_source
 from app.dvr.builtin.rule_expander import expand_rules, remove_rule, update_rule
 from app.dvr.builtin.sports_autorecord import placeholder_title
 from app.dvr.builtin.sports_guide_match import NOT_ON_CHANNEL, WAITING_FOR_GUIDE, is_generic_game_title
@@ -82,7 +83,7 @@ async def _move_watch_to_builtin(rule: dict[str, Any], payload: RecordingRuleUpd
     await _remove_local_rule(rule)
 
 
-def _sports_fields(rule: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
+def _sports_fields(rule: dict[str, Any], event: dict[str, Any], favorites: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """What a sports auto-record rule's own title doesn't tell: which game it
     is for, and whether the guide lists it."""
     title = rule.get("title") or ""
@@ -92,10 +93,17 @@ def _sports_fields(rule: dict[str, Any], event: dict[str, Any]) -> dict[str, Any
         fields["DisplayTitle"] = event["matchup_title"]
     if event.get("guide_state") in (WAITING_FOR_GUIDE, NOT_ON_CHANNEL):
         fields["SportsGuideState"] = event["guide_state"]
+    described = rule_source.describe(rule, event, favorites.get(event.get("favorite_id") or ""))
+    if described["rule_source"] in ("sports_team", "sports_top25"):
+        fields["SportsTeam"] = described["rule_title"]
     return fields
 
 
-def _format_local_rule(rule: dict[str, Any], event: dict[str, Any] | None = None) -> dict[str, Any]:
+def _format_local_rule(
+    rule: dict[str, Any],
+    event: dict[str, Any] | None = None,
+    favorites: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """Formats a `recording_rules` row (provider "builtin" or
     "hdhomerun_series_watch" - both are local SQLite rows, just owned by
     different engines) into the same shape official HDHomeRun DVR rules use.
@@ -132,7 +140,7 @@ def _format_local_rule(rule: dict[str, Any], event: dict[str, Any] | None = None
         "provider": rule.get("provider") or "builtin",
         "Paused": paused,
         "paused": paused,
-        **(_sports_fields(rule, event) if event else {}),
+        **(_sports_fields(rule, event, favorites or {}) if event else {}),
     }
 
 
@@ -144,8 +152,9 @@ async def list_recording_rules():
     # 1. Builtin recording rules from SQLite
     builtin_rules = await asyncio.to_thread(db.list_recording_rules, "builtin")
     events_by_rule = {e["recording_rule_id"]: e for e in await asyncio.to_thread(db.list_tracked_events)}
+    favorites = {f["id"]: f for f in await asyncio.to_thread(db.list_sports_favorites)} if events_by_rule else {}
     for rule in builtin_rules:
-        results.append(_format_local_rule(rule, events_by_rule.get(rule["id"])))
+        results.append(_format_local_rule(rule, events_by_rule.get(rule["id"]), favorites))
 
     # 2. Free-tier "series watch" intents tracked locally because the
     # official engine's auto-record API doesn't work for this account (see
@@ -254,9 +263,7 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
             if rule.get("provider") != "hdhomerun_series_watch" and not hdhomerun_series_watch.is_enabled():
                 raise HTTPException(status_code=400, detail=hdhomerun_series_watch.FREE_TIER_SERIES_DISABLED_DETAIL)
             if not series_id or series_id == "auto":
-                raise HTTPException(
-                    status_code=400, detail="Could not resolve a SiliconDust SeriesID for this show"
-                )
+                raise HTTPException(status_code=400, detail="Could not resolve a SiliconDust SeriesID for this show")
             if rule.get("provider") == "hdhomerun_series_watch":
                 await asyncio.to_thread(
                     update_rule,
@@ -321,17 +328,11 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
         merged_series_id = payload.series_id if "series_id" in set_fields else current.get("SeriesID")
         merged_date_time = payload.date_time if "date_time" in set_fields else current.get("DateTimeOnly")
         merged_channel = payload.channel if "channel" in set_fields else current.get("ChannelOnly")
-        merged_recent_only = (
-            payload.recent_only if "recent_only" in set_fields else bool(current.get("RecentOnly"))
-        )
-        merged_start_padding = (
-            payload.start_padding if "start_padding" in set_fields else current.get("StartPadding")
-        )
+        merged_recent_only = payload.recent_only if "recent_only" in set_fields else bool(current.get("RecentOnly"))
+        merged_start_padding = payload.start_padding if "start_padding" in set_fields else current.get("StartPadding")
         merged_end_padding = payload.end_padding if "end_padding" in set_fields else current.get("EndPadding")
         merged_max_episodes_to_keep = (
-            payload.max_episodes_to_keep
-            if "max_episodes_to_keep" in set_fields
-            else current.get("MaxEpisodesToKeep")
+            payload.max_episodes_to_keep if "max_episodes_to_keep" in set_fields else current.get("MaxEpisodesToKeep")
         )
         merged_title = payload.title if "title" in set_fields else current.get("Title")
 

@@ -70,7 +70,7 @@ def register(scheduler: AsyncIOScheduler) -> None:
 
 
 async def lookup_game_status(capture: ActiveCapture, *, use_fallback: bool) -> str | None:
-    """"live", "finished" or "cancelled", or None if that can't be told."""
+    """ "live", "finished" or "cancelled", or None if that can't be told."""
     teams = extract_matchup_teams(capture.episode_title or capture.title)
     if len(teams) != 2:
         return None

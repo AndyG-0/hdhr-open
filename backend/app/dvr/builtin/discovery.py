@@ -57,6 +57,7 @@ _FAVORITE_TEAM_MATCH_WINDOW_SECONDS = 30 * 60
 # tiers (3/4/5 all draw from "new/first-run" airings).
 _FALLBACK_MAX_PER_CHANNEL = 3
 
+
 @dataclass
 class TasteProfile:
     has_data: bool

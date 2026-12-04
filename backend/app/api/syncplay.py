@@ -189,7 +189,7 @@ class SyncPlayRoom:
             if target_session_id not in self.participants:
                 return False
             for sid, p in self.participants.items():
-                p.is_host = (sid == target_session_id)
+                p.is_host = sid == target_session_id
             self.host_session_id = target_session_id
             return True
 
@@ -443,11 +443,13 @@ async def syncplay_websocket_endpoint(
 
     try:
         # Send initial room state to new participant
-        await websocket.send_json({
-            "type": "room_state",
-            "room": room.to_summary().model_dump(),
-            "your_session_id": session_id,
-        })
+        await websocket.send_json(
+            {
+                "type": "room_state",
+                "room": room.to_summary().model_dump(),
+                "your_session_id": session_id,
+            }
+        )
 
         # Notify all other participants
         await room.broadcast(
@@ -476,11 +478,13 @@ async def syncplay_websocket_endpoint(
                 client_time = _number(data.get("client_time", 0.0))
                 if client_time is None:
                     continue
-                await websocket.send_json({
-                    "type": "pong",
-                    "client_time": client_time,
-                    "server_time": time.time(),
-                })
+                await websocket.send_json(
+                    {
+                        "type": "pong",
+                        "client_time": client_time,
+                        "server_time": time.time(),
+                    }
+                )
 
             elif msg_type == "progress":
                 pos = _number(data.get("position", 0.0))
@@ -523,21 +527,25 @@ async def syncplay_websocket_endpoint(
                     except ValidationError:
                         continue
                     await room.update_content(new_content)
-                    await room.broadcast({
-                        "type": "content_changed",
-                        "content": new_content.model_dump(),
-                        "room": room.to_summary().model_dump(),
-                    })
+                    await room.broadcast(
+                        {
+                            "type": "content_changed",
+                            "content": new_content.model_dump(),
+                            "room": room.to_summary().model_dump(),
+                        }
+                    )
 
             elif msg_type == "transfer_host":
                 if room.host_session_id == session_id:
                     target_id = data.get("target_session_id")
                     if isinstance(target_id, str) and await room.set_host(target_id):
-                        await room.broadcast({
-                            "type": "host_changed",
-                            "new_host_session_id": target_id,
-                            "room": room.to_summary().model_dump(),
-                        })
+                        await room.broadcast(
+                            {
+                                "type": "host_changed",
+                                "new_host_session_id": target_id,
+                                "room": room.to_summary().model_dump(),
+                            }
+                        )
 
             elif msg_type == "leave":
                 break
@@ -552,9 +560,11 @@ async def syncplay_websocket_endpoint(
 
         # In the background so it still goes out if this handler is being cancelled.
         run_in_background(
-            room.broadcast({
-                "type": "participant_left",
-                "session_id": session_id,
-                "new_host_session_id": new_host_id,
-            })
+            room.broadcast(
+                {
+                    "type": "participant_left",
+                    "session_id": session_id,
+                    "new_host_session_id": new_host_id,
+                }
+            )
         )

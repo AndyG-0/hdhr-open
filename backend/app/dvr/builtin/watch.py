@@ -35,6 +35,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
+from app.dvr.builtin import rule_source
 from app.dvr.builtin.capture import ActiveCapture, capture_pipeline
 from app.dvr.builtin.retention import delete_local_recording
 from app.dvr.builtin.tuner_allocator import tuner_allocator
@@ -478,6 +479,7 @@ async def promote_existing_capture_for_schedule(
         db.update_recording,
         recording_id,
         **update_fields,
+        **await asyncio.to_thread(rule_source.describe_rule, rule_id),
     )
     await capture_pipeline.update_active_capture(
         recording_id,
@@ -501,7 +503,5 @@ async def reap_stale_watches() -> None:
         async with _lock:
             session = _sessions.get(session_id)
         if session is not None:
-            logger.info(
-                "Reaping abandoned live-watch session [%s] on channel %s", session_id, session.channel_number
-            )
+            logger.info("Reaping abandoned live-watch session [%s] on channel %s", session_id, session.channel_number)
         await stop_watch(session_id)

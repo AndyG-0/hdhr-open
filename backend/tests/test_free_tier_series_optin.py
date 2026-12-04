@@ -83,9 +83,7 @@ def test_free_single_recording_still_goes_to_hdhomerun_when_disabled(client, hdh
     _set_tier(monkeypatch, "free")
     date_time = int(time.time()) + 3600
 
-    response = client.post(
-        "/api/dvr/recording-rules", json=_series_payload(server="hdhomerun", date_time=date_time)
-    )
+    response = client.post("/api/dvr/recording-rules", json=_series_payload(server="hdhomerun", date_time=date_time))
 
     assert response.status_code == 200
     assert hdhr.called

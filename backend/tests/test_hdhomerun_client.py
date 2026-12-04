@@ -306,8 +306,7 @@ async def test_fetch_dvr_recording_rules_degrades_to_empty_list_on_error():
 
 def test_resolve_recording_url_with_dvr_settings():
     assert (
-        hdhomerun_client.resolve_recording_url(DVR_SETTINGS, "/recorded/123")
-        == "http://dvr.local:50000/recorded/123"
+        hdhomerun_client.resolve_recording_url(DVR_SETTINGS, "/recorded/123") == "http://dvr.local:50000/recorded/123"
     )
 
 
@@ -335,10 +334,7 @@ def test_resolve_recording_url_rejects_absolute_http_url_for_untrusted_host():
 
 
 def test_resolve_recording_url_resolves_tuner_stream():
-    assert (
-        hdhomerun_client.resolve_recording_url(TUNER_SETTINGS, "/auto/v4.1")
-        == "http://hdhr.local:5004/auto/v4.1"
-    )
+    assert hdhomerun_client.resolve_recording_url(TUNER_SETTINGS, "/auto/v4.1") == "http://hdhr.local:5004/auto/v4.1"
 
 
 @respx.mock
@@ -441,11 +437,13 @@ async def test_set_tuner_variable_success_with_mock_socket(monkeypatch):
     from unittest.mock import AsyncMock, MagicMock
 
     reader = AsyncMock()
-    reader.readexactly = AsyncMock(side_effect=[
-        b"\x00\x05\x00\x00",  # Header: TYPE_GETSET_RPY, payload_len=0
-        b"",                  # Payload
-        b"\x00\x00\x00\x00",  # CRC
-    ])
+    reader.readexactly = AsyncMock(
+        side_effect=[
+            b"\x00\x05\x00\x00",  # Header: TYPE_GETSET_RPY, payload_len=0
+            b"",  # Payload
+            b"\x00\x00\x00\x00",  # CRC
+        ]
+    )
     writer = MagicMock()
     writer.write = MagicMock()
     writer.drain = AsyncMock()
@@ -460,6 +458,7 @@ async def test_set_tuner_variable_success_with_mock_socket(monkeypatch):
 
 async def test_release_hardware_tuner_calls_channel_and_target(monkeypatch):
     from unittest.mock import AsyncMock
+
     mock_set = AsyncMock(return_value=True)
     monkeypatch.setattr(tuner, "set_tuner_variable", mock_set)
 
@@ -615,6 +614,7 @@ async def test_test_dvr_ssh_connection_raises_on_unreachable_host(monkeypatch):
 
 async def test_resolve_hostname_resolves_and_caches(monkeypatch):
     import socket
+
     monkeypatch.setattr(socket, "gethostbyaddr", lambda ip: ("my-device.local", [], [ip]))
 
     hostname = await hdhomerun_client.resolve_hostname("192.168.1.99")
@@ -626,9 +626,7 @@ async def test_resolve_hostname_resolves_and_caches(monkeypatch):
 @respx.mock
 async def test_update_recording_rule_official():
     cache._store.clear()
-    respx.get("http://hdhr.local/discover.json").mock(
-        return_value=httpx.Response(200, json={"DeviceAuth": "AUTH123"})
-    )
+    respx.get("http://hdhr.local/discover.json").mock(return_value=httpx.Response(200, json={"DeviceAuth": "AUTH123"}))
     rules_route = respx.post("https://api.hdhomerun.com/api/recording_rules").mock(
         return_value=httpx.Response(
             200, json=[{"RecordingRuleID": "rule_off_1", "SeriesID": "EP123", "StartPadding": 300}]
@@ -655,9 +653,7 @@ async def test_update_recording_rule_official():
 @respx.mock
 async def test_add_recording_rule_validates_series_id():
     cache._store.clear()
-    respx.get("http://hdhr.local/discover.json").mock(
-        return_value=httpx.Response(200, json={"DeviceAuth": "AUTH123"})
-    )
+    respx.get("http://hdhr.local/discover.json").mock(return_value=httpx.Response(200, json={"DeviceAuth": "AUTH123"}))
     with pytest.raises(hdhomerun_client.HDHomeRunError) as exc_info:
         await hdhomerun_client.add_recording_rule(TUNER_SETTINGS, {"series_id": "auto", "channel": "4.1"})
     assert "SeriesID" in str(exc_info.value)
@@ -666,9 +662,7 @@ async def test_add_recording_rule_validates_series_id():
 @respx.mock
 async def test_add_recording_rule_extracts_http_400_error_detail():
     cache._store.clear()
-    respx.get("http://hdhr.local/discover.json").mock(
-        return_value=httpx.Response(200, json={"DeviceAuth": "AUTH123"})
-    )
+    respx.get("http://hdhr.local/discover.json").mock(return_value=httpx.Response(200, json={"DeviceAuth": "AUTH123"}))
     respx.post("https://api.hdhomerun.com/api/recording_rules").mock(
         return_value=httpx.Response(400, text="Invalid DateTimeOnly parameter")
     )
@@ -682,29 +676,21 @@ async def test_add_recording_rule_extracts_http_400_error_detail():
 @respx.mock
 async def test_add_recording_rule_extracts_json_error_detail():
     cache._store.clear()
-    respx.get("http://hdhr.local/discover.json").mock(
-        return_value=httpx.Response(200, json={"DeviceAuth": "AUTH123"})
-    )
+    respx.get("http://hdhr.local/discover.json").mock(return_value=httpx.Response(200, json={"DeviceAuth": "AUTH123"}))
     respx.post("https://api.hdhomerun.com/api/recording_rules").mock(
         return_value=httpx.Response(400, json={"error": "Airing not found in guide"})
     )
     with pytest.raises(hdhomerun_client.HDHomeRunError) as exc_info:
-        await hdhomerun_client.add_recording_rule(
-            TUNER_SETTINGS, {"series_id": "EP123", "channel": "4.1"}
-        )
+        await hdhomerun_client.add_recording_rule(TUNER_SETTINGS, {"series_id": "EP123", "channel": "4.1"})
     assert "Airing not found in guide" in str(exc_info.value)
 
 
 @respx.mock
 async def test_add_recording_rule_requires_channel_for_datetime_only():
     cache._store.clear()
-    respx.get("http://hdhr.local/discover.json").mock(
-        return_value=httpx.Response(200, json={"DeviceAuth": "AUTH123"})
-    )
+    respx.get("http://hdhr.local/discover.json").mock(return_value=httpx.Response(200, json={"DeviceAuth": "AUTH123"}))
     with pytest.raises(hdhomerun_client.HDHomeRunError) as exc_info:
-        await hdhomerun_client.add_recording_rule(
-            TUNER_SETTINGS, {"series_id": "EP123", "date_time": 1725465600}
-        )
+        await hdhomerun_client.add_recording_rule(TUNER_SETTINGS, {"series_id": "EP123", "date_time": 1725465600})
     assert "requires a channel" in str(exc_info.value)
 
 
@@ -834,10 +820,6 @@ async def test_record_tuner_transcode_failure_overrides_cached_probe():
     hdhomerun_client.record_tuner_transcode_failure(TUNER_SETTINGS)
 
     assert await hdhomerun_client.probe_tuner_transcode_support(TUNER_SETTINGS) is False
-
-
-
-
 
 
 def test_recording_ids_are_unique_when_program_id_repeats():

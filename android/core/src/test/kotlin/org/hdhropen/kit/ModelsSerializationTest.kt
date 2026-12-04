@@ -244,4 +244,17 @@ class ModelsSerializationTest {
         assertEquals("dark", prefs.theme)
         assertEquals("en-US", prefs.locale)
     }
+
+    @Test
+    fun testRecordingDeleteConfirmationMessage() {
+        assertEquals(
+            "\"Doctor Who: Blink\" will be deleted from disk. This can't be undone.",
+            HDHomeRunRecording(title = "Doctor Who", episodeTitle = "Blink").deleteConfirmationMessage
+        )
+        assertEquals(
+            "\"Doctor Who\" will be deleted from disk. This can't be undone. " +
+                "This recording is protected. Deleting it here removes it anyway.",
+            HDHomeRunRecording(title = "Doctor Who", isProtected = true).deleteConfirmationMessage
+        )
+    }
 }

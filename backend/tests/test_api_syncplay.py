@@ -165,15 +165,17 @@ def test_syncplay_websocket_flow(tmp_db):
                 assert peer_updated["participant"]["ping_ms"] == 15.0
 
                 # Host changes content
-                ws_host.send_json({
-                    "type": "change_content",
-                    "content": {
-                        "type": "channel",
-                        "id": "7.1",
-                        "title": "ABC World News",
-                        "channel_number": "7.1",
-                    },
-                })
+                ws_host.send_json(
+                    {
+                        "type": "change_content",
+                        "content": {
+                            "type": "channel",
+                            "id": "7.1",
+                            "title": "ABC World News",
+                            "channel_number": "7.1",
+                        },
+                    }
+                )
                 host_content = ws_host.receive_json()
                 peer_content = ws_peer.receive_json()
                 assert host_content["type"] == "content_changed"

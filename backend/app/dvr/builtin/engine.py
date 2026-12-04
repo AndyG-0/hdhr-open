@@ -137,9 +137,7 @@ class DVREngine:
                 logger.info("Startup recovery: '%s' is still airing; recording the rest", r.get("title"))
                 await asyncio.to_thread(db.requeue_scheduled_recording, r["scheduled_recording_id"], r["end_ts"])
 
-        await asyncio.to_thread(
-            db.mark_in_progress_scheduled_recordings_interrupted, still_alive_scheduled_ids
-        )
+        await asyncio.to_thread(db.mark_in_progress_scheduled_recordings_interrupted, still_alive_scheduled_ids)
 
     async def _finish_capture(self, capture: ActiveCapture) -> dict[str, Any] | None:
         """Stop a permanent capture, free its channel, and apply its rule's retention."""

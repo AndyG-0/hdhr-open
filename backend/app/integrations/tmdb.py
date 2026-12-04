@@ -110,9 +110,7 @@ async def _fetch_details(client: httpx.AsyncClient, kind: Kind, tmdb_id: int, ap
     the full record and its top-billed cast."""
     url = f"{API_BASE_URL}/{kind}/{tmdb_id}"
     try:
-        resp = await client.get(
-            url, params={"api_key": api_key, "append_to_response": "credits"}, headers=_headers()
-        )
+        resp = await client.get(url, params={"api_key": api_key, "append_to_response": "credits"}, headers=_headers())
     except httpx.HTTPError as exc:
         health.record_failure("tmdb", health.describe_exception(exc))
         logger.debug("TMDB details request failed for %s id=%s: %s", kind, tmdb_id, exc)

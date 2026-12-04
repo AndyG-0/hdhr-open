@@ -50,9 +50,7 @@ async def test_generate_captions_vtt_builds_argv_with_escaped_colons(monkeypatch
 
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
 
-    result = await captions_static.generate_captions_vtt(
-        "http://192.168.1.197:50000/recorded/play?id=abc", "rec1"
-    )
+    result = await captions_static.generate_captions_vtt("http://192.168.1.197:50000/recorded/play?id=abc", "rec1")
 
     assert result is not None
     assert result.read_text() == "WEBVTT\n"

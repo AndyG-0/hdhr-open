@@ -88,8 +88,7 @@ async def _enrich_tuner_status(
                 # Live watch session
                 sessions = await watch.get_watch_sessions_for_recording(capture.recording_id)
                 viewers: list[dict[str, Any]] = [
-                    {"user_name": s.user_name or "Unknown User", "client_ip": s.client_ip}
-                    for s in sessions
+                    {"user_name": s.user_name or "Unknown User", "client_ip": s.client_ip} for s in sessions
                 ]
                 if viewers:
                     viewer_names = ", ".join(v["user_name"] for v in viewers)

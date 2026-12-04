@@ -202,9 +202,7 @@ async def test_scheduled_recording_attaches_to_existing_live_watch_capture(tmp_d
     monkeypatch.setattr(capture_pipeline, "_ensure_recordings_dir", lambda: tmp_path)
     monkeypatch.setattr(asyncio, "create_subprocess_exec", AsyncMock(side_effect=lambda *a, **kw: _mock_process()))
     monkeypatch.setattr(hdhomerun_client, "fetch_discover", AsyncMock(return_value={"TunerCount": 1}))
-    monkeypatch.setattr(
-        hdhomerun_client, "fetch_tuner_status", AsyncMock(return_value=[{"in_use": False}])
-    )
+    monkeypatch.setattr(hdhomerun_client, "fetch_tuner_status", AsyncMock(return_value=[{"in_use": False}]))
 
     result = await watch.start_watch("4.1", settings)
     assert result is not None
@@ -232,9 +230,7 @@ async def test_scheduled_recording_attaches_to_existing_live_watch_capture(tmp_d
     assert tuner_allocator._channel_owners.get("4.1") == {result["session_id"], recording_id}
 
     with db._connect() as conn:
-        row = conn.execute(
-            "SELECT status, recording_id FROM scheduled_recordings WHERE id = 'sched_attach'"
-        ).fetchone()
+        row = conn.execute("SELECT status, recording_id FROM scheduled_recordings WHERE id = 'sched_attach'").fetchone()
     assert row[0] == "in_progress"
     assert row[1] == recording_id
 
@@ -306,15 +302,11 @@ async def test_scheduled_recording_races_live_watch_without_double_tuner(tmp_db,
     # Exactly one capture exists for the channel, however the race resolved -
     # pre-fix, both call sites could independently see "nothing running" and
     # each start their own capture/tuner grab.
-    captures_on_channel = [
-        c for c in capture_pipeline._active_captures.values() if c.channel_number == channel_number
-    ]
+    captures_on_channel = [c for c in capture_pipeline._active_captures.values() if c.channel_number == channel_number]
     assert len(captures_on_channel) == 1
 
     with db._connect() as conn:
-        row = conn.execute(
-            "SELECT status, recording_id FROM scheduled_recordings WHERE id = 'sched_race'"
-        ).fetchone()
+        row = conn.execute("SELECT status, recording_id FROM scheduled_recordings WHERE id = 'sched_race'").fetchone()
     assert row[0] == "in_progress"
     recording_id = row[1]
     assert recording_id is not None

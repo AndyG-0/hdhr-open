@@ -451,11 +451,26 @@
 	}
 
 	// Auto-scroll the timeline so "now" starts a little after the left edge,
-	// once, the first time real guide data is available.
+	// once, as soon as there are rows to show. It doesn't wait for the full
+	// guide: until then the grid would sit hours in the past, looking as if
+	// the current shows were missing.
 	$effect(() => {
-		if (hasAutoScrolled || !scrollEl || !fullGuide) return;
+		if (hasAutoScrolled || !scrollEl || channels.length === 0) return;
 		hasAutoScrolled = true;
 		scrollToNow();
+	});
+
+	// When the window's start moves (it follows the clock), shift the scroll
+	// position with it so the time on screen stays put.
+	let shownWindowStart: number | null = null;
+	$effect(() => {
+		const start = windowBounds.start;
+		if (scrollEl && shownWindowStart !== null && shownWindowStart !== start) {
+			const left = Math.max(scrollEl.scrollLeft + (shownWindowStart - start) * PX_PER_SEC, 0);
+			scrollEl.scrollLeft = left;
+			scrollLeft = left;
+		}
+		shownWindowStart = start;
 	});
 
 	let menuState = $state<{ airing: HDHomeRunGuideEntry; channel: HDHomeRunChannel; x: number; y: number } | null>(null);

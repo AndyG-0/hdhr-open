@@ -20,6 +20,7 @@ import org.hdhropen.app.ui.theme.*
 import org.hdhropen.kit.models.HDHomeRunChannel
 import org.hdhropen.kit.models.HDHomeRunGuideEntry
 import org.hdhropen.kit.utilities.TimeFormatting
+import org.hdhropen.kit.utilities.discoveryAirDateLabel
 
 // Mirrors the web client's discovery.* source labels - shown on every
 // non-"personalized" item so users can see why something was recommended.
@@ -120,6 +121,15 @@ fun DiscoveryCard(
                         style = MaterialTheme.typography.bodySmall.copy(color = YellowAccent),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                item.discoveryAirDateLabel()?.let { airDate ->
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = airDate,
+                        style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                        maxLines = 1
                     )
                 }
 

@@ -709,9 +709,7 @@ def test_cleanup_leaves_series_rules_alone(tmp_db):
 
 def test_cleanup_deletes_single_rule_never_scheduled_after_grace_period(tmp_db):
     now = time.time()
-    rule = _make_single_rule(
-        "rule_single_never_scheduled", now - _SINGLE_RULE_FALLBACK_GRACE_SECONDS - 1
-    )
+    rule = _make_single_rule("rule_single_never_scheduled", now - _SINGLE_RULE_FALLBACK_GRACE_SECONDS - 1)
 
     deleted = cleanup_expired_single_rules([rule], [], now)
 
@@ -854,7 +852,6 @@ def test_expand_rules_series_not_new_only_records_reruns(tmp_db):
     assert {s["episode_title"] for s in scheduled} == {"My First Day", "My Mentor"}
 
 
-
 def _series_airing(channel_id: str, start_ts: float, **overrides) -> dict:
     return {
         "channel_id": channel_id,
@@ -924,9 +921,7 @@ def test_a_later_airing_of_a_cancelled_episode_still_records(cancelled_airing):
 
 def test_a_different_show_in_a_cancelled_slot_still_records(cancelled_airing):
     _nightly_rule("rule_other", title="Special Report")
-    db.upsert_guide_programs(
-        [_series_airing("ch7", cancelled_airing["program_start_ts"] + 60, title="Special Report")]
-    )
+    db.upsert_guide_programs([_series_airing("ch7", cancelled_airing["program_start_ts"] + 60, title="Special Report")])
     assert "Special Report" in [s["title"] for s in expand_rules_sync()]
 
 

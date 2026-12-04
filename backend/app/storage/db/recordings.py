@@ -15,6 +15,9 @@ _RECORDINGS_CACHE_PREFIX = "dvr_recordings:"
 _RECORDING_UPDATABLE_COLUMNS = frozenset(
     {
         "scheduled_recording_id",
+        "rule_id",
+        "rule_title",
+        "rule_source",
         "title",
         "episode_title",
         "season_number",
@@ -293,9 +296,7 @@ def _escape_like(term: str) -> str:
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-def search_recordings(
-    *, search: str | None = None, limit: int | None = None, offset: int = 0
-) -> list[dict[str, Any]]:
+def search_recordings(*, search: str | None = None, limit: int | None = None, offset: int = 0) -> list[dict[str, Any]]:
     """Like `list_recordings()`, optionally filtered by a case-insensitive
     substring match against title/episode_title/synopsis/category/channel
     name, with true SQL-level LIMIT/OFFSET pagination.
@@ -379,9 +380,7 @@ def get_hdhomerun_comskip_status(recording_id: str) -> dict[str, Any] | None:
     instead, keyed by the HDHomeRun engine's own recording ID.
     """
     with _connect() as conn:
-        row = conn.execute(
-            "SELECT * FROM hdhomerun_comskip_status WHERE recording_id = ?", (recording_id,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM hdhomerun_comskip_status WHERE recording_id = ?", (recording_id,)).fetchone()
     return None if row is None else dict(row)
 
 

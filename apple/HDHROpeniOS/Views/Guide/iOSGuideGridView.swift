@@ -48,7 +48,7 @@ public struct iOSGuideGridView: View {
     /// airings across all channels), and this is shared/global across every row in the grid, so it
     /// must only be recomputed when its inputs actually change (not on every SwiftUI render pass).
     @State private var windowBounds: (start: TimeInterval, end: TimeInterval) = (
-        Date().timeIntervalSince1970 - 2 * GuideGridMath.hourSeconds,
+        Date().timeIntervalSince1970 - 6 * GuideGridMath.hourSeconds,
         Date().timeIntervalSince1970 + 4 * GuideGridMath.hourSeconds
     )
 
@@ -65,12 +65,15 @@ public struct iOSGuideGridView: View {
         maybeScrollToNow()
     }
 
-    /// One-shot per load: once real guide data has settled, scroll the horizontal track to "now"
+    /// One-shot per load: as soon as there are rows, scroll the horizontal track to "now"
     /// so the live indicator sits 60pt in from the left edge of the visible track.
     /// Mirrors the web client's `scrollEl.scrollLeft = nowLeft - 60` (HDHomeRunGuideGrid.svelte)
     /// and Android client's `horizontalScrollState.scrollTo(targetPx)` (GuideGridView.kt).
     private func maybeScrollToNow() {
-        guard !hasAutoScrolledToNow, !guideViewModel.isLoading, !guideViewModel.fullGuide.isEmpty else { return }
+        // Doesn't wait for guide data: the window starts six hours back either way, and
+        // without guide data the grid would otherwise sit there, looking as if the
+        // current shows were missing.
+        guard !hasAutoScrolledToNow, !guideViewModel.isLoading, !channels.isEmpty else { return }
         hasAutoScrolledToNow = true
 
         let targetX = GuideGridMath.targetScrollOffset(

@@ -637,6 +637,7 @@ async def test_rules_are_listed_with_their_game(favorite, mapped_channel, monkey
     rule = (await dvr_rules.list_recording_rules())[0]
     assert (rule["Title"], rule["DisplayTitle"]) == ("Channel 7.1", game["matchup_title"])
     assert rule["SportsGuideState"] == "waiting_for_guide"
+    assert rule["SportsTeam"] == favorite["team_display_name"]
 
     _list(mapped_channel, start, "NFL Football", game["matchup_title"])
     await _sync_and_expand()

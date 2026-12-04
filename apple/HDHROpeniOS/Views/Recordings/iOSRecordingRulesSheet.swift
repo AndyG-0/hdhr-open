@@ -57,11 +57,11 @@ public struct iOSRecordingRulesSheet: View {
                 } else {
                     ForEach(recordingsViewModel.recordingRules) { rule in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(rule.title)
+                            Text(rule.displayTitle ?? rule.title)
                                 .font(.headline)
 
                             HStack(spacing: 4) {
-                                Text(rule.isSeriesRule ? "Series Rule" : "Single Episode")
+                                Text(rule.kindLabel)
                                 if let channel = rule.channelOnly {
                                     Text("• Ch \(channel)")
                                 }
@@ -163,6 +163,12 @@ private struct iOSUpcomingAiringRow: View {
             Text(airing.formattedStart)
                 .font(.caption)
                 .foregroundColor(.secondary)
+
+            if let ruleLabel = airing.ruleLabel {
+                Text(ruleLabel)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
 
             if airing.isSkipped {
                 Text("This airing won't be recorded. The rule still records the others.")

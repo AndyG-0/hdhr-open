@@ -28,6 +28,16 @@ final class TVRecordingDetailViewTests: XCTestCase {
         XCTAssertNoThrow(try view.inspect().find(text: "A daily news roundup."))
     }
 
+    func testNamesTheTeamAGameWasRecordedFor() throws {
+        let recording = HDHomeRunRecording(
+            recordingId: "rec1", title: "NFL Football", provider: "builtin",
+            ruleTitle: "Arizona Cardinals", ruleSource: "sports_team"
+        )
+        let view = TVRecordingDetailView(recording: recording, onPlay: {}, onDelete: {}, onDismiss: {})
+
+        XCTAssertNoThrow(try view.inspect().find(text: "Recorded for Arizona Cardinals"))
+    }
+
     func testShowsPlayRecordingLabelWhenNotInProgress() throws {
         let recording = makeRecording(recordEnd: Date().addingTimeInterval(-3600).timeIntervalSince1970)
         let view = TVRecordingDetailView(recording: recording, onPlay: {}, onDelete: {}, onDismiss: {})
@@ -72,14 +82,14 @@ final class TVRecordingDetailViewTests: XCTestCase {
         XCTAssertTrue(played)
     }
 
-    func testTappingDeleteInvokesOnDelete() throws {
+    func testTappingDeleteAsksBeforeDeleting() throws {
         var deleted = false
         let recording = makeRecording(recordEnd: Date().addingTimeInterval(-3600).timeIntervalSince1970, provider: nil)
         let view = TVRecordingDetailView(recording: recording, onPlay: {}, onDelete: { deleted = true }, onDismiss: {})
 
         try view.inspect().find(button: "Delete Recording").tap()
 
-        XCTAssertTrue(deleted)
+        XCTAssertFalse(deleted)
     }
 
     func testTappingCloseInvokesOnDismiss() throws {

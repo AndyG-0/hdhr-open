@@ -359,6 +359,33 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 		expect(screen.getByText(/Original air date: Nov 14, 2023/)).toBeInTheDocument();
 	});
 
+	it('shows an HDHomeRun epoch air date on the right day, and a movie by its release year', () => {
+		const { unmount } = render(HDHomeRunRecordingOptionsDialog, {
+			airing: { ...airing, original_airdate: 983664000 },
+			channelName: 'KDFW',
+			channelNumber: '4.1',
+			canRecordSeries: true,
+			officialDvrActive: false,
+			loading: false,
+			onConfirm: vi.fn(),
+			onClose: vi.fn(),
+		});
+		expect(screen.getByText(/Original air date: Mar 4, 2001/)).toBeInTheDocument();
+		unmount();
+
+		render(HDHomeRunRecordingOptionsDialog, {
+			airing: { ...airing, series_id: 'MV0001', category: 'Movies, Drama', original_airdate: 1420070400 },
+			channelName: 'KDFW',
+			channelNumber: '4.1',
+			canRecordSeries: true,
+			officialDvrActive: false,
+			loading: false,
+			onConfirm: vi.fn(),
+			onClose: vi.fn(),
+		});
+		expect(screen.getByText('Released 2015')).toBeInTheDocument();
+	});
+
 	it('renders update and cancel recording buttons and pre-populates fields when existingRule is present', async () => {
 		const onCancelRule = vi.fn();
 		const onUpdateRule = vi.fn();

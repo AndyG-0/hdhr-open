@@ -34,7 +34,15 @@ data class HDHomeRunRecordingRule(
     @SerialName("KeywordQuery")
     val keywordQuery: String? = null,
     @SerialName("Provider")
-    val provider: String? = null
+    val provider: String? = null,
+    // Sports auto-record: the game, where Title doesn't tell, why it isn't
+    // scheduled yet, and the team (or "Top 25 · league") it was made for.
+    @SerialName("DisplayTitle")
+    val displayTitle: String? = null,
+    @SerialName("SportsGuideState")
+    val sportsGuideState: String? = null,
+    @SerialName("SportsTeam")
+    val sportsTeam: String? = null
 ) {
     val id: String get() = recordingRuleId
     val isSeriesRule: Boolean get() = dateTimeOnly == null
