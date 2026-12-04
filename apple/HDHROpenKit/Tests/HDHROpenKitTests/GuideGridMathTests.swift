@@ -30,6 +30,17 @@ final class GuideGridMathTests: XCTestCase {
         XCTAssertEqual(offset, 0)
     }
 
+    func testWindowStartsSixHoursBackWhetherOrNotTheGuideHasLoaded() {
+        let now: TimeInterval = 1_800_000 // half-hour aligned
+        let shortGuide = [HDHomeRunFullGuideChannel(
+            channelNumber: "1.1",
+            channelName: "Channel 1",
+            airings: [HDHomeRunGuideEntry(title: "Show", start: now - 3600, end: now + 3600)]
+        )]
+        XCTAssertEqual(GuideGridMath.windowBounds(nowSeconds: now, fullGuide: []).start, now - 6 * 3600)
+        XCTAssertEqual(GuideGridMath.windowBounds(nowSeconds: now, fullGuide: shortGuide).start, now - 6 * 3600)
+    }
+
     func testWindowBoundsFallback() {
         let now: TimeInterval = 100_000
         let bounds = GuideGridMath.windowBounds(nowSeconds: now, fullGuide: [])

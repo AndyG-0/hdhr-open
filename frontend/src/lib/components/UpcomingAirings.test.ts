@@ -64,4 +64,12 @@ describe('UpcomingAirings.svelte', () => {
 		await fireEvent.click(await screen.findByRole('button', { name: 'Skip this airing', hidden: true }));
 		expect(await screen.findByText('Only an upcoming airing can be cancelled')).toBeInTheDocument();
 	});
+
+	it('names the team a game is being recorded for', async () => {
+		listScheduledAirings.mockResolvedValue([
+			{ ...airing, title: 'NFL Football', rule_title: 'Arizona Cardinals', rule_source: 'sports_team' },
+		]);
+		renderList();
+		expect(await screen.findByText('Recorded for Arizona Cardinals')).toBeInTheDocument();
+	});
 });

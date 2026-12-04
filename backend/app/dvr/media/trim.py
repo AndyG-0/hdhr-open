@@ -176,9 +176,7 @@ async def start(
 
     async def job() -> None:
         try:
-            await jobs._run_tracked(
-                JOB_ID, _trim(recording_id, path, start_seconds, length, probe, on_replaced)
-            )
+            await jobs._run_tracked(JOB_ID, _trim(recording_id, path, start_seconds, length, probe, on_replaced))
         except _TrimFailed as exc:
             _errors[recording_id] = str(exc)
         except Exception:
@@ -419,9 +417,7 @@ async def _recover(row: dict[str, Any], path: Path) -> None:
             await asyncio.to_thread(_put_back, row["id"], path)
             return
         fields = await asyncio.to_thread(_media_fields, path, probe)
-        await asyncio.to_thread(
-            db.update_recording, row["id"], **fields, comskip_status=None, comskip_attempts=0
-        )
+        await asyncio.to_thread(db.update_recording, row["id"], **fields, comskip_status=None, comskip_attempts=0)
         await _refresh_media(row["id"], path, bool(probe.get("has_captions")))
     elif size is not None:
         original_edl = _original_edl_path(path)

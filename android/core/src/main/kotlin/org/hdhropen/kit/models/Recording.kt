@@ -133,7 +133,12 @@ data class HDHomeRunRecording(
     val isDvrFile: Boolean? = null,
     val provider: String? = null,
     @SerialName("protected")
-    val isProtected: Boolean = false
+    val isProtected: Boolean = false,
+    // Built-in DVR only: the rule that recorded it, kept after the rule is gone.
+    @SerialName("rule_title")
+    val ruleTitle: String? = null,
+    @SerialName("rule_source")
+    val ruleSource: String? = null
 ) {
     val id: String
         get() = recordingId ?: playUrl ?: "${title}_${start?.toLong() ?: 0}"
@@ -141,6 +146,18 @@ data class HDHomeRunRecording(
     // Only the built-in DVR deletes recordings on its own, so only its can be protected.
     val canProtect: Boolean
         get() = recordingId != null && provider == "builtin"
+
+    // Shown before a delete, so a mis-tap can't lose a recording.
+    val deleteConfirmationMessage: String
+        get() {
+            val name = episodeTitle?.let { "$title: $it" } ?: title
+            val message = "\"$name\" will be deleted from disk. This can't be undone."
+            return if (isProtected) {
+                "$message This recording is protected. Deleting it here removes it anyway."
+            } else {
+                message
+            }
+        }
 
     val isInProgress: Boolean
         get() {

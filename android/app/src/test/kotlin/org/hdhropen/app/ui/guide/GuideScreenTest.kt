@@ -41,7 +41,7 @@ class GuideScreenTest {
             streamUrl = "http://tuner/stream/ch7.1"
         )
         coEvery { apiClient.getChannels() } returns HDHomeRunChannelsResponse(channels = listOf(channel))
-        coEvery { apiClient.getGuide() } returns emptyList()
+        coEvery { apiClient.getGuide(any(), any()) } returns emptyList()
 
         val guideViewModel = GuideViewModel(apiClient)
         val recordingsViewModel = RecordingsViewModel(apiClient)

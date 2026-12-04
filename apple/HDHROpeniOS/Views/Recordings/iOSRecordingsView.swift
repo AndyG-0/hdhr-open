@@ -7,6 +7,7 @@ public struct iOSRecordingsView: View {
 
     @State private var selectedRecordingForSheet: HDHomeRunRecording?
     @State private var showRulesSheet = false
+    @State private var recordingToDelete: HDHomeRunRecording?
 
     public init() {}
 
@@ -127,7 +128,7 @@ public struct iOSRecordingsView: View {
                         .swipeActions(edge: .trailing) {
                             if !recording.isInProgress, !recording.isHDHomeRunNative {
                                 Button(role: .destructive) {
-                                    Task { try? await recordingsViewModel.deleteRecording(recording) }
+                                    recordingToDelete = recording
                                 } label: {
                                     Label("Delete", systemImage: "trash")
                                 }
@@ -157,6 +158,9 @@ public struct iOSRecordingsView: View {
                     Image(systemName: "arrow.clockwise")
                 }
             }
+        }
+        .deleteRecordingConfirmation(for: $recordingToDelete) { recording in
+            Task { try? await recordingsViewModel.deleteRecording(recording) }
         }
         .sheet(item: $selectedRecordingForSheet) { recording in
             iOSRecordingDetailSheet(recording: recording)

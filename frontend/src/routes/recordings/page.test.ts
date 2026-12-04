@@ -133,6 +133,11 @@ const integration = (playbackMode = 'server_transcode') => ({
 	settings: { playback_mode: playbackMode },
 });
 
+async function confirmDelete() {
+	const dialog = await screen.findByRole('alertdialog');
+	await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+}
+
 describe('recordings +page.svelte', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -242,9 +247,43 @@ describe('recordings +page.svelte', () => {
 		expect(await screen.findByText('Finished Show')).toBeInTheDocument();
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+		await confirmDelete();
 
 		expect(deleteRecording).toHaveBeenCalledWith('rec-done');
 		await vi.waitFor(() => expect(screen.queryByText('Finished Show')).not.toBeInTheDocument());
+	});
+
+	it('asks before deleting a recording, and keeps it when the user backs out', async () => {
+		listRecordings.mockResolvedValue([
+			{
+				recording_id: 'rec-done',
+				title: 'Finished Show',
+				episode_title: 'Pilot',
+				channel_name: 'KDFW',
+				channel_number: '4.1',
+				start: nowSeconds() - 7200,
+				record_end: nowSeconds() - 3600,
+				is_dvr_file: true,
+				provider: 'builtin',
+				protected: true,
+			},
+		]);
+
+		render(PlayerHostHarness, { props: { page: Page } });
+
+		expect(await screen.findByText('Finished Show')).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+		const dialog = await screen.findByRole('alertdialog');
+		expect(within(dialog).getByText(/Finished Show/)).toBeInTheDocument();
+		expect(within(dialog).getByText(/protected/i)).toBeInTheDocument();
+		expect(deleteRecording).not.toHaveBeenCalled();
+
+		await fireEvent.click(within(dialog).getByRole('button', { name: 'Keep' }));
+
+		expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+		expect(deleteRecording).not.toHaveBeenCalled();
+		expect(screen.getByText('Finished Show')).toBeInTheDocument();
 	});
 
 	it('protects and unprotects every part of a recording', async () => {
@@ -356,6 +395,7 @@ describe('recordings +page.svelte', () => {
 		expect(await screen.findByText('Finished Show')).toBeInTheDocument();
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+		await confirmDelete();
 
 		expect(await screen.findByText('Recording is still in progress')).toBeInTheDocument();
 		expect(screen.getByText('Finished Show')).toBeInTheDocument();
@@ -951,11 +991,13 @@ describe('recordings +page.svelte', () => {
 
 		const deleteBtn = screen.getByRole('button', { name: 'Delete' });
 		await fireEvent.click(deleteBtn);
+		await confirmDelete();
 
 		expect(await screen.findByText('Delete failed')).toBeInTheDocument();
 
 		deleteRecording.mockResolvedValueOnce(undefined);
 		await fireEvent.click(deleteBtn);
+		await confirmDelete();
 
 		await vi.waitFor(() => expect(screen.queryByText('Delete failed')).not.toBeInTheDocument());
 	});

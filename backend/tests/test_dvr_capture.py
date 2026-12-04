@@ -453,9 +453,7 @@ async def test_start_capture_uses_tuner_transcode_url_when_quality_supported(tmp
 
     spawn_mock = AsyncMock(return_value=_mock_ffmpeg_process())
     monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn_mock)
-    monkeypatch.setattr(
-        capture_module.hdhomerun_client, "probe_tuner_transcode_support", AsyncMock(return_value=True)
-    )
+    monkeypatch.setattr(capture_module.hdhomerun_client, "probe_tuner_transcode_support", AsyncMock(return_value=True))
 
     settings = {"tuner_host": "192.168.1.100", "tuner_port": 80}
     capture = await pipeline.start_capture(
@@ -484,9 +482,7 @@ async def test_start_capture_falls_back_to_raw_url_when_tuner_transcode_unsuppor
 
     spawn_mock = AsyncMock(return_value=_mock_ffmpeg_process())
     monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn_mock)
-    monkeypatch.setattr(
-        capture_module.hdhomerun_client, "probe_tuner_transcode_support", AsyncMock(return_value=False)
-    )
+    monkeypatch.setattr(capture_module.hdhomerun_client, "probe_tuner_transcode_support", AsyncMock(return_value=False))
 
     settings = {"tuner_host": "192.168.1.100", "tuner_port": 80}
     capture = await pipeline.start_capture(
@@ -604,10 +600,7 @@ async def test_wait_for_data_returns_false_on_timeout(tmp_db, tmp_path, monkeypa
     assert capture is not None
     # File never reaches min_bytes within the timeout.
 
-    assert (
-        await pipeline.wait_for_data("rec-timeout", min_bytes=1024, timeout_seconds=0.3, poll_seconds=0.05)
-        is False
-    )
+    assert await pipeline.wait_for_data("rec-timeout", min_bytes=1024, timeout_seconds=0.3, poll_seconds=0.05) is False
 
 
 @pytest.mark.asyncio
@@ -647,9 +640,7 @@ async def test_retune_to_raw_swaps_process_and_clears_capture_quality(tmp_db, tm
     new_proc = _mock_ffmpeg_process()
     spawn_mock = AsyncMock(side_effect=[old_proc, new_proc])
     monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn_mock)
-    monkeypatch.setattr(
-        capture_module.hdhomerun_client, "probe_tuner_transcode_support", AsyncMock(return_value=True)
-    )
+    monkeypatch.setattr(capture_module.hdhomerun_client, "probe_tuner_transcode_support", AsyncMock(return_value=True))
 
     settings = {"tuner_host": "192.168.1.100", "tuner_port": 80}
     capture = await pipeline.start_capture(
@@ -689,9 +680,7 @@ async def test_retune_to_raw_returns_false_when_new_ffmpeg_fails_to_spawn(tmp_db
     old_proc = _mock_ffmpeg_process()
     spawn_mock = AsyncMock(side_effect=[old_proc, FileNotFoundError("ffmpeg not found")])
     monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn_mock)
-    monkeypatch.setattr(
-        capture_module.hdhomerun_client, "probe_tuner_transcode_support", AsyncMock(return_value=True)
-    )
+    monkeypatch.setattr(capture_module.hdhomerun_client, "probe_tuner_transcode_support", AsyncMock(return_value=True))
 
     settings = {"tuner_host": "192.168.1.100", "tuner_port": 80}
     capture = await pipeline.start_capture(
@@ -711,3 +700,46 @@ async def test_retune_to_raw_returns_false_when_new_ffmpeg_fails_to_spawn(tmp_db
 
     assert result is False
     old_proc.terminate.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_a_game_recording_keeps_its_team_after_the_rule_is_gone(tmp_db, tmp_path, monkeypatch):
+    db.create_recording_rule({"id": "rule_game", "provider": "builtin", "type": "single", "title": "NFL Football"})
+    db.create_sports_favorite({"id": "fav_1", "league": "nfl", "team_display_name": "Arizona Cardinals"})
+    db.upsert_tracked_event(
+        {
+            "espn_event_id": "e1",
+            "favorite_id": "fav_1",
+            "recording_rule_id": "rule_game",
+            "league": "nfl",
+            "start_ts": 1,
+        }
+    )
+    pipeline = CapturePipeline()
+    monkeypatch.setattr(pipeline, "_ensure_recordings_dir", lambda: tmp_path)
+    mock_proc = MagicMock()
+    mock_proc.returncode = None
+    mock_proc.pid = 424242
+    mock_proc.stderr = MagicMock()
+    mock_proc.stderr.read = AsyncMock(return_value=b"")
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", AsyncMock(return_value=mock_proc))
+    monkeypatch.setattr(capture_module, "run_in_background", lambda coro: coro.close())
+
+    capture = await pipeline.start_capture(
+        recording_id="rec_game",
+        channel_number="4.1",
+        channel_name="KDFW",
+        title="NFL Football",
+        start_ts=1000.0,
+        end_ts=2000.0,
+        settings={"tuner_host": "192.168.1.100", "tuner_port": 80},
+        rule_id="rule_game",
+    )
+    assert capture is not None
+    db.delete_recording_rule("rule_game")
+    db.delete_tracked_event("e1")
+
+    recording = db.get_recording("rec_game")
+    assert recording["rule_id"] == "rule_game"
+    assert recording["rule_title"] == "Arizona Cardinals"
+    assert recording["rule_source"] == "sports_team"

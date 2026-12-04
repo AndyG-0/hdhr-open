@@ -88,7 +88,6 @@ KNOWN_INTEGRATION_TYPES: dict[str, dict[str, Any]] = {
 }
 
 
-
 def _http_url_or_blank(value: str) -> str:
     if value.strip() and not value.strip().lower().startswith(("http://", "https://")):
         raise ValueError("must be an http:// or https:// URL")
@@ -244,9 +243,7 @@ async def update_network_settings(
         # submitted values: some of them are credentials.
         errors = exc.errors(include_input=False, include_url=False, include_context=False)
         raise RequestValidationError([{**error, "loc": ("body", *error["loc"])} for error in errors]) from exc
-    merged = await asyncio.to_thread(
-        update_network_integration, type, info["name"], changes, defaults=info["defaults"]
-    )
+    merged = await asyncio.to_thread(update_network_integration, type, info["name"], changes, defaults=info["defaults"])
     health.forget(type)
     return {"id": type, "type": type, "name": info["name"], "settings": _mask(merged)}
 
@@ -258,9 +255,7 @@ async def _hdhomerun_candidate(payload: HDHomeRunUpdate) -> dict[str, Any]:
 
 
 @router.post("/hdhomerun/test-tuner-connection")
-async def test_hdhomerun_tuner_connection(
-    payload: HDHomeRunUpdate, admin: dict[str, Any] = Depends(get_current_admin)
-):
+async def test_hdhomerun_tuner_connection(payload: HDHomeRunUpdate, admin: dict[str, Any] = Depends(get_current_admin)):
     candidate = await _hdhomerun_candidate(payload)
     try:
         name = await hdhomerun_client.test_tuner_connection(candidate)
@@ -270,9 +265,7 @@ async def test_hdhomerun_tuner_connection(
 
 
 @router.post("/hdhomerun/test-dvr-connection")
-async def test_hdhomerun_dvr_connection(
-    payload: HDHomeRunUpdate, admin: dict[str, Any] = Depends(get_current_admin)
-):
+async def test_hdhomerun_dvr_connection(payload: HDHomeRunUpdate, admin: dict[str, Any] = Depends(get_current_admin)):
     candidate = await _hdhomerun_candidate(payload)
     try:
         name = await hdhomerun_client.test_dvr_connection(candidate)
@@ -282,9 +275,7 @@ async def test_hdhomerun_dvr_connection(
 
 
 @router.post("/hdhomerun/test-ssh-connection")
-async def test_hdhomerun_ssh_connection(
-    payload: HDHomeRunUpdate, admin: dict[str, Any] = Depends(get_current_admin)
-):
+async def test_hdhomerun_ssh_connection(payload: HDHomeRunUpdate, admin: dict[str, Any] = Depends(get_current_admin)):
     candidate = await _hdhomerun_candidate(payload)
     try:
         name = await hdhomerun_client.test_dvr_ssh_connection(candidate)
@@ -294,9 +285,7 @@ async def test_hdhomerun_ssh_connection(
 
 
 @router.post("/hdhomerun/test-recordings-mount")
-async def test_hdhomerun_recordings_mount(
-    payload: HDHomeRunUpdate, admin: dict[str, Any] = Depends(get_current_admin)
-):
+async def test_hdhomerun_recordings_mount(payload: HDHomeRunUpdate, admin: dict[str, Any] = Depends(get_current_admin)):
     from app.dvr.builtin.comskip import check_hdhomerun_recordings_mount
 
     candidate = await _hdhomerun_candidate(payload)

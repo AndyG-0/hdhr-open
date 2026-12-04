@@ -261,9 +261,7 @@ async def test_get_event_details_handles_missing_scores():
         respx_mock.get("/searchevents.php", params={"e": "Arsenal_vs_Chelsea"}).respond(
             200,
             json={
-                "event": [
-                    {"strStatus": "NS", "dateEvent": "2024-03-03", "intHomeScore": None, "intAwayScore": None}
-                ]
+                "event": [{"strStatus": "NS", "dateEvent": "2024-03-03", "intHomeScore": None, "intAwayScore": None}]
             },
         )
 
@@ -378,7 +376,7 @@ async def test_failed_artwork_lookup_is_retried_later():
 
 @pytest.mark.asyncio
 async def test_artwork_is_not_taken_from_another_sport():
-    """"Ohio State" first returns an ice hockey team."""
+    """ "Ohio State" first returns an ice hockey team."""
     with respx.mock(base_url=thesportsdb.API_BASE_URL) as mock:
         mock.get("/searchteams.php").respond(
             json={
@@ -423,9 +421,7 @@ async def test_a_team_is_remembered_per_sport():
 async def test_games_looked_up_together_ask_for_a_shared_team_once():
     with respx.mock(base_url=thesportsdb.API_BASE_URL) as mock:
         route = mock.get("/searchteams.php").respond(json={"teams": [{"strFanart1": "https://example.com/a.jpg"}]})
-        await asyncio.gather(
-            *(thesportsdb.search_sports_poster("NFL Football", f"Duke at Team {n}") for n in range(5))
-        )
+        await asyncio.gather(*(thesportsdb.search_sports_poster("NFL Football", f"Duke at Team {n}") for n in range(5)))
     assert route.call_count == 1
 
 
@@ -440,9 +436,7 @@ async def test_artwork_requests_are_spaced_out(monkeypatch):
 
     with respx.mock(base_url=thesportsdb.API_BASE_URL) as mock:
         mock.get("/searchteams.php").mock(side_effect=answer)
-        await asyncio.gather(
-            *(thesportsdb.search_sports_poster("NFL Football", f"Team {n}") for n in range(3))
-        )
+        await asyncio.gather(*(thesportsdb.search_sports_poster("NFL Football", f"Team {n}") for n in range(3)))
     assert len(times) == 3
     assert all(later - earlier >= 0.19 for earlier, later in itertools.pairwise(times))
 

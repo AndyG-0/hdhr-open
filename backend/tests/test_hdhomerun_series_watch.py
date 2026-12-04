@@ -391,9 +391,7 @@ async def test_concurrent_syncs_schedule_an_airing_once(dvr, monkeypatch):
         return await add(settings, data)
 
     monkeypatch.setattr(hdhomerun_client, "add_recording_rule", slow_add)
-    await asyncio.gather(
-        hdhomerun_series_watch.sync_series_watches(), hdhomerun_series_watch.sync_series_watches()
-    )
+    await asyncio.gather(hdhomerun_series_watch.sync_series_watches(), hdhomerun_series_watch.sync_series_watches())
 
     assert len(dvr.rules) == 1
 

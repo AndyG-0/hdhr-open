@@ -11,6 +11,7 @@ public struct TVRecordingDetailView: View {
     @Namespace private var focusNamespace
     @State private var isSavingProtection = false
     @State private var protectionError: String?
+    @State private var recordingToDelete: HDHomeRunRecording?
 
     public init(
         recording: HDHomeRunRecording,
@@ -66,6 +67,18 @@ public struct TVRecordingDetailView: View {
                             Text(ep)
                                 .font(.title2)
                                 .foregroundColor(Theme.textSecondary)
+                        }
+
+                        if let airDate = recording.airDateLabel() {
+                            Text(airDate)
+                                .font(.headline)
+                                .foregroundColor(.secondary)
+                        }
+
+                        if let ruleLabel = recording.ruleLabel {
+                            Text(ruleLabel)
+                                .font(.headline)
+                                .foregroundColor(.secondary)
                         }
 
                         HStack(spacing: 16) {
@@ -130,7 +143,7 @@ public struct TVRecordingDetailView: View {
                     }
 
                     if !recording.isInProgress, !recording.isHDHomeRunNative {
-                        Button(role: .destructive, action: onDelete) {
+                        Button(role: .destructive, action: { recordingToDelete = recording }) {
                             Label("Delete Recording", systemImage: "trash")
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 12)
@@ -150,5 +163,6 @@ public struct TVRecordingDetailView: View {
             .cornerRadius(24)
         }
         .focusScope(focusNamespace)
+        .deleteRecordingConfirmation(for: $recordingToDelete) { _ in onDelete() }
     }
 }

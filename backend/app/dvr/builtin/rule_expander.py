@@ -381,8 +381,7 @@ def _expand_rules_locked(lookahead_seconds: float) -> list[dict[str, Any]]:
         _index_scheduled(s, by_channel_bucket, by_rule_bucket)
         # A later airing of an episode that's already on its way is a repeat.
         if s["status"] == "in_progress" or (
-            s["status"] == "scheduled"
-            and _is_still_in_guide(s, resolved_programs_by_channel.get(s["channel_id"], []))
+            s["status"] == "scheduled" and _is_still_in_guide(s, resolved_programs_by_channel.get(s["channel_id"], []))
         ):
             _index_episode(s, by_season_episode, by_episode_title)
 

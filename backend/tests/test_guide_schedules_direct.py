@@ -148,6 +148,7 @@ async def test_refresh_schedules_direct_guide(tmp_db):
     # Verify request payload included yesterday (UTC) as starting date
     assert sched_route.call_count == 1
     import json
+
     sched_req_body = json.loads(sched_route.calls[0].request.content.decode("utf-8"))
     assert len(sched_req_body) == 1
     assert len(sched_req_body[0]["date"]) == sd_guide.QUERY_DAYS + 1

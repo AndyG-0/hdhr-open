@@ -20,6 +20,11 @@ public struct HDHomeRunRecordingRule: Identifiable, Codable, Sendable, Hashable 
     public let titleMatchMode: String?
     public let keywordQuery: String?
     public let provider: String?
+    /// Sports auto-record: the game, where `title` doesn't tell, why it isn't
+    /// scheduled yet, and the team (or "Top 25 · league") it was made for.
+    public let displayTitle: String?
+    public let sportsGuideState: String?
+    public let sportsTeam: String?
 
     enum CodingKeys: String, CodingKey {
         case recordingRuleId = "RecordingRuleID"
@@ -37,6 +42,9 @@ public struct HDHomeRunRecordingRule: Identifiable, Codable, Sendable, Hashable 
         case titleMatchMode = "TitleMatchMode"
         case keywordQuery = "KeywordQuery"
         case provider = "Provider"
+        case displayTitle = "DisplayTitle"
+        case sportsGuideState = "SportsGuideState"
+        case sportsTeam = "SportsTeam"
     }
 
     public init(
@@ -54,7 +62,10 @@ public struct HDHomeRunRecordingRule: Identifiable, Codable, Sendable, Hashable 
         maxEpisodesToKeep: Int? = nil,
         titleMatchMode: String? = nil,
         keywordQuery: String? = nil,
-        provider: String? = nil
+        provider: String? = nil,
+        displayTitle: String? = nil,
+        sportsGuideState: String? = nil,
+        sportsTeam: String? = nil
     ) {
         self.recordingRuleId = recordingRuleId
         self.seriesId = seriesId
@@ -71,6 +82,9 @@ public struct HDHomeRunRecordingRule: Identifiable, Codable, Sendable, Hashable 
         self.titleMatchMode = titleMatchMode
         self.keywordQuery = keywordQuery
         self.provider = provider
+        self.displayTitle = displayTitle
+        self.sportsGuideState = sportsGuideState
+        self.sportsTeam = sportsTeam
     }
 
     public var isSeriesRule: Bool {

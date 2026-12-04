@@ -91,17 +91,19 @@ async def test_probe_extracts_duration_video_and_audio(monkeypatch):
     assert result is not None
     assert result["duration_seconds"] == 1771.49
     assert result["video"] == {"codec": "mpeg2video", "width": 1280, "height": 720, "fps": 59.94}
-    assert result["audio"] == [{
-        "index": 0,
-        "codec": "ac3",
-        "channels": 6,
-        "language": "eng",
-        "title": "English",
-        "is_descriptive": False,
-        "is_hearing_impaired": False,
-        "is_commentary": False,
-        "is_default": False,
-    }]
+    assert result["audio"] == [
+        {
+            "index": 0,
+            "codec": "ac3",
+            "channels": 6,
+            "language": "eng",
+            "title": "English",
+            "is_descriptive": False,
+            "is_hearing_impaired": False,
+            "is_commentary": False,
+            "is_default": False,
+        }
+    ]
 
 
 async def test_probe_resolves_audio_titles_and_dispositions(monkeypatch):
@@ -172,7 +174,6 @@ async def test_probe_resolves_audio_titles_and_dispositions(monkeypatch):
     # Explicit title tag takes precedence
     assert audio[3]["title"] == "Director's Commentary"
     assert audio[3]["is_commentary"] is True
-
 
 
 # What ffprobe 5.1 (Debian bookworm) and 7.1 (jellyfin-ffmpeg7) print.
@@ -285,14 +286,16 @@ async def test_probe_in_progress_probes_and_drops_duration_once_enough_data(tmp_
     result = await media_probe.probe_in_progress(str(video_file), min_bytes=1024)
 
     assert result is not None
-    assert result["audio"] == [{
-        "index": 0,
-        "codec": "ac3",
-        "channels": 6,
-        "language": "eng",
-        "title": "English",
-        "is_descriptive": False,
-        "is_hearing_impaired": False,
-        "is_commentary": False,
-        "is_default": False,
-    }]
+    assert result["audio"] == [
+        {
+            "index": 0,
+            "codec": "ac3",
+            "channels": 6,
+            "language": "eng",
+            "title": "English",
+            "is_descriptive": False,
+            "is_hearing_impaired": False,
+            "is_commentary": False,
+            "is_default": False,
+        }
+    ]

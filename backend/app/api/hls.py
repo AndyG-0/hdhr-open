@@ -39,9 +39,7 @@ from app.auth import get_current_user, may_control
 router = APIRouter(prefix="/api/hls", tags=["hls"])
 
 
-async def _own_session(
-    session_id: str, user: dict[str, Any] = Depends(get_current_user)
-) -> hls_streaming.HLSSession:
+async def _own_session(session_id: str, user: dict[str, Any] = Depends(get_current_user)) -> hls_streaming.HLSSession:
     session = await hls_streaming.get(session_id)
     if session is None or not may_control(session.user_id, user):
         raise HTTPException(status_code=404, detail="HLS session not found")

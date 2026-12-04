@@ -380,4 +380,3 @@ async def test_reap_idle_sessions_keeps_fresh_sessions(monkeypatch):
 
     assert session.session_id in hls_streaming._sessions
     assert session.tmp_dir.exists()
-

@@ -55,6 +55,20 @@ final class RecordingModelTests: XCTestCase {
         XCTAssertEqual(audio.displayLabel, "Track 3 • 4 ch")
     }
 
+    func testDeleteConfirmationNamesTheEpisode() {
+        let rec = HDHomeRunRecording(title: "Doctor Who", episodeTitle: "Blink")
+        XCTAssertEqual(rec.deleteConfirmationMessage, "\"Doctor Who: Blink\" will be deleted from disk. This can't be undone.")
+    }
+
+    func testDeleteConfirmationWarnsWhenProtected() {
+        let rec = HDHomeRunRecording(title: "Doctor Who", isProtected: true)
+        XCTAssertEqual(
+            rec.deleteConfirmationMessage,
+            "\"Doctor Who\" will be deleted from disk. This can't be undone. "
+                + "This recording is protected. Deleting it here removes it anyway."
+        )
+    }
+
     func testRecordingDetailAndTranscodeInfoDecode() throws {
         let json = try XCTUnwrap("""
         {

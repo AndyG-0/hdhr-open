@@ -185,3 +185,31 @@ def test_resolve_guide_programs_enriches_series_id_from_hdhomerun_cloud(tmp_db):
     assert enriched["image_url"] == "https://img.hdhomerun.com/titles/jeopardy.jpg"
     assert enriched["synopsis"] == "Contestants answer trivia questions."
 
+
+def test_resolve_guide_programs_enriches_original_air_date_from_hdhomerun_cloud(tmp_db):
+    channels = [{"id": "ch1", "guide_provider": None}]
+    xml_row = _row("ch1", "xmltv", 100, "The Addams Family")
+    cloud_row = _row("ch1", "hdhomerun_cloud", 100, "The Addams Family")
+    cloud_row["external_program_id"] = "MV_ADDAMS"
+    cloud_row["original_air_date"] = "662688000"
+    cloud_row["category"] = "Movie"
+
+    resolved = db.resolve_guide_programs(channels, [xml_row, cloud_row], default_priority=("xmltv", "hdhomerun_cloud"))
+
+    enriched = resolved["ch1"][0]
+    assert enriched["source_provider"] == "xmltv"
+    assert enriched["original_air_date"] == "662688000"
+    assert enriched["category"] == "Movie"
+
+
+def test_resolve_guide_programs_keeps_xmltv_original_air_date_when_present(tmp_db):
+    channels = [{"id": "ch1", "guide_provider": None}]
+    xml_row = _row("ch1", "xmltv", 100, "Show")
+    xml_row["original_air_date"] = "2001-03-04"
+    cloud_row = _row("ch1", "hdhomerun_cloud", 100, "Show")
+    cloud_row["external_program_id"] = "EP_SHOW"
+    cloud_row["original_air_date"] = "983664000"
+
+    resolved = db.resolve_guide_programs(channels, [xml_row, cloud_row], default_priority=("xmltv", "hdhomerun_cloud"))
+
+    assert resolved["ch1"][0]["original_air_date"] == "2001-03-04"

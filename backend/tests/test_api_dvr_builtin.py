@@ -74,6 +74,9 @@ def test_list_recordings_builtin(client, tmp_db):
             "audio_codec": "ac3",
             "audio_channels": 6,
             "file_size_bytes": 1048576,
+            "rule_id": "rule_j",
+            "rule_title": "Jeopardy!",
+            "rule_source": "series",
         }
     )
 
@@ -83,6 +86,8 @@ def test_list_recordings_builtin(client, tmp_db):
     assert len(body) == 1
     rec = body[0]
     assert rec["recording_id"] == "rec_test_1"
+    assert rec["rule_title"] == "Jeopardy!"
+    assert rec["rule_source"] == "series"
     assert rec["title"] == "Jeopardy!"
     assert rec["episode_title"] == "Game 1"
     assert rec["episode_number"] == "40.1"
@@ -226,6 +231,7 @@ def test_get_recording_poster_fallback_and_generation(client, tmp_db, tmp_path, 
     dummy_jpg.write_bytes(b"JPEGDATA")
 
     from app.dvr.media import thumbnails
+
     monkeypatch.setattr(thumbnails, "generate_poster", AsyncMock(return_value=dummy_jpg))
 
     db.create_recording(
@@ -944,9 +950,7 @@ def test_create_contains_mode_recording_rule_rejects_explicit_hdhomerun_server(c
     assert "builtin" in response.json()["detail"].lower()
 
 
-def test_create_keyword_recording_rule_falls_through_to_builtin_despite_hdhomerun_priority(
-    client, tmp_db, monkeypatch
-):
+def test_create_keyword_recording_rule_falls_through_to_builtin_despite_hdhomerun_priority(client, tmp_db, monkeypatch):
     from app.integrations import hdhomerun_client
 
     db.save_app_settings({"dvr_server_priority": "hdhomerun,builtin"})
@@ -1736,9 +1740,7 @@ async def test_recording_stream_spawn_failure_502s_stops_pump_and_skips_hwaccel_
     try:
         fake_request = SimpleNamespace(url=f"/api/dvr/recording-stream?url={video_file}&recording_id=rec_spawn_fail")
         with pytest.raises(HTTPException) as exc_info:
-            await dvr_streaming.stream_recording(
-                fake_request, url=str(video_file), recording_id="rec_spawn_fail"
-            )
+            await dvr_streaming.stream_recording(fake_request, url=str(video_file), recording_id="rec_spawn_fail")
 
         assert exc_info.value.status_code == 502
         detail = exc_info.value.detail
@@ -1868,9 +1870,7 @@ def test_recording_stream_fails_fast_with_real_reason_when_writer_ffmpeg_already
         capture_pipeline._active_captures.pop("rec_writer_died", None)
 
 
-def test_recording_stream_repeat_request_after_502_fails_fast_without_respawning(
-    client, tmp_db, tmp_path, monkeypatch
-):
+def test_recording_stream_repeat_request_after_502_fails_fast_without_respawning(client, tmp_db, tmp_path, monkeypatch):
     """The web player re-requests the exact same URL right after a failed
     stream to read the 502 detail its player library discarded (see
     frontend/src/lib/mpegts-player.ts). That only works as intended if the
@@ -2046,9 +2046,7 @@ def test_resolve_target_media_url_still_falls_through_when_official_dvr_configur
     mock_resolve.assert_called_once_with(settings, "/recorded/off_1")
 
 
-def test_resolve_target_media_url_404s_for_builtin_provider_even_with_official_dvr_configured(
-    tmp_db, monkeypatch
-):
+def test_resolve_target_media_url_404s_for_builtin_provider_even_with_official_dvr_configured(tmp_db, monkeypatch):
     """A client-tagged builtin recording whose row is missing locally (e.g. a
     stale client cache) must 404 with a clear local error - never fall
     through to the official DVR - even when one is configured. Regression
@@ -2063,9 +2061,7 @@ def test_resolve_target_media_url_404s_for_builtin_provider_even_with_official_d
     monkeypatch.setattr(dvr_api.hdhomerun_client, "resolve_recording_url", mock_resolve)
 
     with pytest.raises(NotFoundError) as exc_info:
-        dvr_streaming._resolve_target_media_url(
-            settings, "/recorded/rec_missing", "rec_missing", provider="builtin"
-        )
+        dvr_streaming._resolve_target_media_url(settings, "/recorded/rec_missing", "rec_missing", provider="builtin")
 
     assert exc_info.value.status_code == 404
     mock_resolve.assert_not_called()
@@ -2078,9 +2074,7 @@ def test_resolve_target_media_url_falls_through_for_hdhomerun_provider(tmp_db, m
     mock_resolve = MagicMock(return_value="http://dvr.local:50000/recorded/off_1")
     monkeypatch.setattr(dvr_api.hdhomerun_client, "resolve_recording_url", mock_resolve)
 
-    result = dvr_streaming._resolve_target_media_url(
-        settings, "/recorded/off_1", "off_1", provider="hdhomerun"
-    )
+    result = dvr_streaming._resolve_target_media_url(settings, "/recorded/off_1", "off_1", provider="hdhomerun")
 
     assert result == "http://dvr.local:50000/recorded/off_1"
     mock_resolve.assert_called_once_with(settings, "/recorded/off_1")
@@ -2450,7 +2444,6 @@ def test_recording_stream_direct_mode_forces_transcode_when_audio_index_provided
     assert "-map" in args
     assert "0:v:0" in args
     assert "0:a:1" in args
-
 
 
 def _seed_duplicate(rec_id: str, file_path: str, *, size: int = 100, status: str = "completed"):

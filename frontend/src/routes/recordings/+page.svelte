@@ -21,6 +21,7 @@
 	import HDHomeRunRecordingOptionsDialog from '#lib/components/details/HDHomeRunRecordingOptionsDialog.svelte';
 	import HDHomeRunCancelRuleModal from '#lib/components/details/HDHomeRunCancelRuleModal.svelte';
 	import RemoveDuplicatesModal from '#lib/components/details/RemoveDuplicatesModal.svelte';
+	import DeleteRecordingConfirmModal from '#lib/components/details/DeleteRecordingConfirmModal.svelte';
 	import TerminateTunerModal from '#lib/components/details/TerminateTunerModal.svelte';
 	import TunerStatusPopover from '#lib/components/details/TunerStatusPopover.svelte';
 	import { dedupeById, recordingPlayUrl, recordingTitle, splitByProgress } from '#lib/recording-list.ts';
@@ -55,6 +56,8 @@
 	let channels = $state<HDHomeRunChannel[]>([]);
 	let recordingLoading = $state<string | null>(null);
 	let deletingRecordingId = $state<string | null>(null);
+	// A delete waits here until the user confirms it.
+	let recordingToDelete = $state<HDHomeRunRecording | null>(null);
 	let error = $state<string | null>(null);
 	let fallbackNotice = $state<string | null>(null);
 	let ruleToCancel = $state<HDHomeRunRecordingRule | null>(null);
@@ -472,6 +475,12 @@
 		}
 	}
 
+	function confirmDeleteRecording() {
+		const recording = recordingToDelete;
+		recordingToDelete = null;
+		if (recording) void deleteRecording(recording);
+	}
+
 	async function deleteRecording(recording: HDHomeRunRecording) {
 		const id = recording.recording_id;
 		if (!id) return;
@@ -646,7 +655,7 @@
 								onPlay={playRecording}
 								onPopout={popoutRecording}
 								onToggleProtected={toggleProtected}
-								onDelete={deleteRecording}
+								onDelete={(recording: HDHomeRunRecording) => (recordingToDelete = recording)}
 							/>
 						{/if}
 					{/each}
@@ -661,7 +670,7 @@
 							onPlay={playRecording}
 							onPopout={popoutRecording}
 							onToggleProtected={toggleProtected}
-							onDelete={deleteRecording}
+							onDelete={(recording: HDHomeRunRecording) => (recordingToDelete = recording)}
 						/>
 					{:else}
 						<p class="hint">{$_(cat.emptyKey)}</p>
@@ -748,6 +757,16 @@
 		deleting={deletingDuplicates}
 		onConfirm={deleteDuplicates}
 		onClose={() => (showDuplicates = false)}
+	/>
+{/if}
+
+{#if recordingToDelete}
+	<DeleteRecordingConfirmModal
+		title={recordingToDelete.title}
+		episodeTitle={recordingToDelete.episode_title}
+		isProtected={Boolean(recordingToDelete.protected)}
+		onConfirm={confirmDeleteRecording}
+		onClose={() => (recordingToDelete = null)}
 	/>
 {/if}
 

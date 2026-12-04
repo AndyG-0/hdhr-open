@@ -54,7 +54,7 @@ final class iOSProgramDetailSheetTests: XCTestCase {
         XCTAssertNoThrow(try view.inspect().find(text: "NEW"))
         XCTAssertNoThrow(try view.inspect().find(text: "5.1"))
         XCTAssertNoThrow(try view.inspect().find(text: "Drama"))
-        XCTAssertNoThrow(try view.inspect().find(text: "Original Air Date: 2020-01-01"))
+        XCTAssertNoThrow(try view.inspect().find(text: "Original Air Date: Jan 1, 2020"))
     }
 
     func testHidesCCBadgeWhenHasCCIsFalse() throws {

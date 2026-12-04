@@ -207,6 +207,9 @@ public struct HDHomeRunRecording: Identifiable, Codable, Sendable, Hashable {
     public let isDvrFile: Bool?
     public let provider: String?
     public var isProtected: Bool?
+    /// Built-in DVR only: the rule that recorded it, kept after the rule is gone.
+    public let ruleTitle: String?
+    public let ruleSource: String?
 
     enum CodingKeys: String, CodingKey {
         case recordingId = "recording_id"
@@ -238,6 +241,8 @@ public struct HDHomeRunRecording: Identifiable, Codable, Sendable, Hashable {
         case isDvrFile = "is_dvr_file"
         case provider
         case isProtected = "protected"
+        case ruleTitle = "rule_title"
+        case ruleSource = "rule_source"
     }
 
     public init(
@@ -269,7 +274,9 @@ public struct HDHomeRunRecording: Identifiable, Codable, Sendable, Hashable {
         categoryType: String? = nil,
         isDvrFile: Bool? = nil,
         provider: String? = nil,
-        isProtected: Bool? = nil
+        isProtected: Bool? = nil,
+        ruleTitle: String? = nil,
+        ruleSource: String? = nil
     ) {
         self.recordingId = recordingId
         self.sessionId = sessionId
@@ -300,6 +307,8 @@ public struct HDHomeRunRecording: Identifiable, Codable, Sendable, Hashable {
         self.isDvrFile = isDvrFile
         self.provider = provider
         self.isProtected = isProtected
+        self.ruleTitle = ruleTitle
+        self.ruleSource = ruleSource
     }
 
     public var isInProgress: Bool {
@@ -314,6 +323,16 @@ public struct HDHomeRunRecording: Identifiable, Codable, Sendable, Hashable {
 
     public var isHDHomeRunNative: Bool {
         provider == "hdhomerun"
+    }
+
+    /// Shown before a delete, so a mis-tap can't lose a recording.
+    public var deleteConfirmationMessage: String {
+        let name = episodeTitle.map { "\(title): \($0)" } ?? title
+        var message = "\"\(name)\" will be deleted from disk. This can't be undone."
+        if isProtected == true {
+            message += " This recording is protected. Deleting it here removes it anyway."
+        }
+        return message
     }
 
     public var formattedDuration: String {

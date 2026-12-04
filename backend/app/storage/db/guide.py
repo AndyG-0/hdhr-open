@@ -435,10 +435,14 @@ def resolve_guide_programs(
                             c_start = c.get("start_ts")
                             if c_start is not None and abs(c_start - r_start) <= 60:
                                 norm_c_title = _normalize_guide_title(c.get("title"))
-                                if norm_r_title and norm_c_title and (
-                                    norm_r_title == norm_c_title
-                                    or norm_r_title in norm_c_title
-                                    or norm_c_title in norm_r_title
+                                if (
+                                    norm_r_title
+                                    and norm_c_title
+                                    and (
+                                        norm_r_title == norm_c_title
+                                        or norm_r_title in norm_c_title
+                                        or norm_c_title in norm_r_title
+                                    )
                                 ):
                                     r["external_program_id"] = c["external_program_id"]
                                     if not r.get("image_url") and c.get("image_url"):
@@ -451,6 +455,10 @@ def resolve_guide_programs(
                                         r["season_number"] = c["season_number"]
                                     if r.get("episode_number") is None and c.get("episode_number") is not None:
                                         r["episode_number"] = c["episode_number"]
+                                    if not r.get("original_air_date") and c.get("original_air_date"):
+                                        r["original_air_date"] = c["original_air_date"]
+                                    if not r.get("category") and c.get("category"):
+                                        r["category"] = c["category"]
                                     break
                 resolved_rows.append(r)
 

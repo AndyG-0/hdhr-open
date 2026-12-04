@@ -514,9 +514,7 @@ async def test_gemini_chat_stream_yields_text_and_function_call():
     )
     route = respx.post(
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent"
-    ).mock(
-        return_value=Response(200, content=body, headers={"content-type": "text/event-stream"})
-    )
+    ).mock(return_value=Response(200, content=body, headers={"content-type": "text/event-stream"}))
     client = GeminiClient(api_key="k", base_url=None, model="gemini-2.0-flash")
 
     events = [

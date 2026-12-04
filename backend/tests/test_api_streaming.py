@@ -532,4 +532,3 @@ def test_stream_channel_hls_with_audio_index_passes_mapping(client, tmp_db, monk
     assert "-map" in ffmpeg_args
     assert "0:v:0" in ffmpeg_args
     assert "0:a:1" in ffmpeg_args
-

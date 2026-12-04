@@ -216,8 +216,8 @@ class APIClient(
     suspend fun getChannels(): HDHomeRunChannelsResponse =
         request(APIEndpoints.guideChannels())
 
-    suspend fun getGuide(): List<HDHomeRunFullGuideChannel> =
-        request(APIEndpoints.guide())
+    suspend fun getGuide(start: Double? = null, end: Double? = null): List<HDHomeRunFullGuideChannel> =
+        request(APIEndpoints.guide(start, end))
 
     suspend fun refreshGuide() {
         requestRaw(APIEndpoints.refreshGuide(), method = "POST")

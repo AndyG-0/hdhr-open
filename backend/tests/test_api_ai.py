@@ -486,9 +486,7 @@ def test_chat_caps_resent_tool_history_length():
                 tool_calls=[ai_api.WireToolCall(id=f"call_{i}", name="search_guide", arguments={"query": str(i)})],
             )
         )
-        raw.append(
-            ai_api.WireMessage(role="tool", tool_call_id=f"call_{i}", name="search_guide", content={"n": i})
-        )
+        raw.append(ai_api.WireMessage(role="tool", tool_call_id=f"call_{i}", name="search_guide", content={"n": i}))
 
     messages = ai_api._parse_messages(raw)
 
@@ -735,4 +733,3 @@ def test_chat_accepts_null_optional_fields(admin_client, tmp_db, monkeypatch):
     assert response.status_code == 200
     events = _parse_sse(response.text)
     assert any(e.get("type") == "token" and e.get("text") == "Hello from server" for e in events)
-

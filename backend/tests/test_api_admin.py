@@ -219,4 +219,3 @@ def test_update_household_user_404_unknown(client):
 
     response = client.patch("/api/admin/users/ghost", json={"name": "Ghost"})
     assert response.status_code == 404
-

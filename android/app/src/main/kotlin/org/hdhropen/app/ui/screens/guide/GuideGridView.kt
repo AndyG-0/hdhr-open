@@ -77,14 +77,15 @@ fun GuideGridView(
     val rowHeight = 64.dp
     val rulerHeight = 44.dp
 
-    // One-shot per load: once real guide data has settled, scroll the shared horizontal
+    // One-shot per load: as soon as there are rows, scroll the shared horizontal
     // track (ruler + every channel row) to "now", mirroring the web client's
     // `scrollEl.scrollLeft = nowLeft - 60` (HDHomeRunGuideGrid.svelte). Re-armed whenever a
     // new load starts so returning to the guide after the app has been open a while re-centers.
-    LaunchedEffect(isLoading) {
+    // It doesn't wait for guide data: the window starts six hours back either way.
+    LaunchedEffect(isLoading, channels.isNotEmpty()) {
         if (isLoading) {
             hasAutoScrolledToNow = false
-        } else if (!hasAutoScrolledToNow && fullGuide.isNotEmpty()) {
+        } else if (!hasAutoScrolledToNow && channels.isNotEmpty()) {
             hasAutoScrolledToNow = true
             val targetPx = with(density) { (nowLeft - 60.dp).toPx() }.coerceAtLeast(0f).toInt()
             horizontalScrollState.scrollTo(targetPx)

@@ -137,9 +137,7 @@ def _episode_key(program: dict[str, Any]) -> str | None:
     return title.strip().lower() if title else None
 
 
-def _matching_rule(
-    official_rules: list[dict[str, Any]], series_id: str, start_ts: float
-) -> dict[str, Any] | None:
+def _matching_rule(official_rules: list[dict[str, Any]], series_id: str, start_ts: float) -> dict[str, Any] | None:
     for r in official_rules:
         if r.get("SeriesID") != series_id:
             continue

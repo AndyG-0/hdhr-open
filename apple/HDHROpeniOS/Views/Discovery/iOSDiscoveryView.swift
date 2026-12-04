@@ -100,6 +100,13 @@ public struct iOSDiscoveryView: View {
                                             .lineLimit(1)
                                     }
 
+                                    if let airDate = airing.discoveryAirDateLabel() {
+                                        Text(airDate)
+                                            .font(.caption2)
+                                            .foregroundColor(.secondary)
+                                            .lineLimit(1)
+                                    }
+
                                     HStack(spacing: 6) {
                                         if airing.isNew == true {
                                             Text("NEW")

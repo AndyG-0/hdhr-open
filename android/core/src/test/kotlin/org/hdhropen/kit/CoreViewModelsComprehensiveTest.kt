@@ -76,6 +76,24 @@ class CoreViewModelsComprehensiveTest {
     }
 
     @Test
+    fun guideLoadsTheHoursAroundNowBeforeTheRest() = runTest {
+        val vm = GuideViewModel(apiClient)
+        val windows = mutableListOf<Double?>()
+        coEvery { apiClient.getGuide(any(), any()) } answers {
+            val start = firstArg<Double?>()
+            val end = secondArg<Double?>()
+            windows.add(if (start != null && end != null) end - start else null)
+            emptyList()
+        }
+
+        vm.loadData()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // Twelve hours around now first, then the whole guide.
+        assertEquals(listOf(12 * 3600.0, null), windows)
+    }
+
+    @Test
     fun testGuideViewModel_rulesAndAirings() = runTest {
         val vm = GuideViewModel(apiClient)
         val rule = HDHomeRunRecordingRule(recordingRuleId = "r1", seriesId = "s1", title = "News")

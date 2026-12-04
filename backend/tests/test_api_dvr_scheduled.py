@@ -72,3 +72,24 @@ def test_an_airing_already_recording_cannot_be_skipped(client):
 
 def test_unknown_airing_is_not_found(client):
     assert client.patch(f"{SCHEDULED}/nope", json={"cancelled": True}).status_code == 404
+
+
+def test_an_airing_says_which_rule_scheduled_it(client):
+    db.create_recording_rule({"id": "rule_game", "provider": "builtin", "type": "single", "title": "NFL Football"})
+    db.create_sports_favorite({"id": "fav_1", "league": "nfl", "team_display_name": "Arizona Cardinals"})
+    db.upsert_tracked_event(
+        {
+            "espn_event_id": "e1",
+            "favorite_id": "fav_1",
+            "recording_rule_id": "rule_game",
+            "league": "nfl",
+            "start_ts": 1,
+        }
+    )
+    _airing("series")
+    _airing("game", offset=9000, rule_id="rule_game", title="NFL Football")
+
+    by_id = {a["id"]: a for a in client.get(SCHEDULED).json()}
+
+    assert (by_id["series"]["rule_title"], by_id["series"]["rule_source"]) == ("Nightly Show", "series")
+    assert (by_id["game"]["rule_title"], by_id["game"]["rule_source"]) == ("Arizona Cardinals", "sports_team")

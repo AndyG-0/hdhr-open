@@ -10,20 +10,18 @@ export interface TimeRange {
 	end: number;
 }
 
-// The span of time the guide covers, from the loaded airings.
+// The span of time the guide covers. It always starts six hours back (as far
+// back as the guide is fetched), so the left edge doesn't move when the guide
+// finishes loading, and reaches as far ahead as the loaded airings do.
 export function computeWindowBounds(fullGuide: HDHomeRunFullGuideChannel[] | null, nowSeconds: number): TimeRange {
-	let minStart = nowSeconds - 2 * HOUR_SECONDS;
 	let maxEnd = nowSeconds + 4 * HOUR_SECONDS;
-	const earliestAllowed = nowSeconds - 6 * HOUR_SECONDS;
 	for (const entry of fullGuide ?? []) {
 		for (const airing of entry.airings) {
-			if (airing.start != null) minStart = Math.min(minStart, airing.start);
 			if (airing.end != null) maxEnd = Math.max(maxEnd, airing.end);
 		}
 	}
-	minStart = Math.max(minStart, earliestAllowed);
 	// Align to the half hour for a cleaner ruler.
-	const start = Math.floor(minStart / 1800) * 1800;
+	const start = Math.floor((nowSeconds - 6 * HOUR_SECONDS) / 1800) * 1800;
 	return { start, end: maxEnd };
 }
 

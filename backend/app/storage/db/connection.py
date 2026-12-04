@@ -451,9 +451,7 @@ def _migration_10(conn: sqlite3.Connection) -> None:
     if "recording_rules" in tables:
         cols = {row[1] for row in conn.execute("PRAGMA table_info(recording_rules)").fetchall()}
         if "comskip_override" not in cols:
-            conn.execute(
-                "ALTER TABLE recording_rules ADD COLUMN comskip_override TEXT NOT NULL DEFAULT 'default'"
-            )
+            conn.execute("ALTER TABLE recording_rules ADD COLUMN comskip_override TEXT NOT NULL DEFAULT 'default'")
     if "recordings" in tables:
         cols = {row[1] for row in conn.execute("PRAGMA table_info(recordings)").fetchall()}
         if "comskip_status" not in cols:
@@ -692,6 +690,47 @@ def _migration_26(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE sports_tracked_events ADD COLUMN guide_state TEXT")
 
 
+# Which rule recorded each recording. Sports and single rules are deleted once
+# they have run, so the rule's label is kept on the recording (see
+# app.dvr.builtin.rule_source). Recordings whose rule still exists are filled in.
+def _migration_27(conn: sqlite3.Connection) -> None:
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(recordings)")}
+    if not cols:
+        return
+    for col in ("rule_id", "rule_title", "rule_source"):
+        if col not in cols:
+            conn.execute(f"ALTER TABLE recordings ADD COLUMN {col} TEXT")
+
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if not {"scheduled_recordings", "recording_rules", "sports_tracked_events", "sports_favorites"} <= tables:
+        return
+
+    from app.dvr.builtin import rule_source
+
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute(
+        "SELECT rec.id AS recording_id, rule.* FROM recordings rec "
+        "JOIN scheduled_recordings s ON s.id = rec.scheduled_recording_id "
+        "JOIN recording_rules rule ON rule.id = s.rule_id "
+        "WHERE rec.rule_id IS NULL"
+    ).fetchall()
+    for row in rows:
+        rule = dict(row)
+        event = conn.execute(
+            "SELECT * FROM sports_tracked_events WHERE recording_rule_id = ?", (rule["id"],)
+        ).fetchone()
+        favorite = (
+            conn.execute("SELECT * FROM sports_favorites WHERE id = ?", (event["favorite_id"],)).fetchone()
+            if event
+            else None
+        )
+        described = rule_source.describe(rule, dict(event) if event else None, dict(favorite) if favorite else None)
+        conn.execute(
+            "UPDATE recordings SET rule_id = ?, rule_title = ?, rule_source = ? WHERE id = ?",
+            (described["rule_id"], described["rule_title"], described["rule_source"], rule["recording_id"]),
+        )
+
+
 _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _MIGRATION_1,
     _MIGRATION_2,
@@ -719,6 +758,7 @@ _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _migration_24,
     _migration_25,
     _migration_26,
+    _migration_27,
 )
 
 

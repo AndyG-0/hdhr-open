@@ -33,6 +33,8 @@ import org.hdhropen.kit.models.HDHomeRunRecordingRule
 import org.hdhropen.kit.models.ScheduledAiring
 import org.hdhropen.kit.networking.APIError
 import org.hdhropen.kit.utilities.TimeFormatting
+import org.hdhropen.kit.utilities.kindLabel
+import org.hdhropen.kit.utilities.ruleLabel
 import org.hdhropen.kit.viewmodels.RecordingsViewModel
 
 // The server works out a changed rule's airings in the background.
@@ -61,6 +63,7 @@ private fun UpcomingAiringRow(airing: ScheduledAiring, recordingsViewModel: Reco
                 " • Ch ${airing.channelNumber}",
             style = secondary
         )
+        airing.ruleLabel()?.let { Text(it, style = secondary) }
         if (airing.isSkipped) {
             Text("This airing won't be recorded. The rule still records the others.", style = secondary)
         }
@@ -181,7 +184,7 @@ fun RecordingRulesDialog(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = rule.title,
+                                            text = rule.displayTitle ?: rule.title,
                                             style = MaterialTheme.typography.titleMedium.copy(
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 fontSize = 14.sp,
@@ -189,7 +192,7 @@ fun RecordingRulesDialog(
                                             )
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
-                                        val type = if (rule.isSeriesRule) "Series Rule" else "Single Episode"
+                                        val type = rule.kindLabel()
                                         val ch = rule.channelOnly?.let { " • Ch $it" } ?: ""
                                         Text(
                                             text = "$type$ch",

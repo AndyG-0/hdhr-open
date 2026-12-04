@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 from app import jobs, media_probe, transcoding
 from app.async_utils import drain_stderr_tail, run_in_background, terminate_process
 from app.config import RECORDINGS_DIR, effective_settings, resolve_timezone
-from app.dvr.builtin import poster_lookup
+from app.dvr.builtin import poster_lookup, rule_source
 from app.dvr.media import captions_live, captions_static
 from app.integrations import hdhomerun_client
 from app.integrations.thesportsdb import extract_matchup_teams, is_league_badge
@@ -197,9 +197,7 @@ class CapturePipeline:
             image_url = None
 
         profile = transcoding.TUNER_TRANSCODE_PROFILES.get(quality or "")
-        using_tuner_transcode = profile is not None and await hdhomerun_client.probe_tuner_transcode_support(
-            settings
-        )
+        using_tuner_transcode = profile is not None and await hdhomerun_client.probe_tuner_transcode_support(settings)
         if using_tuner_transcode:
             assert profile is not None
             raw_url = hdhomerun_client.tuner_transcode_url(settings, channel_number, profile)
@@ -270,6 +268,7 @@ class CapturePipeline:
             "has_captions": 0,
             "is_temporary": 1 if is_temporary else 0,
             "pid": None,
+            **await asyncio.to_thread(rule_source.describe_rule, rule_id),
         }
         await asyncio.to_thread(db.create_recording, rec_row)
 
@@ -407,8 +406,12 @@ class CapturePipeline:
         try:
             dest = await asyncio.to_thread(open, capture.file_path, "ab")
         except OSError as exc:
-            logger.error("Cannot retune capture [%s] to raw: could not open %s for append: %s",
-                         recording_id, capture.file_path, exc)
+            logger.error(
+                "Cannot retune capture [%s] to raw: could not open %s for append: %s",
+                recording_id,
+                capture.file_path,
+                exc,
+            )
             return False
         try:
             new_process = await asyncio.create_subprocess_exec(

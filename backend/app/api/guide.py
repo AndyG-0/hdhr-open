@@ -51,7 +51,6 @@ class ChannelSettingsUpdateRequest(BaseModel):
     hidden: bool | None = None
 
 
-
 async def _seed_channels_from_tuner_lineup() -> list[dict[str, Any]]:
     """`db.list_channels`, seeding it from the tuner's live lineup first if
     it's empty (e.g. right after initial tuner setup, before the channels
@@ -232,9 +231,7 @@ async def update_channel_settings(
     if "sd_station_id" in payload.model_fields_set or "sd_lineup_id" in payload.model_fields_set:
         if payload.sd_station_id and payload.sd_station_id.strip():
             lineup_id = payload.sd_lineup_id.strip() if payload.sd_lineup_id else ""
-            await asyncio.to_thread(
-                db.upsert_sd_station_map, channel_id, payload.sd_station_id.strip(), lineup_id
-            )
+            await asyncio.to_thread(db.upsert_sd_station_map, channel_id, payload.sd_station_id.strip(), lineup_id)
         else:
             await asyncio.to_thread(db.delete_sd_station_map, channel_id)
 
@@ -329,4 +326,3 @@ async def refresh_guide(admin: dict[str, Any] = Depends(get_current_admin)):
     asyncio.create_task(xmltv.refresh_xmltv_guide())
     asyncio.create_task(schedules_direct_guide.refresh_schedules_direct_guide())
     return {"status": "ok", "message": "Guide refresh initiated"}
-

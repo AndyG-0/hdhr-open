@@ -66,7 +66,11 @@
 						</span>
 					{/if}
 					<span class="rule-badge">
-						{rule.DateTimeOnly ? $_('hdhomerun.detail.single_airing_rule') : $_('hdhomerun.detail.series_rule')}
+						{#if rule.SportsTeam}
+							{$_('hdhomerun.detail.sports_game_rule', { values: { team: rule.SportsTeam } })}
+						{:else}
+							{rule.DateTimeOnly ? $_('hdhomerun.detail.single_airing_rule') : $_('hdhomerun.detail.series_rule')}
+						{/if}
 					</span>
 					<span class="rule-channel">Ch: {rule.ChannelOnly || $_('hdhomerun.detail.channel_mode_any')}</span>
 					{#if rule.DateTimeOnly}<span class="rule-time">{formatDate(rule.DateTimeOnly)}</span>{/if}

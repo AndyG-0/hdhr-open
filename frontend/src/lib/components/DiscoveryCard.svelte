@@ -2,6 +2,7 @@
 	import type { HDHomeRunGuideEntry } from '#lib/api.ts';
 	import { splitCategoryTags } from '#lib/recording-category.ts';
 	import ProgramArtwork from '#lib/components/ProgramArtwork.svelte';
+	import { airDateEpoch, formatAirDate, isMovieProgram } from '#lib/air-date.ts';
 	import { _ } from 'svelte-i18n';
 
 	interface Props {
@@ -24,6 +25,18 @@
 		new_and_notable: 'discovery.source_new_and_notable',
 	};
 	const sourceBadgeLabel = $derived(airing.source ? sourceBadgeKey[airing.source] : undefined);
+
+	const isMovie = $derived(airing.bucket === 'movies' || isMovieProgram(airing));
+	// A movie shows its year. An episode shows when it first aired, but only for a rerun:
+	// a new episode airing the day it premieres says nothing useful.
+	const airDateLabel = $derived.by(() => {
+		const text = formatAirDate(airing.original_airdate, isMovie);
+		if (!text) return null;
+		if (isMovie) return text;
+		const aired = airDateEpoch(airing.original_airdate);
+		if (aired === null || airing.start === null || airing.start - aired < 2 * 86400) return null;
+		return $_('hdhomerun.detail.aired', { values: { date: text } });
+	});
 
 	function formatTime(seconds: number | null): string {
 		if (seconds === null) return '';
@@ -66,6 +79,7 @@
 				<span class="discovery-time">{formatDay(airing.start)} · {formatTime(airing.start)}</span>
 			{/if}
 		</div>
+		{#if airDateLabel}<span class="discovery-airdate">{airDateLabel}</span>{/if}
 		{#if airing.category}
 			<div class="discovery-categories">
 				{#each splitCategoryTags(airing.category) as cat (cat)}
@@ -109,6 +123,11 @@
 		justify-content: center;
 		font-size: 2.75rem;
 		border: 1px solid var(--color-border);
+	}
+
+	.discovery-airdate {
+		font-size: 0.75rem;
+		color: var(--color-text-muted);
 	}
 
 	.discovery-info {

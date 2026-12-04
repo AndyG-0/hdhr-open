@@ -388,9 +388,7 @@ async def chat(payload: ChatRequest, user: dict[str, Any] = Depends(get_current_
 
 
 @router.post("/actions/{action_id}/confirm")
-async def confirm_ai_action(
-    action_id: str, user: dict[str, Any] = Depends(get_current_user)
-) -> dict[str, Any]:
+async def confirm_ai_action(action_id: str, user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
     ai_settings = await _get_ai_settings()
     result = await registry.execute_pending_action(action_id, ai_settings=ai_settings, user_id=user["id"])
     if result.kind == "error":
@@ -403,8 +401,6 @@ async def confirm_ai_action(
 
 
 @router.post("/actions/{action_id}/cancel")
-async def cancel_ai_action(
-    action_id: str, user: dict[str, Any] = Depends(get_current_user)
-) -> dict[str, Any]:
+async def cancel_ai_action(action_id: str, user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
     registry.clear_pending_action(action_id, user_id=user["id"])
     return {"ok": True}

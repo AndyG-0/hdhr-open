@@ -91,12 +91,12 @@ public struct TVRecordingRulesView: View {
                             ForEach(rules) { rule in
                                 HStack {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(rule.title)
+                                        Text(rule.displayTitle ?? rule.title)
                                             .font(.headline)
                                             .foregroundColor(Theme.textPrimary)
 
                                         HStack(spacing: 12) {
-                                            Text(rule.isSeriesRule ? "Series Rule" : "Single Episode")
+                                            Text(rule.kindLabel)
                                                 .font(.caption.bold())
                                                 .padding(.horizontal, 6)
                                                 .padding(.vertical, 2)
@@ -205,6 +205,12 @@ private struct TVUpcomingAiringRow: View {
                 Text(airing.formattedStart)
                     .font(.caption)
                     .foregroundColor(.secondary)
+
+                if let ruleLabel = airing.ruleLabel {
+                    Text(ruleLabel)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
 
                 if airing.isSkipped {
                     Text("This airing won't be recorded. The rule still records the others.")

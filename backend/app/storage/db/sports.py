@@ -136,6 +136,12 @@ def list_tracked_events() -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def get_tracked_event_for_rule(rule_id: str) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM sports_tracked_events WHERE recording_rule_id = ?", (rule_id,)).fetchone()
+    return None if row is None else dict(row)
+
+
 def list_unresolved_tracked_events() -> list[dict[str, Any]]:
     with _connect() as conn:
         rows = conn.execute(

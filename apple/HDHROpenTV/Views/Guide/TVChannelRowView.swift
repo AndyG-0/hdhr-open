@@ -102,6 +102,8 @@ public struct TVChannelRowView: View {
                     .padding(.vertical, 8)
                 }
                 .onAppear { scrollToNow(proxy: proxy) }
+                // The full guide adds the shows before now/next; stay on the current one.
+                .onChange(of: airings.first?.id) { _, _ in scrollToNow(proxy: proxy) }
                 .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in
                     scrollToNow(proxy: proxy)
                 }

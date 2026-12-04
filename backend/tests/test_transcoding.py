@@ -533,4 +533,3 @@ def test_build_ffmpeg_args_remux_supports_hls_output():
 
     assert "-c" in args and args[args.index("-c") + 1] == "copy"
     assert "-f" in args and args[args.index("-f") + 1] == "hls"
-

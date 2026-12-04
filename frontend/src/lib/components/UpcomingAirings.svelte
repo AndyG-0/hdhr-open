@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { api, type HDHomeRunRecordingRule, type ScheduledAiring } from '#lib/api.ts';
+	import { ruleSourceLabel } from '#lib/rule-source.ts';
 
 	interface Props {
 		/** Only to reload when they change: the airings follow from the rules. */
@@ -71,6 +72,10 @@
 						{airing.title}{#if airing.episode_title}<span class="episode"> · {airing.episode_title}</span>{/if}
 					</span>
 					<span class="when">{formatStart(airing.start)} · {airing.channel_number}</span>
+					{#if airing.rule_source}
+						{@const ruleLabel = ruleSourceLabel($_, airing.rule_source, airing.rule_title)}
+						{#if ruleLabel}<span class="rule">{ruleLabel}</span>{/if}
+					{/if}
 					{#if airing.status === 'in_progress'}
 						<span class="status">{$_('hdhomerun.tile.recording_badge')}</span>
 					{:else}
@@ -139,6 +144,7 @@
 
 	.episode,
 	.when,
+	.rule,
 	.status {
 		color: var(--color-text-muted);
 		font-weight: 400;

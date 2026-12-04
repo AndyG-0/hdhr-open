@@ -175,7 +175,6 @@ def test_heartbeat_for_cast_with_wrong_token_is_404(unauthenticated_client, tmp_
     assert response.status_code == 404
 
 
-
 def test_another_members_session_looks_like_it_does_not_exist(client, tmp_path):
     session = _register_session(tmp_path, user_id="someone-else")
     before = session.last_request_at

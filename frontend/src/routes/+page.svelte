@@ -106,13 +106,25 @@
 		}
 	}
 
+	// The full guide (days of airings for every channel) is slow to fetch, so
+	// the hours around now come first. Until they do, each row only knows its
+	// current and next show, and the shows before them look missing.
+	const FIRST_GUIDE_HOURS = 6;
+
 	async function loadGuide() {
 		if (fullGuide || loadingGuide) return;
 		loadingGuide = true;
+		const now = Math.floor(Date.now() / 1000);
+		try {
+			const nearNow = await api.getHDHomeRunGuide(now - FIRST_GUIDE_HOURS * 3600, now + FIRST_GUIDE_HOURS * 3600);
+			fullGuide = nearNow;
+		} catch {
+			// The full guide below may still load.
+		}
 		try {
 			fullGuide = await api.getHDHomeRunGuide();
 		} catch {
-			fullGuide = [];
+			fullGuide ??= [];
 		} finally {
 			loadingGuide = false;
 		}

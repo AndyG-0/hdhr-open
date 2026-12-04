@@ -9,29 +9,26 @@ public enum GuideGridMath {
     public static let hourSeconds: TimeInterval = 3600
     public static let daySeconds: TimeInterval = 86400
 
+    /// Always starts six hours back (as far back as the guide is fetched), so the
+    /// left edge doesn't move when the guide finishes loading, and reaches as far
+    /// ahead as the loaded airings do, up to 48 hours.
     public static func windowBounds(
         nowSeconds: TimeInterval,
         fullGuide: [HDHomeRunFullGuideChannel]
     ) -> (start: TimeInterval, end: TimeInterval) {
-        var minStart = nowSeconds - 2 * hourSeconds
         var maxEnd = nowSeconds + 4 * hourSeconds
-        let earliestAllowed = nowSeconds - 6 * hourSeconds
         let latestAllowed = nowSeconds + 48 * hourSeconds
 
         for entry in fullGuide {
             for airing in entry.airings {
-                if let start = airing.start {
-                    minStart = min(minStart, start)
-                }
                 if let end = airing.end {
                     maxEnd = max(maxEnd, end)
                 }
             }
         }
 
-        minStart = max(minStart, earliestAllowed)
         maxEnd = min(maxEnd, latestAllowed)
-        let start = (minStart / 1800).rounded(.down) * 1800
+        let start = ((nowSeconds - 6 * hourSeconds) / 1800).rounded(.down) * 1800
         return (start, maxEnd)
     }
 

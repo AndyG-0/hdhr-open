@@ -12,6 +12,7 @@
 	import { isFallbackConfirmSuppressed, setFallbackConfirmSuppressed } from '#lib/fallback-confirm.ts';
 	import { recordOneLabel, recordSeriesLabel } from '#lib/recordable.ts';
 	import { splitCategoryTags } from '#lib/recording-category.ts';
+	import { formatAirDate, isMovieProgram } from '#lib/air-date.ts';
 	import { fallbackNotificationKey } from '#lib/recording-rule-actions.ts';
 
 	interface Props {
@@ -50,6 +51,16 @@
 		onUpdateRule,
 		onClose,
 	}: Props = $props();
+
+	const isMovie = $derived(isMovieProgram(airing));
+	const airDateText = $derived(formatAirDate(airing.original_airdate, isMovie));
+	const airDateLabel = $derived(
+		airDateText
+			? isMovie
+				? $_('hdhomerun.detail.released', { values: { year: airDateText } })
+				: $_('hdhomerun.detail.original_air_date', { values: { date: airDateText } })
+			: null,
+	);
 
 	const effectiveChannelNumber = $derived(channelNumber || airing.channel_number || '');
 	const effectiveIsHd = $derived(isHd || airing.is_hd || false);
@@ -236,21 +247,6 @@
 		return parts.join(' • ');
 	}
 
-	function formatOriginalAirDate(val: number | string | null | undefined): string | null {
-		if (!val) return null;
-		if (typeof val === 'number') {
-			return new Date(val * 1000).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
-		}
-		if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)) {
-			const [y, m, d] = val.split('T')[0].split('-').map(Number);
-			const localDate = new Date(y, m - 1, d);
-			return localDate.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
-		}
-		const d = new Date(val);
-		if (isNaN(d.getTime())) return String(val);
-		return d.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
-	}
-
 	function formatAudio(audio: string): string {
 		const lower = audio.toLowerCase().trim();
 		if (lower === 'stereo') return 'STEREO';
@@ -329,12 +325,8 @@
 			</div>
 		{/if}
 
-		{#if formatOriginalAirDate(airing.original_airdate)}
-			<div class="airdate-row">
-				{$_('hdhomerun.detail.original_air_date', {
-					values: { date: formatOriginalAirDate(airing.original_airdate) },
-				})}
-			</div>
+		{#if airDateLabel}
+			<div class="airdate-row">{airDateLabel}</div>
 		{/if}
 
 		{#if airing.synopsis}
