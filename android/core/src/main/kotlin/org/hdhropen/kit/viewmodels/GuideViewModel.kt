@@ -27,6 +27,10 @@ class GuideViewModel(
     private val _recordingRules = MutableStateFlow<List<HDHomeRunRecordingRule>>(emptyList())
     val recordingRules: StateFlow<List<HDHomeRunRecordingRule>> = _recordingRules.asStateFlow()
 
+    /** Default padding for new rules; null until loaded or if it can't be read. */
+    private val _paddingDefaults = MutableStateFlow<RecordingRuleDefaults?>(null)
+    val paddingDefaults: StateFlow<RecordingRuleDefaults?> = _paddingDefaults.asStateFlow()
+
     private val _favoriteChannels = MutableStateFlow<Set<String>>(emptySet())
     val favoriteChannels: StateFlow<Set<String>> = _favoriteChannels.asStateFlow()
 
@@ -68,6 +72,19 @@ class GuideViewModel(
                 _isLoading.value = false
             }
             loadFullGuide()
+        }
+    }
+
+    /**
+     * Loads the default padding once. A failure only loses the hint: the
+     * server applies the default to a rule that leaves padding unset.
+     */
+    suspend fun loadPaddingDefaults() {
+        if (_paddingDefaults.value != null) return
+        try {
+            _paddingDefaults.value = apiClient.recordingRuleDefaults()
+        } catch (e: Exception) {
+            Log.dvr.warning("Failed to load padding defaults: ${e.localizedMessage}")
         }
     }
 

@@ -145,6 +145,7 @@ class GeminiClient(BaseAIClient):
 
         url = f"{self.base_url}/models/{self.model}:streamGenerateContent"
         pending_calls: list[tuple[str, dict[str, Any]]] = []
+        truncated = False
 
         try:
             async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT) as client:
@@ -169,6 +170,8 @@ class GeminiClient(BaseAIClient):
                         candidates = chunk.get("candidates") or []
                         if not candidates:
                             continue
+                        if candidates[0].get("finishReason") == "MAX_TOKENS":
+                            truncated = True
                         content = candidates[0].get("content") or {}
                         for part in content.get("parts") or []:
                             if "text" in part and part["text"]:
@@ -184,7 +187,7 @@ class GeminiClient(BaseAIClient):
             yield StreamEvent(
                 type="tool_call", tool_call=ToolCallRequest(id=uuid.uuid4().hex, name=name, arguments=args)
             )
-        yield StreamEvent(type="message_end")
+        yield StreamEvent(type="message_end", truncated=truncated)
 
 
 def _extract_error_detail(resp: httpx.Response) -> str:

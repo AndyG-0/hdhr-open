@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Response
 
 from app.async_utils import run_in_background
-from app.config import resolve_dvr_server_priority
+from app.config import resolve_default_padding_seconds, resolve_dvr_server_priority
 from app.dvr import rule_engine
 from app.dvr.builtin import rule_source
 from app.dvr.builtin.rule_expander import expand_rules, remove_rule, update_rule
@@ -183,12 +183,35 @@ async def list_recording_rules():
     return results
 
 
+def _with_default_padding(payload: RecordingRuleCreateRequest) -> RecordingRuleCreateRequest:
+    """Fill padding the caller left unset with the household default, so the
+    rule stores the value it was created with (on either engine)."""
+    if payload.start_padding is not None and payload.end_padding is not None:
+        return payload
+    default_start, default_end = resolve_default_padding_seconds()
+    return payload.model_copy(
+        update={
+            "start_padding": default_start if payload.start_padding is None else payload.start_padding,
+            "end_padding": default_end if payload.end_padding is None else payload.end_padding,
+        }
+    )
+
+
+@router.get("/recording-rules/defaults")
+async def recording_rule_defaults():
+    """The padding a new rule gets when it doesn't set its own; readable by
+    every member, unlike /api/settings, so rule dialogs can show it."""
+    start, end = await asyncio.to_thread(resolve_default_padding_seconds)
+    return {"start_padding_seconds": start, "end_padding_seconds": end}
+
+
 @router.post("/recording-rules")
 async def create_recording_rule(
     payload: RecordingRuleCreateRequest,
     response: Response = None,  # type: ignore[assignment]  # FastAPI injects a real Response when
     # routed normally; the default lets app.ai.tools.recording call this directly as a plain function.
 ):
+    payload = await asyncio.to_thread(_with_default_padding, payload)
     settings = await get_hdhomerun_settings_or_empty()
     priority = resolve_dvr_server_priority()
     fallback_reason = await rule_engine.create_rule_with_fallback(payload, settings, priority)

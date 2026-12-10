@@ -66,6 +66,7 @@ object APIEndpoints {
     }
 
     fun recordingRules(): String = "/api/dvr/recording-rules"
+    fun recordingRuleDefaults(): String = "/api/dvr/recording-rules/defaults"
     fun updateRecordingRule(id: String): String = "/api/dvr/recording-rules/$id"
     fun deleteRecordingRule(id: String): String = "/api/dvr/recording-rules/$id"
     fun scheduledAirings(): String = "/api/dvr/scheduled"

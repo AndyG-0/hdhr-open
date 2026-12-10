@@ -18,6 +18,8 @@ public final class RecordingsViewModel: ObservableObject {
     @Published public private(set) var recordingRules: [HDHomeRunRecordingRule] = []
     @Published public private(set) var scheduledAirings: [ScheduledAiring] = []
     @Published public private(set) var dvrInfo: HDHomeRunDvrInfo?
+    /// The household's default padding for new rules; nil until loaded or if it can't be read.
+    @Published public private(set) var paddingDefaults: RecordingRuleDefaults?
     @Published public var selectedFilter: RecordingCategoryFilter = .all
     @Published public private(set) var isLoading = false
     @Published public private(set) var error: String?
@@ -95,6 +97,17 @@ public final class RecordingsViewModel: ObservableObject {
             recordingRules = try await apiClient.listRecordingRules()
         } catch {
             Log.dvr.warning("Failed to load rules: \(error.localizedDescription)")
+        }
+    }
+
+    /// Loads the default padding once; a failure only loses the hint, since
+    /// the server applies the default to a rule that leaves padding unset.
+    public func loadPaddingDefaults() async {
+        guard paddingDefaults == nil else { return }
+        do {
+            paddingDefaults = try await apiClient.recordingRuleDefaults()
+        } catch {
+            Log.dvr.warning("Failed to load padding defaults: \(error.localizedDescription)")
         }
     }
 

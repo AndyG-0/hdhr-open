@@ -733,3 +733,51 @@ def test_chat_accepts_null_optional_fields(admin_client, tmp_db, monkeypatch):
     assert response.status_code == 200
     events = _parse_sse(response.text)
     assert any(e.get("type") == "token" and e.get("text") == "Hello from server" for e in events)
+
+
+def test_chat_keeps_latest_list_result_past_the_cap():
+    """ "Record #23" must resolve against the list the user saw, even after
+    more tool exchanges than the cap keeps."""
+    raw = [
+        ai_api.WireMessage(role="user", content="movies this week"),
+        ai_api.WireMessage(
+            role="assistant",
+            content="",
+            tool_calls=[ai_api.WireToolCall(id="search", name="search_guide", arguments={"category_type": "movies"})],
+        ),
+        ai_api.WireMessage(role="tool", tool_call_id="search", name="search_guide", content={"results": []}),
+    ]
+    for i in range(4):
+        raw.append(
+            ai_api.WireMessage(
+                role="assistant",
+                content="",
+                tool_calls=[ai_api.WireToolCall(id=f"chk_{i}", name="check_recording_conflicts", arguments={})],
+            )
+        )
+        raw.append(
+            ai_api.WireMessage(role="tool", tool_call_id=f"chk_{i}", name="check_recording_conflicts", content={})
+        )
+
+    messages = ai_api._parse_messages(raw)
+
+    kept = [m.tool_calls[0].id for m in messages if m.role == "assistant" and m.tool_calls]
+    assert kept == ["search", "chk_1", "chk_2", "chk_3"]
+    assert [m.tool_result.tool_call_id for m in messages if m.role == "tool"][0] == "search"
+
+
+def test_chat_appends_notice_when_reply_was_cut_off(admin_client, tmp_db, monkeypatch):
+    _save_ai_settings()
+    fake = _ScriptedClient(
+        turns=[[StreamEvent(type="token", text="1. A"), StreamEvent(type="message_end", truncated=True)]]
+    )
+    monkeypatch.setattr(ai_api, "get_ai_client", lambda *a, **kw: fake)
+
+    response = admin_client.post("/api/ai/chat", json={"messages": [{"role": "user", "content": "list"}]})
+
+    events = _parse_sse(response.text)
+    assert events == [
+        {"type": "token", "text": "1. A"},
+        {"type": "token", "text": ai_api._TRUNCATED_NOTICE},
+        {"type": "done"},
+    ]
