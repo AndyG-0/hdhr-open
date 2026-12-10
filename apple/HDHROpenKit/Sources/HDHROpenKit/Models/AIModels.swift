@@ -273,7 +273,7 @@ public struct AIChatTurn: Identifiable, Sendable {
         self.text = text
         self.toolStatuses = toolStatuses
         self.actionPreview = actionPreview
-        self.rounds = role == "assistant" && !(text.isEmpty && toolCalls.isEmpty)
+        rounds = role == "assistant" && !(text.isEmpty && toolCalls.isEmpty)
             ? [AIAssistantRound(text: text, toolCalls: toolCalls)]
             : []
     }
