@@ -15,7 +15,8 @@ export function buildEpisodeRulePayload(
 ) {
 	if (paramsOrSeriesId && typeof paramsOrSeriesId === 'object') {
 		const effectiveOptions = paramsOrSeriesId.options ?? {};
-		const effectiveChannel = effectiveOptions.channel !== undefined ? effectiveOptions.channel : paramsOrSeriesId.channel;
+		const effectiveChannel =
+			effectiveOptions.channel !== undefined ? effectiveOptions.channel : paramsOrSeriesId.channel;
 		return {
 			series_id: paramsOrSeriesId.seriesId || 'auto',
 			channel: effectiveChannel,
@@ -27,6 +28,7 @@ export function buildEpisodeRulePayload(
 			max_episodes_to_keep: effectiveOptions.maxEpisodesToKeep,
 			server: effectiveOptions.server,
 			comskip_override: effectiveOptions.comskipOverride,
+			commercial_cut_override: effectiveOptions.commercialCutOverride,
 		};
 	}
 
@@ -43,6 +45,7 @@ export function buildEpisodeRulePayload(
 		max_episodes_to_keep: effectiveOptions.maxEpisodesToKeep,
 		server: effectiveOptions.server,
 		comskip_override: effectiveOptions.comskipOverride,
+		commercial_cut_override: effectiveOptions.commercialCutOverride,
 	};
 }
 
@@ -59,7 +62,8 @@ export function buildSeriesRulePayload(
 ) {
 	if (paramsOrSeriesId && typeof paramsOrSeriesId === 'object') {
 		const effectiveOptions = paramsOrSeriesId.options ?? {};
-		const effectiveChannel = effectiveOptions.channel !== undefined ? effectiveOptions.channel : paramsOrSeriesId.channel;
+		const effectiveChannel =
+			effectiveOptions.channel !== undefined ? effectiveOptions.channel : paramsOrSeriesId.channel;
 		return {
 			series_id: paramsOrSeriesId.seriesId || 'auto',
 			channel: effectiveChannel,
@@ -72,6 +76,7 @@ export function buildSeriesRulePayload(
 			max_episodes_to_keep: effectiveOptions.maxEpisodesToKeep,
 			server: effectiveOptions.server,
 			comskip_override: effectiveOptions.comskipOverride,
+			commercial_cut_override: effectiveOptions.commercialCutOverride,
 		};
 	}
 
@@ -89,6 +94,7 @@ export function buildSeriesRulePayload(
 		max_episodes_to_keep: effectiveOptions.maxEpisodesToKeep,
 		server: effectiveOptions.server,
 		comskip_override: effectiveOptions.comskipOverride,
+		commercial_cut_override: effectiveOptions.commercialCutOverride,
 	};
 }
 
@@ -104,6 +110,7 @@ export function buildUpdateRulePayload(options: RecordingRuleOptions) {
 		max_episodes_to_keep: options.maxEpisodesToKeep,
 		server: options.server,
 		comskip_override: options.comskipOverride,
+		commercial_cut_override: options.commercialCutOverride,
 	};
 }
 
@@ -112,9 +119,7 @@ export function findNewFallbackRule(
 	updatedRules: HDHomeRunRecordingRule[],
 ): HDHomeRunRecordingRule | null {
 	const previousIds =
-		previousRules instanceof Set
-			? previousRules
-			: new Set(previousRules.map((r) => r.RecordingRuleID));
+		previousRules instanceof Set ? previousRules : new Set(previousRules.map((r) => r.RecordingRuleID));
 	const newlyCreated = updatedRules.filter((r) => !previousIds.has(r.RecordingRuleID));
 	return newlyCreated.find((r) => r.fallback_reason || r.FallbackReason) ?? null;
 }

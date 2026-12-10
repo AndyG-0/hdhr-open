@@ -79,6 +79,7 @@ async def _move_watch_to_builtin(rule: dict[str, Any], payload: RecordingRuleUpd
         title_match_mode=merged("title_match_mode", None),
         keyword_query=merged("keyword_query", None),
         comskip_override=merged("comskip_override", rule.get("comskip_override")),
+        commercial_cut_override=merged("commercial_cut_override", rule.get("commercial_cut_override")),
     )
     await _remove_local_rule(rule)
 
@@ -134,6 +135,7 @@ def _format_local_rule(
         "TitleMatchMode": rule.get("title_match_mode") or "exact",
         "KeywordQuery": rule.get("keyword_query"),
         "ComskipOverride": rule.get("comskip_override") or "default",
+        "CommercialCutOverride": rule.get("commercial_cut_override") or "default",
         "FallbackReason": rule.get("fallback_reason"),
         "fallback_reason": rule.get("fallback_reason"),
         "Provider": rule.get("provider") or "builtin",
@@ -252,6 +254,11 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
         merged_comskip = (
             payload.comskip_override if "comskip_override" in set_fields else rule.get("comskip_override")
         ) or "default"
+        merged_commercial_cut = (
+            payload.commercial_cut_override
+            if "commercial_cut_override" in set_fields
+            else rule.get("commercial_cut_override")
+        ) or "default"
 
         series_id = await _resolve_hdhomerun_series_id(merged_series_id, merged_channel, merged_date_time, merged_title)
 
@@ -275,6 +282,7 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
                     new_only=1 if merged_recent_only else 0,
                     max_episodes_to_keep=merged_max_episodes,
                     comskip_override=merged_comskip,
+                    commercial_cut_override=merged_commercial_cut,
                 )
                 await _sync_series_watches(changed_watch_id=rule_id)
             else:
@@ -287,6 +295,7 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
                     title=merged_title,
                     max_episodes_to_keep=merged_max_episodes,
                     comskip_override=merged_comskip,
+                    commercial_cut_override=merged_commercial_cut,
                 )
                 await asyncio.to_thread(remove_rule, rule_id)
                 run_in_background(expand_rules())
@@ -348,6 +357,7 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
             title_match_mode=payload.title_match_mode,
             keyword_query=payload.keyword_query,
             comskip_override=payload.comskip_override,
+            commercial_cut_override=payload.commercial_cut_override,
         )
 
         try:
@@ -378,6 +388,8 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
             update_fields["keyword_query"] = payload.keyword_query
         if "comskip_override" in set_fields:
             update_fields["comskip_override"] = payload.comskip_override or "default"
+        if "commercial_cut_override" in set_fields:
+            update_fields["commercial_cut_override"] = payload.commercial_cut_override or "default"
         if payload.title is not None:
             update_fields["title"] = payload.title
 

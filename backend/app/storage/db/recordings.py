@@ -48,6 +48,7 @@ _RECORDING_UPDATABLE_COLUMNS = frozenset(
         "pid",
         "game_final_ts",
         "trim_original_path",
+        "trim_original_created_at",
     }
 )
 
@@ -65,6 +66,7 @@ _RECORDING_RULE_UPDATABLE_COLUMNS = frozenset(
         "keyword_query",
         "fallback_reason",
         "comskip_override",
+        "commercial_cut_override",
     }
 )
 
@@ -74,8 +76,8 @@ def create_recording_rule(rule: dict[str, Any]) -> None:
         conn.execute(
             "INSERT INTO recording_rules (id, provider, type, title, series_match_key, channel_id, "
             "start_padding_seconds, end_padding_seconds, new_only, priority, max_episodes_to_keep, "
-            "title_match_mode, keyword_query, fallback_reason, comskip_override, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "title_match_mode, keyword_query, fallback_reason, comskip_override, commercial_cut_override, "
+            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 rule["id"],
                 rule["provider"],
@@ -92,6 +94,7 @@ def create_recording_rule(rule: dict[str, Any]) -> None:
                 rule.get("keyword_query"),
                 rule.get("fallback_reason"),
                 rule.get("comskip_override") or "default",
+                rule.get("commercial_cut_override") or "default",
                 rule.get("created_at") or datetime.now(UTC).isoformat(),
             ),
         )
@@ -359,6 +362,19 @@ def get_comskip_override_for_recording(recording_id: str) -> str:
     with _connect() as conn:
         row = conn.execute(
             "SELECT rr.comskip_override FROM recordings r "
+            "JOIN scheduled_recordings sr ON sr.id = r.scheduled_recording_id "
+            "JOIN recording_rules rr ON rr.id = sr.rule_id "
+            "WHERE r.id = ?",
+            (recording_id,),
+        ).fetchone()
+    return row[0] if row else "default"
+
+
+def get_commercial_cut_override_for_recording(recording_id: str) -> str:
+    """Like `get_comskip_override_for_recording`, for commercial removal."""
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT rr.commercial_cut_override FROM recordings r "
             "JOIN scheduled_recordings sr ON sr.id = r.scheduled_recording_id "
             "JOIN recording_rules rr ON rr.id = sr.rule_id "
             "WHERE r.id = ?",

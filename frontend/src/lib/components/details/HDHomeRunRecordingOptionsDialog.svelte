@@ -102,6 +102,12 @@
 			: 'default',
 	);
 	// svelte-ignore state_referenced_locally
+	let commercialCutOverride = $state<'default' | 'always' | 'never'>(
+		existingRule?.CommercialCutOverride === 'always' || existingRule?.CommercialCutOverride === 'never'
+			? existingRule.CommercialCutOverride
+			: 'default',
+	);
+	// svelte-ignore state_referenced_locally
 	let channelMode = $state<'any' | 'current' | 'custom'>(
 		existingRule
 			? !existingRule.ChannelOnly
@@ -175,6 +181,7 @@
 				!isOfficialDvrTarget && retentionMode === 'limited' && retentionCount > 0 ? retentionCount : null,
 			server: serverToUse,
 			comskipOverride,
+			commercialCutOverride,
 		};
 	}
 
@@ -365,6 +372,16 @@
 					<option value="never">{$_('hdhomerun.detail.comskip_override_never')}</option>
 				</select>
 			</label>
+
+			<label>
+				{$_('hdhomerun.detail.commercial_cut_override_label')}
+				<select bind:value={commercialCutOverride} aria-label={$_('hdhomerun.detail.commercial_cut_override_label')}>
+					<option value="default">{$_('hdhomerun.detail.commercial_cut_override_default')}</option>
+					<option value="always">{$_('hdhomerun.detail.commercial_cut_override_always')}</option>
+					<option value="never">{$_('hdhomerun.detail.commercial_cut_override_never')}</option>
+				</select>
+			</label>
+			<p class="hint">{$_('hdhomerun.detail.commercial_cut_override_hint')}</p>
 
 			{#if showSeriesFields}
 				<div class="match-mode-field">

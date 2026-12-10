@@ -105,6 +105,16 @@ class Settings(BaseSettings):
     # when it is "always"/"never" — see resolve_comskip_mode's callers.
     comskip_mode: str = "all"
 
+    # Permanent commercial removal after comskip (see
+    # app.dvr.media.commercial_cut): "none" (only when asked, per recording),
+    # "all", or "per_rule" (only rules set to "always"). Anything but "none"
+    # needs commercial_cut_risk_acknowledged, since a wrong cut loses part of
+    # the show once the original is gone.
+    commercial_cut_mode: str = "none"
+    commercial_cut_risk_acknowledged: str = "false"
+    # Days the original of a trimmed or cut recording is kept; 0 is forever.
+    recording_original_retention_days: str = "0"
+
     # Household-wide on/off switch for the Discovery tab (see
     # app.dvr.builtin.discovery) - recommends upcoming guide airings based on
     # the household's recording history, with a non-personalized fallback
@@ -156,6 +166,9 @@ APP_SETTINGS_KEYS = (
     "sports_extension_enabled",
     "sports_extension_max_minutes",
     "comskip_mode",
+    "commercial_cut_mode",
+    "commercial_cut_risk_acknowledged",
+    "recording_original_retention_days",
     "discovery_enabled",
     "poster_backfill_enabled",
     "sports_autorecord_enabled",
@@ -167,6 +180,7 @@ APP_SETTINGS_KEYS = (
 # "true"/"false", and JSON booleans in the settings API.
 BOOLEAN_APP_SETTINGS_KEYS = (
     "allow_self_signup",
+    "commercial_cut_risk_acknowledged",
     "sports_extension_enabled",
     "discovery_enabled",
     "poster_backfill_enabled",
@@ -252,6 +266,29 @@ def resolve_comskip_mode(raw_value: str | None = None) -> str:
         raw_value = effective_settings().get("comskip_mode", "all")
     value = str(raw_value).strip().lower()
     return value if value in ("all", "none", "per_rule") else "all"
+
+
+COMMERCIAL_CUT_MODES = ("none", "all", "per_rule")
+
+
+def resolve_commercial_cut_mode(raw_value: str | None = None) -> str:
+    """The automatic commercial removal policy; "none" unless the risk was acknowledged."""
+    current = effective_settings()
+    if raw_value is None:
+        raw_value = current.get("commercial_cut_mode", "none")
+    value = str(raw_value).strip().lower()
+    if value not in COMMERCIAL_CUT_MODES or not is_on(current.get("commercial_cut_risk_acknowledged", "false")):
+        return "none"
+    return value
+
+
+def resolve_original_retention_days(raw_value: str | None = None) -> int:
+    if raw_value is None:
+        raw_value = effective_settings().get("recording_original_retention_days", "0")
+    try:
+        return max(0, int(str(raw_value).strip()))
+    except ValueError:
+        return 0
 
 
 def resolve_discovery_enabled(raw_value: str | None = None) -> bool:

@@ -17,6 +17,7 @@
 	import AppearanceSection from '#lib/components/settings/AppearanceSection.svelte';
 	import TimezoneSection from '#lib/components/settings/TimezoneSection.svelte';
 	import SportsExtensionSection from '#lib/components/settings/SportsExtensionSection.svelte';
+	import CommercialRemovalSection from '#lib/components/settings/CommercialRemovalSection.svelte';
 	import ComskipSection from '#lib/components/settings/ComskipSection.svelte';
 	import SelfSignupSection from '#lib/components/settings/SelfSignupSection.svelte';
 	import FreeSeriesWorkaroundSection from '#lib/components/settings/FreeSeriesWorkaroundSection.svelte';
@@ -296,6 +297,12 @@
 
 			<ComskipSection initialMode={settings?.comskip_mode ?? null} />
 
+			<CommercialRemovalSection
+				initialMode={settings?.commercial_cut_mode ?? null}
+				initialAcknowledged={settings?.commercial_cut_risk_acknowledged ?? null}
+				initialRetentionDays={settings?.recording_original_retention_days ?? null}
+			/>
+
 			<DiscoverySection initialEnabled={settings?.discovery_enabled ?? null} />
 
 			<PosterBackfillSection initialEnabled={settings?.poster_backfill_enabled ?? null} />
@@ -325,9 +332,7 @@
 				onSave={saveDvrPriority}
 			/>
 
-			<FreeSeriesWorkaroundSection
-				initialEnabled={settings?.hdhomerun_free_series_workaround_enabled ?? null}
-			/>
+			<FreeSeriesWorkaroundSection initialEnabled={settings?.hdhomerun_free_series_workaround_enabled ?? null} />
 		</div>
 
 		<div class="settings-group" role="tabpanel" id="panel-integrations" hidden={activeTab !== 'integrations'}>

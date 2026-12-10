@@ -27,6 +27,8 @@
 	let suggested = $state(false);
 	let busy = $state(false);
 	let confirmingDiscard = $state(false);
+	let confirmingRemoval = $state(false);
+	let acknowledged = $state(false);
 	let error = $state<string | null>(null);
 	let pollTimer: ReturnType<typeof setTimeout> | undefined;
 	let destroyed = false;
@@ -93,7 +95,18 @@
 		} finally {
 			busy = false;
 			confirmingDiscard = false;
+			confirmingRemoval = false;
+			acknowledged = false;
 		}
+	}
+
+	function removeCommercials() {
+		if (!acknowledged) return;
+		act(() => api.removeRecordingCommercials(recordingId));
+	}
+
+	function deletionDate(seconds: number): string {
+		return new Date(seconds * 1000).toLocaleDateString();
 	}
 
 	function save() {
@@ -130,7 +143,9 @@
 
 		{#if trim?.state === 'running'}
 			<p role="status">
-				{$_('player.trim.running', { values: { percent: Math.round((trim.progress ?? 0) * 100) } })}
+				{$_(trim.operation === 'remove_commercials' ? 'player.trim.removing' : 'player.trim.running', {
+					values: { percent: Math.round((trim.progress ?? 0) * 100) },
+				})}
 			</p>
 			<p class="note">{$_('player.trim.running_note')}</p>
 		{:else if trim?.has_original}
@@ -138,6 +153,9 @@
 				{$_('player.trim.original_kept', {
 					values: { size: gigabytes(trim.original_size_bytes), trimmed: gigabytes(trim.file_size_bytes) },
 				})}
+				{#if trim.original_kept_until}
+					{$_('player.trim.kept_until', { values: { date: deletionDate(trim.original_kept_until) } })}
+				{/if}
 			</p>
 			{#if confirmingDiscard}
 				<p>{$_('player.trim.discard_confirm')}</p>
@@ -169,6 +187,33 @@
 					</button>
 				</div>
 			{/if}
+		{:else if trim && confirmingRemoval}
+			<p class="title">{$_('player.trim.remove_commercials_title')}</p>
+			<p>{$_('player.trim.remove_commercials_warning')}</p>
+			<p>
+				{trim.original_retention_days
+					? $_('player.trim.retention_days', { values: { days: trim.original_retention_days } })
+					: $_('player.trim.retention_forever')}
+			</p>
+			<label class="acknowledge">
+				<input type="checkbox" bind:checked={acknowledged} />
+				{$_('player.trim.remove_commercials_acknowledge')}
+			</label>
+			<div class="actions">
+				<button type="button" class="danger" disabled={!acknowledged || busy} onclick={removeCommercials}>
+					{$_('player.trim.remove_commercials_confirm')}
+				</button>
+				<button
+					type="button"
+					disabled={busy}
+					onclick={() => {
+						confirmingRemoval = false;
+						acknowledged = false;
+					}}
+				>
+					{$_('common.cancel')}
+				</button>
+			</div>
 		{:else if trim}
 			<div class="actions">
 				<button type="button" onclick={() => (start = position)}>{$_('player.trim.start_here')}</button>
@@ -196,6 +241,13 @@
 			{/if}
 			{#if suggested}<p class="note">{$_('player.trim.suggested')}</p>{/if}
 			<p class="note">{$_('player.trim.hint')}</p>
+			{#if trim.has_commercials}
+				<div class="actions">
+					<button type="button" onclick={() => (confirmingRemoval = true)}>
+						{$_('player.trim.remove_commercials')}
+					</button>
+				</div>
+			{/if}
 		{:else if !error}
 			<p>{$_('common.loading')}</p>
 		{/if}
@@ -245,6 +297,17 @@
 
 	.title {
 		font-weight: 600;
+	}
+
+	.acknowledge {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.5rem;
+		margin-top: 0.5rem;
+	}
+
+	.acknowledge input {
+		margin-top: 0.15rem;
 	}
 
 	p + .actions {
