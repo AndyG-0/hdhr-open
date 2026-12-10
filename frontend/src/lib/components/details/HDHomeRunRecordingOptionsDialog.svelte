@@ -5,6 +5,7 @@
 		HDHomeRunGuideEntry,
 		HDHomeRunRecordingRule,
 		RecordingRuleOptions,
+		RecordingRuleDefaults,
 		HDHomeRunChannel,
 	} from '#lib/api.ts';
 	import HDHomeRunCancelRuleModal from './HDHomeRunCancelRuleModal.svelte';
@@ -14,6 +15,11 @@
 	import { splitCategoryTags } from '#lib/recording-category.ts';
 	import { formatAirDate, isMovieProgram } from '#lib/air-date.ts';
 	import { fallbackNotificationKey } from '#lib/recording-rule-actions.ts';
+	import {
+		formatPaddingSeconds,
+		loadRecordingPaddingDefaults,
+		paddingMinutesToSeconds,
+	} from '#lib/recording-padding.ts';
 
 	interface Props {
 		airing: HDHomeRunGuideEntry;
@@ -70,11 +76,32 @@
 	);
 
 	// svelte-ignore state_referenced_locally
-	let startPaddingMinutes = $state(
-		existingRule?.StartPadding !== undefined ? Math.round(existingRule.StartPadding / 60) : 0,
+	// A new rule starts blank: left blank, the server applies the household
+	// default padding (see loadRecordingPaddingDefaults for the hint).
+	let startPaddingMinutes = $state<number | null>(
+		existingRule ? Math.round((existingRule.StartPadding ?? 0) / 60) : null,
 	);
 	// svelte-ignore state_referenced_locally
-	let endPaddingMinutes = $state(existingRule?.EndPadding !== undefined ? Math.round(existingRule.EndPadding / 60) : 0);
+	let endPaddingMinutes = $state<number | null>(existingRule ? Math.round((existingRule.EndPadding ?? 0) / 60) : null);
+	let paddingDefaults = $state<RecordingRuleDefaults | null>(null);
+	// svelte-ignore state_referenced_locally
+	if (!existingRule) {
+		void loadRecordingPaddingDefaults().then((defaults) => (paddingDefaults = defaults));
+	}
+	const startPaddingPlaceholder = $derived(
+		paddingDefaults
+			? $_('hdhomerun.detail.padding_default_placeholder', {
+					values: { value: formatPaddingSeconds(paddingDefaults.start_padding_seconds) },
+				})
+			: '',
+	);
+	const endPaddingPlaceholder = $derived(
+		paddingDefaults
+			? $_('hdhomerun.detail.padding_default_placeholder', {
+					values: { value: formatPaddingSeconds(paddingDefaults.end_padding_seconds) },
+				})
+			: '',
+	);
 	// svelte-ignore state_referenced_locally
 	let recentOnly = $state(Boolean(existingRule?.RecentOnly));
 	// svelte-ignore state_referenced_locally
@@ -168,8 +195,8 @@
 			titleMatchMode: hasContainsMatch ? 'contains' : 'exact',
 			keywordQuery: hasKeywords ? trimmedKeywords : null,
 			channel: getEffectiveChannel(),
-			startPadding: startPaddingMinutes * 60,
-			endPadding: endPaddingMinutes * 60,
+			startPadding: paddingMinutesToSeconds(startPaddingMinutes),
+			endPadding: paddingMinutesToSeconds(endPaddingMinutes),
 			recentOnly: Boolean(recentOnly),
 			maxEpisodesToKeep:
 				!isOfficialDvrTarget && retentionMode === 'limited' && retentionCount > 0 ? retentionCount : null,
@@ -474,12 +501,26 @@
 			<div class="padding-grid">
 				<label>
 					{$_('hdhomerun.detail.start_padding_label')}
-					<input type="number" min="0" max="360" step="1" bind:value={startPaddingMinutes} />
+					<input
+						type="number"
+						min="0"
+						max="360"
+						step="1"
+						placeholder={startPaddingPlaceholder}
+						bind:value={startPaddingMinutes}
+					/>
 				</label>
 
 				<label>
 					{$_('hdhomerun.detail.end_padding_label')}
-					<input type="number" min="0" max="360" step="1" bind:value={endPaddingMinutes} />
+					<input
+						type="number"
+						min="0"
+						max="360"
+						step="1"
+						placeholder={endPaddingPlaceholder}
+						bind:value={endPaddingMinutes}
+					/>
 				</label>
 			</div>
 

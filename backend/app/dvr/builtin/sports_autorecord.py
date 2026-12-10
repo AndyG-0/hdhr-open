@@ -39,6 +39,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app import jobs
 from app.config import (
+    resolve_default_padding_seconds,
     resolve_dvr_server_priority,
     resolve_sports_autorecord_enabled,
     resolve_sports_autorecord_top25_enabled,
@@ -397,13 +398,14 @@ async def _create_rule(fields: dict[str, Any], priority: Sequence[str]) -> dict[
     # "fallback" - worth badging in the UI - when the user has actually
     # configured a different engine (hdhomerun) as their preferred default.
     fallback_reason = None if priority and priority[0] == "builtin" else "sports_autorecord"
+    default_start, default_end = await asyncio.to_thread(resolve_default_padding_seconds)
     return await create_builtin_recording_rule(
         series_id=None,
         date_time=int(fields["series_match_key"]),
         channel=fields["channel_id"],
         recent_only=False,
-        start_padding=0,
-        end_padding=_END_PADDING_SECONDS,
+        start_padding=default_start,
+        end_padding=max(_END_PADDING_SECONDS, default_end),
         max_episodes_to_keep=None,
         title=fields["title"],
         title_match_mode=fields["title_match_mode"],

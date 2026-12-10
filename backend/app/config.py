@@ -139,6 +139,14 @@ class Settings(BaseSettings):
     # Single recordings and paid accounts are unaffected either way.
     hdhomerun_free_series_workaround_enabled: str = "false"
 
+    # Household-wide default padding, in seconds, for a new recording rule or
+    # one-off recording that doesn't set its own. Applied once, when the rule
+    # is created (see app.api.dvr_rules.create_recording_rule), so changing
+    # it later never shifts rules that already exist. 0/0 keeps recordings
+    # exactly on the guide's times.
+    default_start_padding_seconds: str = "0"
+    default_end_padding_seconds: str = "0"
+
     @property
     def cors_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origin.split(",") if origin.strip()]
@@ -161,6 +169,8 @@ APP_SETTINGS_KEYS = (
     "sports_autorecord_enabled",
     "sports_autorecord_top25_enabled",
     "hdhomerun_free_series_workaround_enabled",
+    "default_start_padding_seconds",
+    "default_end_padding_seconds",
 )
 
 # The subset of APP_SETTINGS_KEYS that are on/off switches. Stored as
@@ -252,6 +262,20 @@ def resolve_comskip_mode(raw_value: str | None = None) -> str:
         raw_value = effective_settings().get("comskip_mode", "all")
     value = str(raw_value).strip().lower()
     return value if value in ("all", "none", "per_rule") else "all"
+
+
+def resolve_default_padding_seconds() -> tuple[int, int]:
+    """The household's default (start, end) padding in seconds, each clamped
+    to 0..6h; an unparseable value counts as 0."""
+    current = effective_settings()
+
+    def parse(key: str) -> int:
+        try:
+            return min(max(0, int(str(current.get(key, "0")).strip())), 6 * 60 * 60)
+        except ValueError:
+            return 0
+
+    return parse("default_start_padding_seconds"), parse("default_end_padding_seconds")
 
 
 def resolve_discovery_enabled(raw_value: str | None = None) -> bool:
