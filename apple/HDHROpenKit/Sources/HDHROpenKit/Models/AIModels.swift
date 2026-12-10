@@ -232,13 +232,33 @@ public struct AIToolCallRecord: Identifiable, Sendable {
     }
 }
 
+/// One model round of an assistant turn: the text it wrote, then the tools it
+/// called. A turn with tools has several (text → calls → results → more text),
+/// resent in that order so the list the model wrote after a search follows
+/// that search's results, as it did when written.
+public struct AIAssistantRound: Sendable {
+    public var text: String
+    public var toolCalls: [AIToolCallRecord]
+
+    public init(text: String = "", toolCalls: [AIToolCallRecord] = []) {
+        self.text = text
+        self.toolCalls = toolCalls
+    }
+}
+
 public struct AIChatTurn: Identifiable, Sendable {
     public let id: UUID
     public let role: String // "user" or "assistant"
+    /// Everything the assistant wrote this turn, for display.
     public var text: String
     public var toolStatuses: [AIToolStatusEntry]
     public var actionPreview: AIActionPreviewEntry?
-    public var toolCalls: [AIToolCallRecord]
+    public var rounds: [AIAssistantRound]
+
+    /// Every tool call of the turn, across rounds.
+    public var toolCalls: [AIToolCallRecord] {
+        rounds.flatMap(\.toolCalls)
+    }
 
     public init(
         id: UUID = UUID(),
@@ -253,7 +273,34 @@ public struct AIChatTurn: Identifiable, Sendable {
         self.text = text
         self.toolStatuses = toolStatuses
         self.actionPreview = actionPreview
-        self.toolCalls = toolCalls
+        self.rounds = role == "assistant" && !(text.isEmpty && toolCalls.isEmpty)
+            ? [AIAssistantRound(text: text, toolCalls: toolCalls)]
+            : []
+    }
+
+    /// Streamed text; text after a round's tool calls starts the next round.
+    public mutating func appendText(_ fragment: String) {
+        text += fragment
+        if rounds.isEmpty || !(rounds[rounds.count - 1].toolCalls.isEmpty) {
+            rounds.append(AIAssistantRound())
+        }
+        rounds[rounds.count - 1].text += fragment
+    }
+
+    public mutating func appendToolCall(_ call: AIToolCallRecord) {
+        if rounds.isEmpty {
+            rounds.append(AIAssistantRound())
+        }
+        rounds[rounds.count - 1].toolCalls.append(call)
+    }
+
+    public mutating func setToolResult(id: String, content: [String: AnyCodable]) {
+        for roundIndex in rounds.indices {
+            if let callIndex = rounds[roundIndex].toolCalls.firstIndex(where: { $0.id == id }) {
+                rounds[roundIndex].toolCalls[callIndex].result = content
+                return
+            }
+        }
     }
 }
 
@@ -275,22 +322,24 @@ public enum AIChatHelpers {
                 continue
             }
 
-            let resolvedCalls = turn.toolCalls.filter { $0.result != nil }
-            if resolvedCalls.isEmpty {
-                if !turn.text.isEmpty {
-                    wire.append(.assistant(turn.text))
+            for round in turn.rounds {
+                let resolvedCalls = round.toolCalls.filter { $0.result != nil }
+                if resolvedCalls.isEmpty {
+                    if !round.text.isEmpty {
+                        wire.append(.assistant(round.text))
+                    }
+                    continue
                 }
-                continue
-            }
 
-            let wireCalls = resolvedCalls.map {
-                AIChatWireToolCall(id: $0.id, name: $0.name, arguments: $0.arguments)
-            }
-            wire.append(.assistant(turn.text, toolCalls: wireCalls))
+                let wireCalls = resolvedCalls.map {
+                    AIChatWireToolCall(id: $0.id, name: $0.name, arguments: $0.arguments)
+                }
+                wire.append(.assistant(round.text, toolCalls: wireCalls))
 
-            for call in resolvedCalls {
-                if let res = call.result {
-                    wire.append(.tool(id: call.id, name: call.name, result: res))
+                for call in resolvedCalls {
+                    if let res = call.result {
+                        wire.append(.tool(id: call.id, name: call.name, result: res))
+                    }
                 }
             }
         }

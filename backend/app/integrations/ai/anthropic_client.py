@@ -30,7 +30,7 @@ DEFAULT_BASE_URL = "https://api.anthropic.com/v1"
 ANTHROPIC_VERSION = "2023-06-01"
 DEFAULT_TIMEOUT = 60.0
 TEST_CONNECTION_TIMEOUT = 15.0
-DEFAULT_MAX_TOKENS = 4096
+DEFAULT_MAX_TOKENS = 8192
 
 
 def _clamp_temperature(temperature: float) -> float:
@@ -140,6 +140,7 @@ class AnthropicClient(BaseAIClient):
         # so a later content_block_delta knows whether it's text or a
         # tool_use's incrementally-streamed JSON input.
         blocks: dict[int, dict[str, str]] = {}
+        truncated = False
 
         try:
             async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT) as client:
@@ -189,6 +190,9 @@ class AnthropicClient(BaseAIClient):
                             error = event.get("error") or {}
                             yield StreamEvent(type="error", text=error.get("message", "Unknown error"))
                             return
+                        elif event_type == "message_delta":
+                            if (event.get("delta") or {}).get("stop_reason") == "max_tokens":
+                                truncated = True
                         elif event_type == "message_stop":
                             break
         except httpx.HTTPError as exc:
@@ -207,7 +211,7 @@ class AnthropicClient(BaseAIClient):
                 type="tool_call",
                 tool_call=ToolCallRequest(id=entry["id"], name=entry["name"], arguments=arguments),
             )
-        yield StreamEvent(type="message_end")
+        yield StreamEvent(type="message_end", truncated=truncated)
 
 
 def _extract_error_detail(resp: httpx.Response) -> str:
