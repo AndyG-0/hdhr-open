@@ -19,6 +19,15 @@ export interface AppSettings {
 	sports_autorecord_enabled: boolean;
 	sports_autorecord_top25_enabled: boolean;
 	hdhomerun_free_series_workaround_enabled: boolean;
+	default_start_padding_seconds: number;
+	default_end_padding_seconds: number;
+}
+
+// GET /api/dvr/recording-rules/defaults — the padding a new rule gets when
+// it leaves its own unset. Readable by every member.
+export interface RecordingRuleDefaults {
+	start_padding_seconds: number;
+	end_padding_seconds: number;
 }
 
 // GET /api/discovery — see backend/app/api/discovery.py and
@@ -975,7 +984,8 @@ async function streamAIChat(
 export const api = {
 	themes: () => getJSON<{ themes: { id: string; name: string }[]; default: string }>('/api/theme'),
 	settings: () => getJSON<AppSettings>('/api/settings'),
-	updateSettings: (partial: Record<string, string | boolean>) => patchJSON<AppSettings>('/api/settings', partial),
+	updateSettings: (partial: Record<string, string | number | boolean>) =>
+		patchJSON<AppSettings>('/api/settings', partial),
 	hdhomerunTranscodePresets: () => getJSON<HDHomeRunTranscodePreset[]>('/api/streaming/transcode-presets'),
 	// Channel playback_url is a backend-relative proxy path — resolve it
 	// against the API base the same way other stream URLs do.
@@ -1152,8 +1162,7 @@ export const api = {
 	) => putJSON<HDHomeRunRecordingRule[]>(`/api/dvr/recording-rules/${ruleId}`, rule),
 	deleteHDHomeRunRecordingRule: (ruleId: string) =>
 		deleteJSON<HDHomeRunRecordingRule[]>(`/api/dvr/recording-rules/${ruleId}`),
-	findDuplicateRecordings: () =>
-		getJSON<HDHomeRunRecordingDuplicateGroup[]>('/api/dvr/recordings/duplicates'),
+	findDuplicateRecordings: () => getJSON<HDHomeRunRecordingDuplicateGroup[]>('/api/dvr/recordings/duplicates'),
 	bulkDeleteRecordings: (recordingIds: string[]) =>
 		postJSON<BulkDeleteRecordingsResult>('/api/dvr/recordings/bulk-delete', { recording_ids: recordingIds }),
 	setRecordingProtected: (recordingId: string, isProtected: boolean) =>
@@ -1183,6 +1192,7 @@ export const api = {
 	setAiringSkipped: (scheduledId: string, cancelled: boolean) =>
 		patchJSON<ScheduledAiring[]>(`/api/dvr/scheduled/${encodeURIComponent(scheduledId)}`, { cancelled }),
 	listRecordingRules: () => getJSON<HDHomeRunRecordingRule[]>('/api/dvr/recording-rules'),
+	recordingRuleDefaults: () => getJSON<RecordingRuleDefaults>('/api/dvr/recording-rules/defaults'),
 	getTunerStatus: () => getJSON<HDHomeRunTuner[]>('/api/tuner/status'),
 	getTunerInfo: () => getJSON<HDHomeRunTunerInfo>('/api/tuner/info'),
 	terminateTuner: (index: number) =>

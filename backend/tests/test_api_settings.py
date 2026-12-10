@@ -35,6 +35,8 @@ def test_get_settings_returns_env_default(client, tmp_db):
         "sports_autorecord_enabled": False,
         "sports_autorecord_top25_enabled": False,
         "hdhomerun_free_series_workaround_enabled": False,
+        "default_start_padding_seconds": 0,
+        "default_end_padding_seconds": 0,
     }
 
 
@@ -138,3 +140,29 @@ def test_changing_top25_syncs_right_away(client, tmp_db, monkeypatch):
     assert not sync.called
     client.patch("/api/settings", json={"sports_autorecord_top25_enabled": False})
     assert sync.called
+
+
+def test_patch_settings_persists_default_padding_seconds(client, tmp_db):
+    response = client.patch(
+        "/api/settings", json={"default_start_padding_seconds": 30, "default_end_padding_seconds": "120"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["default_start_padding_seconds"] == 30
+    assert response.json()["default_end_padding_seconds"] == 120
+    assert config.resolve_default_padding_seconds() == (30, 120)
+
+
+@pytest.mark.parametrize("value", [-1, 6 * 60 * 60 + 1, "abc", True, 1.5])
+def test_patch_settings_rejects_invalid_default_padding(client, tmp_db, value):
+    response = client.patch("/api/settings", json={"default_start_padding_seconds": value})
+
+    assert response.status_code == 422
+
+
+def test_patch_settings_empty_default_padding_resets_to_zero(client, tmp_db):
+    client.patch("/api/settings", json={"default_end_padding_seconds": 90})
+    response = client.patch("/api/settings", json={"default_end_padding_seconds": ""})
+
+    assert response.status_code == 200
+    assert response.json()["default_end_padding_seconds"] == 0

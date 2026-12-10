@@ -182,7 +182,13 @@ public struct TVKeywordRuleModal: View {
                         VStack(alignment: .leading, spacing: 10) {
                             sectionLabel("Padding")
                             stepperRow("Start", value: $startPaddingMinutes, range: 0...60)
+                                .task { await recordingsViewModel.loadPaddingDefaults() }
                             stepperRow("End", value: $endPaddingMinutes, range: 0...60)
+                            if true, let hint = recordingsViewModel.paddingDefaults?.newRuleHint {
+                                Text(hint)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
                         }
 
                         Toggle("New episodes only", isOn: $recentOnly)
