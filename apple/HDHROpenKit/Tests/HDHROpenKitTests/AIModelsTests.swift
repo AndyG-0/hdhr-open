@@ -124,6 +124,28 @@ final class AIModelsTests: XCTestCase {
         XCTAssertNil(wire[2].toolCalls)
     }
 
+    func testToWireMessagesResendsEachRoundInOrder() {
+        var turn = AIChatTurn(role: "assistant")
+        turn.appendText("Searching. ")
+        turn.appendToolCall(AIToolCallRecord(id: "call_1", name: "search_guide", arguments: [:]))
+        turn.setToolResult(id: "call_1", content: ["total_matches": AnyCodable(30)])
+        turn.appendText("Here is page 1. ")
+        turn.appendToolCall(AIToolCallRecord(id: "call_2", name: "search_guide", arguments: [:]))
+        turn.setToolResult(id: "call_2", content: ["total_matches": AnyCodable(30)])
+        turn.appendText("And page 2.")
+
+        let wire = AIChatHelpers.toWireMessages(turns: [AIChatTurn(role: "user", text: "movies"), turn])
+
+        XCTAssertEqual(turn.text, "Searching. Here is page 1. And page 2.")
+        XCTAssertEqual(wire.map(\.role), ["user", "assistant", "tool", "assistant", "tool", "assistant"])
+        XCTAssertEqual(wire[1].content?.value as? String, "Searching. ")
+        XCTAssertEqual(wire[1].toolCalls?.first?.id, "call_1")
+        XCTAssertEqual(wire[3].content?.value as? String, "Here is page 1. ")
+        XCTAssertEqual(wire[3].toolCalls?.first?.id, "call_2")
+        XCTAssertEqual(wire[5].content?.value as? String, "And page 2.")
+        XCTAssertNil(wire[5].toolCalls)
+    }
+
     func testMemberwiseInitializers() {
         let event = AIStreamEvent(
             type: "tool_status",
