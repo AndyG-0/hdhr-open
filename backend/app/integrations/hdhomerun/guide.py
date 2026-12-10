@@ -60,11 +60,15 @@ def _guide_entry_dict(entry: dict[str, Any], channel_number: str = "") -> dict[s
     else:
         audio_str = None
 
+    # A first airing has its original airdate the same as today's. Both must
+    # be present: two missing dates are equal too, which made every program
+    # without dates "new".
+    original_airdate = entry.get("OriginalAirdate")
     is_new = bool(
         entry.get("First")
         or entry.get("New")
         or entry.get("IsNew")
-        or entry.get("OriginalAirdate") == entry.get("Airdate")
+        or (original_airdate and original_airdate == entry.get("Airdate"))
     )
     has_cc = bool(entry.get("CC") or entry.get("ClosedCaption") or True)
 
