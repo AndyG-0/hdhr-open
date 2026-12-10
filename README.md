@@ -129,7 +129,9 @@ git push origin vX.Y.Z       # printed by the script — triggers release workfl
 
 The script bumps `VERSION`, `backend/pyproject.toml`, and `frontend/package.json` (regenerating `backend/uv.lock` and `frontend/package-lock.json`), then commits and tags the release locally (pass `--push` to push automatically).
 
-Pushing the tag triggers `.github/workflows/publish-images.yml` (GHCR images for `docker-compose.prod.yml`) and `.github/workflows/release.yml` (GitHub Release with auto-generated notes).
+Pushing the tag triggers `.github/workflows/publish-images.yml` (GHCR images for `docker-compose.prod.yml`, tagged `X.Y.Z`, `X.Y`, `stable` and `latest`) and `.github/workflows/release.yml` (GitHub Release with auto-generated notes). That's the **stable** channel.
+
+Every push to `main` also publishes **edge** images, tagged `edge` and `edge-<short sha>`, with no GitHub Release. Barebones installs follow stable by default and edge with `HDHROPEN_CHANNEL=edge`. See [Release channels](docs/updating.md#release-channels).
 
 ## License
 
