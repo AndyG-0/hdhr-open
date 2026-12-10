@@ -95,6 +95,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: null,
 			server: undefined,
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 	});
 
@@ -136,6 +137,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: null,
 			server: undefined,
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 	});
 
@@ -156,6 +158,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: 3,
 			server: undefined,
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 	});
 
@@ -176,6 +179,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: null,
 			server: undefined,
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 	});
 
@@ -200,6 +204,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: null,
 			server: undefined,
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 	});
 
@@ -222,6 +227,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: null,
 			server: 'builtin',
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 	});
 
@@ -242,6 +248,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: null,
 			server: 'builtin',
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 	});
 
@@ -283,6 +290,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: null,
 			server: 'builtin',
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 	});
 
@@ -339,6 +347,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: null,
 			server: 'builtin',
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 	});
 
@@ -499,6 +508,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: 5,
 			server: 'builtin',
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 
 		await fireEvent.click(cancelBtn);
@@ -573,6 +583,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: null,
 			server: 'builtin',
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 	});
 
@@ -625,6 +636,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: null,
 			server: 'builtin',
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 	});
 
@@ -676,6 +688,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: null,
 			server: 'builtin',
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 	});
 
@@ -729,6 +742,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			maxEpisodesToKeep: null,
 			server: 'builtin',
 			comskipOverride: 'default',
+			commercialCutOverride: 'default',
 		});
 	});
 

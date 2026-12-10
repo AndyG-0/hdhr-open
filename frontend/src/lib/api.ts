@@ -13,6 +13,9 @@ export interface AppSettings {
 	sports_extension_enabled: boolean;
 	sports_extension_max_minutes: string;
 	comskip_mode: string;
+	commercial_cut_mode: 'none' | 'all' | 'per_rule';
+	commercial_cut_risk_acknowledged: boolean;
+	recording_original_retention_days: string;
 	discovery_enabled: boolean;
 	poster_backfill_enabled: boolean;
 	allow_self_signup: boolean;
@@ -190,6 +193,7 @@ export interface HDHomeRunRecordingRule {
 	TitleMatchMode?: 'exact' | 'contains';
 	KeywordQuery?: string | null;
 	ComskipOverride?: 'default' | 'always' | 'never';
+	CommercialCutOverride?: 'default' | 'always' | 'never';
 	Provider?: 'builtin' | 'hdhomerun' | 'hdhomerun_series_watch';
 	provider?: 'builtin' | 'hdhomerun' | 'hdhomerun_series_watch';
 	FallbackReason?: string | null;
@@ -233,6 +237,7 @@ export interface RecordingRuleOptions {
 	keywordQuery?: string | null;
 	channel?: string | null;
 	comskipOverride?: 'default' | 'always' | 'never';
+	commercialCutOverride?: 'default' | 'always' | 'never';
 }
 
 export interface HDHomeRunFullGuideChannel {
@@ -610,6 +615,13 @@ export interface RecordingTrimStatus {
 	file_size_bytes: number | null;
 	duration_seconds: number | null;
 	suggested_end_seconds: number | null;
+	operation?: 'trim' | 'remove_commercials' | null;
+	/** The commercials found can be removed (no original is kept yet). */
+	has_commercials?: boolean;
+	/** Epoch seconds the kept original is deleted at; null keeps it. */
+	original_kept_until?: number | null;
+	/** 0 keeps originals until they're discarded. */
+	original_retention_days?: number;
 }
 
 export type TestableService = 'tmdb' | 'thesportsdb' | 'espn' | 'xmltv';
@@ -1142,6 +1154,7 @@ export const api = {
 		title_match_mode?: 'exact' | 'contains';
 		keyword_query?: string | null;
 		comskip_override?: 'default' | 'always' | 'never';
+		commercial_cut_override?: 'default' | 'always' | 'never';
 	}) => postJSON<HDHomeRunRecordingRule[]>('/api/dvr/recording-rules', rule),
 	updateHDHomeRunRecordingRule: (
 		ruleId: string,
@@ -1158,6 +1171,7 @@ export const api = {
 			title_match_mode?: 'exact' | 'contains';
 			keyword_query?: string | null;
 			comskip_override?: 'default' | 'always' | 'never';
+			commercial_cut_override?: 'default' | 'always' | 'never';
 		},
 	) => putJSON<HDHomeRunRecordingRule[]>(`/api/dvr/recording-rules/${ruleId}`, rule),
 	deleteHDHomeRunRecordingRule: (ruleId: string) =>
@@ -1209,6 +1223,10 @@ export const api = {
 		postJSON<RecordingTrimStatus>(`/api/dvr/recordings/${encodeURIComponent(recordingId)}/trim/restore`),
 	discardRecordingOriginal: (recordingId: string) =>
 		postJSON<RecordingTrimStatus>(`/api/dvr/recordings/${encodeURIComponent(recordingId)}/trim/discard`),
+	removeRecordingCommercials: (recordingId: string) =>
+		postJSON<RecordingTrimStatus>(`/api/dvr/recordings/${encodeURIComponent(recordingId)}/remove-commercials`, {
+			acknowledge_risk: true,
+		}),
 	getServicesHealth: () => getJSON<Record<string, ServiceHealth>>('/api/network-settings/health'),
 	testServiceConnection: (service: TestableService, settings: Record<string, unknown>) =>
 		postJSON<NetworkTestConnectionResult>(`/api/network-settings/${service}/test-connection`, settings),

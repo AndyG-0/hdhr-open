@@ -1,17 +1,28 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getRecordingTrim, startRecordingTrim, restoreRecordingOriginal, discardRecordingOriginal } = vi.hoisted(
-	() => ({
-		getRecordingTrim: vi.fn(),
-		startRecordingTrim: vi.fn(),
-		restoreRecordingOriginal: vi.fn(),
-		discardRecordingOriginal: vi.fn(),
-	}),
-);
+const {
+	getRecordingTrim,
+	startRecordingTrim,
+	restoreRecordingOriginal,
+	discardRecordingOriginal,
+	removeRecordingCommercials,
+} = vi.hoisted(() => ({
+	getRecordingTrim: vi.fn(),
+	startRecordingTrim: vi.fn(),
+	restoreRecordingOriginal: vi.fn(),
+	discardRecordingOriginal: vi.fn(),
+	removeRecordingCommercials: vi.fn(),
+}));
 
 vi.mock('#lib/api.ts', () => ({
-	api: { getRecordingTrim, startRecordingTrim, restoreRecordingOriginal, discardRecordingOriginal },
+	api: {
+		getRecordingTrim,
+		startRecordingTrim,
+		restoreRecordingOriginal,
+		discardRecordingOriginal,
+		removeRecordingCommercials,
+	},
 }));
 
 import TrimPanel from './TrimPanel.svelte';
@@ -25,6 +36,10 @@ const IDLE = {
 	file_size_bytes: 35_800_000_000,
 	duration_seconds: 28803,
 	suggested_end_seconds: null,
+	operation: null,
+	has_commercials: false,
+	original_kept_until: null,
+	original_retention_days: 0,
 };
 const RUNNING = { ...IDLE, state: 'running', progress: 0.42 };
 const TRIMMED = { ...IDLE, has_original: true, original_size_bytes: 35_800_000_000, file_size_bytes: 16_000_000_000 };
@@ -141,5 +156,43 @@ describe('TrimPanel', () => {
 		await fireEvent.click(await screen.findByRole('button', { name: 'Keep original for now' }));
 		expect(onClose).toHaveBeenCalledOnce();
 		expect(discardRecordingOriginal).not.toHaveBeenCalled();
+	});
+
+	it('offers commercial removal only when commercials were found', async () => {
+		render(TrimPanel, props());
+		await screen.findByRole('button', { name: 'Start here' });
+		expect(screen.queryByRole('button', { name: /Remove commercials/ })).toBeNull();
+	});
+
+	it('removes commercials only once the risk is acknowledged', async () => {
+		getRecordingTrim.mockResolvedValue({ ...IDLE, has_commercials: true, original_retention_days: 14 });
+		removeRecordingCommercials.mockResolvedValue({ ...RUNNING, operation: 'remove_commercials' });
+		render(TrimPanel, props());
+		await fireEvent.click(await screen.findByRole('button', { name: /Remove commercials/ }));
+
+		expect(screen.getByText(/14/)).toBeInTheDocument();
+		const confirm = screen.getByRole('button', { name: 'Remove commercials' });
+		expect(confirm).toBeDisabled();
+		await fireEvent.click(screen.getByRole('checkbox'));
+		await fireEvent.click(confirm);
+
+		expect(removeRecordingCommercials).toHaveBeenCalledWith('rec');
+		expect(await screen.findByText('Removing commercials… 42%')).toBeInTheDocument();
+	});
+
+	it('cancels commercial removal', async () => {
+		getRecordingTrim.mockResolvedValue({ ...IDLE, has_commercials: true });
+		render(TrimPanel, props());
+		await fireEvent.click(await screen.findByRole('button', { name: /Remove commercials/ }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+		expect(removeRecordingCommercials).not.toHaveBeenCalled();
+		expect(screen.getByRole('button', { name: 'Start here' })).toBeInTheDocument();
+	});
+
+	it('says when a kept original is deleted', async () => {
+		getRecordingTrim.mockResolvedValue({ ...TRIMMED, original_kept_until: 1_800_000_000 });
+		render(TrimPanel, props());
+		const date = new Date(1_800_000_000 * 1000).toLocaleDateString();
+		expect(await screen.findByText(new RegExp(date.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeInTheDocument();
 	});
 });
