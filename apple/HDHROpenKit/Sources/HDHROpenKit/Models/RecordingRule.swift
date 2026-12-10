@@ -218,7 +218,9 @@ public struct RecordingRuleDefaults: Codable, Sendable, Hashable {
         let total = max(0, seconds)
         let minutes = total / 60
         let rest = total % 60
-        if minutes == 0 { return "\(rest)s" }
+        if minutes == 0 {
+            return "\(rest)s"
+        }
         return rest == 0 ? "\(minutes) min" : "\(minutes) min \(rest)s"
     }
 
