@@ -764,7 +764,7 @@ CREATE INDEX IF NOT EXISTS idx_title_rating_cache_looked_up_at ON title_rating_c
 # app.dvr.media.commercial_cut), and when each kept original was made, so that
 # it can be deleted after the days the admin chose. Originals kept from before
 # count from now.
-def _migration_29(conn: sqlite3.Connection) -> None:
+def _migration_30(conn: sqlite3.Connection) -> None:
     rule_cols = {row[1] for row in conn.execute("PRAGMA table_info(recording_rules)")}
     if rule_cols and "commercial_cut_override" not in rule_cols:
         conn.execute("ALTER TABLE recording_rules ADD COLUMN commercial_cut_override TEXT NOT NULL DEFAULT 'default'")
@@ -807,6 +807,7 @@ _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _migration_27,
     _migration_28,
     _migration_29,
+    _migration_30,
 )
 
 
