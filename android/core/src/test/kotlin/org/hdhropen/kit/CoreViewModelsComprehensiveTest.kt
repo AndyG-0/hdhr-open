@@ -37,6 +37,37 @@ class CoreViewModelsComprehensiveTest {
     // MARK: - GuideViewModel Tests
 
     @Test
+    fun testGuideViewModel_loadPaddingDefaultsOnceAndHint() = runTest {
+        val vm = GuideViewModel(apiClient)
+        coEvery { apiClient.recordingRuleDefaults() } returns RecordingRuleDefaults(30, 120)
+
+        vm.loadPaddingDefaults()
+        vm.loadPaddingDefaults()
+
+        assertEquals(RecordingRuleDefaults(30, 120), vm.paddingDefaults.value)
+        assertEquals("Left at 0, the server default applies: 30s early, 2 min late.", vm.paddingDefaults.value?.newRuleHint)
+        coVerify(exactly = 1) { apiClient.recordingRuleDefaults() }
+    }
+
+    @Test
+    fun testGuideViewModel_loadPaddingDefaultsFailureLeavesNull() = runTest {
+        val vm = GuideViewModel(apiClient)
+        coEvery { apiClient.recordingRuleDefaults() } throws RuntimeException("boom")
+
+        vm.loadPaddingDefaults()
+
+        assertNull(vm.paddingDefaults.value)
+    }
+
+    @Test
+    fun testRecordingRuleDefaults_formatSeconds() {
+        assertEquals("0s", RecordingRuleDefaults.formatSeconds(0))
+        assertEquals("45s", RecordingRuleDefaults.formatSeconds(45))
+        assertEquals("2 min", RecordingRuleDefaults.formatSeconds(120))
+        assertEquals("1 min 30s", RecordingRuleDefaults.formatSeconds(90))
+    }
+
+    @Test
     fun testGuideViewModel_displayedChannelsAndFavorites() = runTest {
         val vm = GuideViewModel(apiClient)
         val ch1 = HDHomeRunChannel(channelNumber = "2.1", name = "CBS")

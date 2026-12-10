@@ -15,6 +15,7 @@ import org.hdhropen.app.ui.theme.RedLive
 import org.hdhropen.kit.models.HDHomeRunChannel
 import org.hdhropen.kit.models.HDHomeRunGuideEntry
 import org.hdhropen.kit.models.HDHomeRunRecordingRule
+import org.hdhropen.kit.models.RecordingRuleDefaults
 import org.hdhropen.kit.models.RecordingRuleOptions
 
 // Mirrors the web client's HDHomeRunRecordingOptionsDialog.svelte: keyword
@@ -32,6 +33,7 @@ fun RecordingOptionsBottomSheet(
     officialDvrActive: Boolean,
     existingRule: HDHomeRunRecordingRule?,
     team: String? = null,
+    paddingDefaults: RecordingRuleDefaults? = null,
     onConfirm: (isSeries: Boolean, options: RecordingRuleOptions) -> Unit,
     onCancelRule: (() -> Unit)?,
     onDismiss: () -> Unit
@@ -231,6 +233,14 @@ fun RecordingOptionsBottomSheet(
                     label = { Text("End padding (min)") },
                     modifier = Modifier.weight(1f),
                     singleLine = true
+                )
+            }
+            (paddingDefaults?.takeIf { existingRule == null }?.newRuleHint)?.let { hint ->
+                Text(
+                    hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
 

@@ -1,5 +1,14 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
+vi.mock('#lib/recording-padding.ts', async () => {
+	const actual = await vi.importActual<Record<string, unknown>>('#lib/recording-padding.ts');
+	return {
+		...actual,
+		loadRecordingPaddingDefaults: vi.fn(() => Promise.resolve({ start_padding_seconds: 30, end_padding_seconds: 120 })),
+	};
+});
+
 import HDHomeRunKeywordRuleDialog from './HDHomeRunKeywordRuleDialog.svelte';
 import type { HDHomeRunChannel } from '#lib/api.ts';
 

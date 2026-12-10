@@ -196,3 +196,35 @@ public struct AddRecordingRulePayload: Codable, Sendable {
         self.server = server
     }
 }
+
+/// GET /api/dvr/recording-rules/defaults: the padding (seconds) a new rule
+/// gets when it leaves its own unset.
+public struct RecordingRuleDefaults: Codable, Sendable, Hashable {
+    public let startPaddingSeconds: Int
+    public let endPaddingSeconds: Int
+
+    public init(startPaddingSeconds: Int, endPaddingSeconds: Int) {
+        self.startPaddingSeconds = startPaddingSeconds
+        self.endPaddingSeconds = endPaddingSeconds
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case startPaddingSeconds = "start_padding_seconds"
+        case endPaddingSeconds = "end_padding_seconds"
+    }
+
+    /// Compact duration for a padding hint: "0s", "45s", "2 min", "1 min 30s".
+    public static func format(seconds: Int) -> String {
+        let total = max(0, seconds)
+        let minutes = total / 60
+        let rest = total % 60
+        if minutes == 0 { return "\(rest)s" }
+        return rest == 0 ? "\(minutes) min" : "\(minutes) min \(rest)s"
+    }
+
+    /// Footer for a new rule's padding controls: what 0 falls back to.
+    public var newRuleHint: String {
+        "Left at 0, the server default applies: \(Self.format(seconds: startPaddingSeconds)) early, "
+            + "\(Self.format(seconds: endPaddingSeconds)) late."
+    }
+}

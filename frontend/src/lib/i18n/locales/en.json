@@ -258,6 +258,7 @@
 			"filter_hdhomerun_server": "HDHomeRun DVR",
 			"start_padding_label": "Start early (minutes)",
 			"end_padding_label": "End late (minutes)",
+			"padding_default_placeholder": "Default: {value}",
 			"new_episodes_only_label": "New episodes only",
 			"hdhomerun_dedup_note": "HDHomeRun DVR tracks unique episodes in the cloud and skips repeats of previously recorded or broadcast episodes even when unchecked.",
 			"hdhomerun_dedup_link": "How HDHomeRun deduplication works",
