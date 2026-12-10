@@ -421,3 +421,36 @@ async def test_search_movie_release_returns_none_without_a_release_date(tmp_db):
     )
 
     assert await tmdb.search_movie_release("Snowbeast") is None
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_search_title_rating_returns_the_exact_matchs_rating(tmp_db):
+    db.save_network_integration("tmdb", "tmdb", "TMDB", {"api_key": "test-key"})
+    respx.get("https://api.themoviedb.org/3/search/tv").mock(
+        return_value=Response(
+            200,
+            json={
+                "results": [
+                    {"name": "Cheers Again", "popularity": 300.0, "vote_average": 5.0, "vote_count": 10},
+                    {"name": "Cheers", "popularity": 80.5, "vote_average": 8.1, "vote_count": 1200},
+                ]
+            },
+        )
+    )
+
+    assert await tmdb.search_title_rating("Cheers", "tv") == {
+        "popularity": 80.5,
+        "vote_average": 8.1,
+        "vote_count": 1200,
+        "release_date": None,
+    }
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_search_title_rating_returns_none_without_a_match(tmp_db):
+    db.save_network_integration("tmdb", "tmdb", "TMDB", {"api_key": "test-key"})
+    respx.get("https://api.themoviedb.org/3/search/movie").mock(return_value=Response(200, json={"results": []}))
+
+    assert await tmdb.search_title_rating("Nothing Like It", "movie") is None

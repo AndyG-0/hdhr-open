@@ -30,7 +30,7 @@ from defusedxml.common import DefusedXmlException
 
 from app.async_utils import run_in_background
 from app.config import effective_settings, resolve_poster_backfill_enabled, resolve_timezone
-from app.dvr.builtin import poster_lookup, release_dates
+from app.dvr.builtin import poster_lookup, release_dates, title_ratings
 from app.integrations import health
 from app.storage import db
 
@@ -472,7 +472,8 @@ async def reload_xmltv_guide() -> dict[str, Any]:
         await poster_lookup.backfill_missing_images(all_rows, write_back=_write_back)
         await poster_lookup.cleanup_expired_poster_cache()
         await release_dates.cleanup_expired_release_misses()
-        run_in_background(release_dates.prefetch_release_dates(all_rows))
+        await title_ratings.cleanup_expired_title_ratings()
+        run_in_background(title_ratings.prefetch_guide_metadata(all_rows))
 
     return await asyncio.to_thread(db.get_xmltv_guide_stats)
 
