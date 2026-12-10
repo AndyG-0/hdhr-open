@@ -743,6 +743,22 @@ CREATE TABLE IF NOT EXISTS movie_release_cache (
 CREATE INDEX IF NOT EXISTS idx_movie_release_cache_looked_up_at ON movie_release_cache (looked_up_at);
 """
 
+# How well known and rated each movie/show title is on TMDB (see
+# app.dvr.builtin.title_ratings), for ranking Discovery. vote_count IS NULL
+# is a confirmed miss.
+_migration_29 = """
+CREATE TABLE IF NOT EXISTS title_rating_cache (
+    kind TEXT NOT NULL,
+    cache_key TEXT NOT NULL,
+    popularity REAL,
+    vote_average REAL,
+    vote_count INTEGER,
+    looked_up_at TEXT NOT NULL,
+    PRIMARY KEY (kind, cache_key)
+);
+CREATE INDEX IF NOT EXISTS idx_title_rating_cache_looked_up_at ON title_rating_cache (looked_up_at);
+"""
+
 
 # Permanent commercial removal: a per-rule override like comskip_override (see
 # app.dvr.media.commercial_cut), and when each kept original was made, so that

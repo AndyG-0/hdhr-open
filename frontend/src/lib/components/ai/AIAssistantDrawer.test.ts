@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import type { AIStreamCallbacks } from '#lib/api.ts';
+import type { AIChatMessage, AIStreamCallbacks } from '#lib/api.ts';
 
 const { streamAIChat, confirmAIAction, cancelAIAction } = vi.hoisted(() => ({
 	streamAIChat: vi.fn(),
@@ -92,7 +92,7 @@ describe('AIAssistantDrawer', () => {
 			{ role: 'user', content: 'find college football games' },
 			{
 				role: 'assistant',
-				content: 'I found Alabama at Georgia.',
+				content: '',
 				tool_calls: [{ id: 'call_1', name: 'search_guide', arguments: { query: 'college football' } }],
 			},
 			{
@@ -101,7 +101,45 @@ describe('AIAssistantDrawer', () => {
 				name: 'search_guide',
 				content: { results: [{ title: 'Alabama at Georgia' }], total_matches: 1 },
 			},
+			// The text written after the search follows its results, as it did when written.
+			{ role: 'assistant', content: 'I found Alabama at Georgia.' },
 			{ role: 'user', content: 'all of those games' },
+		]);
+	});
+
+	it('resends each round of a multi-round turn in the order it happened', async () => {
+		streamAIChat.mockImplementationOnce(async (_body, cb: AIStreamCallbacks) => {
+			cb.onToken?.('Searching. ');
+			cb.onToolCall?.('call_1', 'search_guide', { category_type: 'movies' });
+			cb.onToolResult?.('call_1', 'search_guide', { results: [], total_matches: 30 });
+			cb.onToken?.('Here is page 1. ');
+			cb.onToolCall?.('call_2', 'search_guide', { category_type: 'movies', offset: 20 });
+			cb.onToolResult?.('call_2', 'search_guide', { results: [], total_matches: 30 });
+			cb.onToken?.('And page 2.');
+			cb.onDone?.();
+		});
+		streamAIChat.mockImplementationOnce(async (_body, cb: AIStreamCallbacks) => {
+			cb.onDone?.();
+		});
+		render(AIAssistantDrawer);
+
+		const input = screen.getByPlaceholderText("Ask about what's on, or to schedule a recording…");
+		await fireEvent.input(input, { target: { value: 'movies this week' } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+		expect(await screen.findByText('Searching. Here is page 1. And page 2.')).toBeInTheDocument();
+
+		await fireEvent.input(input, { target: { value: 'record #23' } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+		const [secondBody] = streamAIChat.mock.calls[1];
+		expect(secondBody.messages.map((m: AIChatMessage) => [m.role, 'content' in m ? m.content : null])).toEqual([
+			['user', 'movies this week'],
+			['assistant', 'Searching. '],
+			['tool', { results: [], total_matches: 30 }],
+			['assistant', 'Here is page 1. '],
+			['tool', { results: [], total_matches: 30 }],
+			['assistant', 'And page 2.'],
+			['user', 'record #23'],
 		]);
 	});
 

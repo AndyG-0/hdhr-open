@@ -23,6 +23,8 @@
 		favorite_team: 'discovery.source_favorite_team',
 		network_pick: 'discovery.source_network_pick',
 		new_and_notable: 'discovery.source_new_and_notable',
+		top_pick: 'discovery.source_top_pick',
+		coming_up: 'discovery.source_coming_up',
 	};
 	const sourceBadgeLabel = $derived(airing.source ? sourceBadgeKey[airing.source] : undefined);
 

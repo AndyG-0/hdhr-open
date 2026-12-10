@@ -29,6 +29,8 @@ private fun sourceBadgeLabel(source: String?): String? = when (source) {
     "favorite_team" -> "Favorite team"
     "network_pick" -> "Network pick"
     "new_and_notable" -> "New & notable"
+    "top_pick" -> "Top pick"
+    "coming_up" -> "Coming up"
     else -> null
 }
 
