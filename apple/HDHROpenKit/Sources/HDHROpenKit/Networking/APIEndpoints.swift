@@ -88,6 +88,10 @@ public enum APIEndpoints {
         "/api/dvr/recording-rules"
     }
 
+    public static func recordingRuleDefaults() -> String {
+        "/api/dvr/recording-rules/defaults"
+    }
+
     public static func updateRecordingRule(_ id: String) -> String {
         "/api/dvr/recording-rules/\(id)"
     }

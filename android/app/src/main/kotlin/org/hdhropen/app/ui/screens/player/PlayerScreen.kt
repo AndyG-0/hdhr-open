@@ -388,7 +388,10 @@ fun PlayerScreen(
         }
 
         if (!isInPipMode && showRecordingOptionsSheet && activeChannel != null && activeAiring != null) {
+            val paddingDefaults by guideViewModel.paddingDefaults.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { guideViewModel.loadPaddingDefaults() }
             RecordingOptionsBottomSheet(
+                paddingDefaults = paddingDefaults,
                 channel = activeChannel!!,
                 airing = activeAiring!!,
                 channels = channels,

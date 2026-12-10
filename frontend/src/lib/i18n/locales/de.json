@@ -263,6 +263,7 @@
 			"filter_hdhomerun_server": "HDHomeRun DVR",
 			"start_padding_label": "Früher starten (Minuten)",
 			"end_padding_label": "Später enden (Minuten)",
+			"padding_default_placeholder": "Standard: {value}",
 			"new_episodes_only_label": "Nur neue Folgen",
 			"hdhomerun_dedup_note": "Der HDHomeRun DVR verfolgt einzelne Episoden in der Cloud und überspringt Wiederholungen bereits aufgenommener Folgen auch bei deaktivierter Option.",
 			"hdhomerun_dedup_link": "So funktioniert die HDHomeRun-Deduplizierung",

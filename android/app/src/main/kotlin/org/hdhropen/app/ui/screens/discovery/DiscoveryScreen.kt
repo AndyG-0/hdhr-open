@@ -167,7 +167,10 @@ fun DiscoveryScreen(
             // minus its update-existing-rule branch.
             val channel = channels.firstOrNull { it.channelNumber == entry.channelNumber }
                 ?: HDHomeRunChannel(channelNumber = entry.channelNumber ?: "", name = "")
+            val paddingDefaults by guideViewModel.paddingDefaults.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { guideViewModel.loadPaddingDefaults() }
             RecordingOptionsBottomSheet(
+                paddingDefaults = paddingDefaults,
                 channel = channel,
                 airing = entry,
                 channels = channels,

@@ -1,9 +1,16 @@
-import { render, screen, fireEvent, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import HDHomeRunRecordingOptionsDialog from './HDHomeRunRecordingOptionsDialog.svelte';
 import type { HDHomeRunGuideEntry, HDHomeRunChannel, HDHomeRunRecordingRule } from '#lib/api.ts';
 
 vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
+vi.mock('#lib/recording-padding.ts', async () => {
+	const actual = await vi.importActual<Record<string, unknown>>('#lib/recording-padding.ts');
+	return {
+		...actual,
+		loadRecordingPaddingDefaults: vi.fn(() => Promise.resolve({ start_padding_seconds: 30, end_padding_seconds: 120 })),
+	};
+});
 
 const airing: HDHomeRunGuideEntry = {
 	series_id: 'SH123',
@@ -82,14 +89,35 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			titleMatchMode: 'exact',
 			keywordQuery: null,
 			channel: '4.1',
-			startPadding: 0,
-			endPadding: 0,
+			startPadding: undefined,
+			endPadding: undefined,
 			recentOnly: false,
 			maxEpisodesToKeep: null,
 			server: undefined,
 			comskipOverride: 'default',
 			commercialCutOverride: 'default',
 		});
+	});
+
+	it('shows the household default padding as a placeholder on a new rule', async () => {
+		renderDialog();
+
+		await waitFor(() =>
+			expect(screen.getByLabelText('Start early (minutes)')).toHaveAttribute('placeholder', 'Default: 30s'),
+		);
+		expect(screen.getByLabelText('End late (minutes)')).toHaveAttribute('placeholder', 'Default: 2 min');
+	});
+
+	it('sends an explicit zero padding instead of the default when typed', async () => {
+		const { onConfirm } = renderDialog();
+
+		await fireEvent.input(screen.getByLabelText('Start early (minutes)'), { target: { value: '0' } });
+		await fireEvent.click(screen.getByRole('button', { name: /Record Episode/ }));
+
+		expect(onConfirm).toHaveBeenCalledWith(
+			'episode',
+			expect.objectContaining({ startPadding: 0, endPadding: undefined }),
+		);
 	});
 
 	it('omits max_episodes_to_keep while retention mode stays "Unlimited"', async () => {
@@ -104,7 +132,7 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			keywordQuery: null,
 			channel: '4.1',
 			startPadding: 300,
-			endPadding: 0,
+			endPadding: undefined,
 			recentOnly: false,
 			maxEpisodesToKeep: null,
 			server: undefined,
@@ -124,8 +152,8 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			titleMatchMode: 'exact',
 			keywordQuery: null,
 			channel: '4.1',
-			startPadding: 0,
-			endPadding: 0,
+			startPadding: undefined,
+			endPadding: undefined,
 			recentOnly: false,
 			maxEpisodesToKeep: 3,
 			server: undefined,
@@ -145,8 +173,8 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			titleMatchMode: 'exact',
 			keywordQuery: null,
 			channel: null,
-			startPadding: 0,
-			endPadding: 0,
+			startPadding: undefined,
+			endPadding: undefined,
 			recentOnly: false,
 			maxEpisodesToKeep: null,
 			server: undefined,
@@ -170,8 +198,8 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			titleMatchMode: 'exact',
 			keywordQuery: null,
 			channel: '4.1|5.1',
-			startPadding: 0,
-			endPadding: 0,
+			startPadding: undefined,
+			endPadding: undefined,
 			recentOnly: false,
 			maxEpisodesToKeep: null,
 			server: undefined,
@@ -193,8 +221,8 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			titleMatchMode: 'exact',
 			keywordQuery: 'Ohio State, Michigan',
 			channel: '4.1',
-			startPadding: 0,
-			endPadding: 0,
+			startPadding: undefined,
+			endPadding: undefined,
 			recentOnly: false,
 			maxEpisodesToKeep: null,
 			server: 'builtin',
@@ -214,8 +242,8 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			titleMatchMode: 'contains',
 			keywordQuery: null,
 			channel: '4.1',
-			startPadding: 0,
-			endPadding: 0,
+			startPadding: undefined,
+			endPadding: undefined,
 			recentOnly: false,
 			maxEpisodesToKeep: null,
 			server: 'builtin',
@@ -256,8 +284,8 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			titleMatchMode: 'exact',
 			keywordQuery: 'Ohio State vs Michigan',
 			channel: '4.1',
-			startPadding: 0,
-			endPadding: 0,
+			startPadding: undefined,
+			endPadding: undefined,
 			recentOnly: false,
 			maxEpisodesToKeep: null,
 			server: 'builtin',
@@ -313,8 +341,8 @@ describe('HDHomeRunRecordingOptionsDialog', () => {
 			titleMatchMode: 'exact',
 			keywordQuery: null,
 			channel: '4.1',
-			startPadding: 0,
-			endPadding: 0,
+			startPadding: undefined,
+			endPadding: undefined,
 			recentOnly: false,
 			maxEpisodesToKeep: null,
 			server: 'builtin',

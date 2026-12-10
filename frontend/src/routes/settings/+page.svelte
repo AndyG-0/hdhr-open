@@ -19,6 +19,7 @@
 	import SportsExtensionSection from '#lib/components/settings/SportsExtensionSection.svelte';
 	import CommercialRemovalSection from '#lib/components/settings/CommercialRemovalSection.svelte';
 	import ComskipSection from '#lib/components/settings/ComskipSection.svelte';
+	import RecordingPaddingSection from '#lib/components/settings/RecordingPaddingSection.svelte';
 	import SelfSignupSection from '#lib/components/settings/SelfSignupSection.svelte';
 	import FreeSeriesWorkaroundSection from '#lib/components/settings/FreeSeriesWorkaroundSection.svelte';
 	import DiscoverySection from '#lib/components/settings/DiscoverySection.svelte';
@@ -290,6 +291,11 @@
 		</div>
 
 		<div class="settings-group" role="tabpanel" id="panel-recording" hidden={activeTab !== 'recording'}>
+			<RecordingPaddingSection
+				initialStartSeconds={settings?.default_start_padding_seconds ?? null}
+				initialEndSeconds={settings?.default_end_padding_seconds ?? null}
+			/>
+
 			<SportsExtensionSection
 				initialEnabled={settings?.sports_extension_enabled ?? null}
 				initialMaxMinutes={settings?.sports_extension_max_minutes ?? null}
