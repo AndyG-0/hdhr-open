@@ -76,4 +76,13 @@ describe('DiscoveryCard', () => {
 		});
 		expect(screen.queryByText(/^Aired /)).not.toBeInTheDocument();
 	});
+
+	it('shows the recording badge only when a rule covers the airing', () => {
+		const { unmount } = render(DiscoveryCard, { airing: makeAiring(), onSelect: vi.fn() });
+		expect(screen.queryByText('● Recording')).not.toBeInTheDocument();
+		unmount();
+
+		render(DiscoveryCard, { airing: makeAiring(), onSelect: vi.fn(), isRecording: true });
+		expect(screen.getByText('● Recording')).toBeInTheDocument();
+	});
 });
