@@ -1,9 +1,20 @@
 <script lang="ts">
-	import { api, type HDHomeRunChannel, type HDHomeRunGuideEntry, type RecordingRuleOptions } from '#lib/api.ts';
+	import {
+		api,
+		type HDHomeRunChannel,
+		type HDHomeRunGuideEntry,
+		type HDHomeRunRecordingRule,
+		type RecordingRuleOptions,
+	} from '#lib/api.ts';
 	import DiscoveryCard from '#lib/components/DiscoveryCard.svelte';
 	import { canRecordSeries } from '#lib/recordable.ts';
 	import HDHomeRunRecordingOptionsDialog from '#lib/components/details/HDHomeRunRecordingOptionsDialog.svelte';
-	import { buildEpisodeRulePayload, buildSeriesRulePayload } from '#lib/recording-rule-actions.ts';
+	import {
+		buildEpisodeRulePayload,
+		buildSeriesRulePayload,
+		buildUpdateRulePayload,
+	} from '#lib/recording-rule-actions.ts';
+	import { buildRecordingRuleIndex, findMatchingRecordingRuleIndexed } from '#lib/recording-rules.ts';
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
@@ -19,6 +30,15 @@
 	let recordingLoading = $state<string | null>(null);
 	let selectedAiring = $state<HDHomeRunGuideEntry | null>(null);
 	let bucketFilter = $state<BucketFilter>('all');
+	let recordingRules = $state<HDHomeRunRecordingRule[]>([]);
+
+	// Same matching the guide uses, so a card scheduled here (or anywhere
+	// else, on either DVR) shows as recording.
+	const ruleIndex = $derived.by(() => buildRecordingRuleIndex(recordingRules));
+
+	function ruleFor(airing: HDHomeRunGuideEntry): HDHomeRunRecordingRule | null {
+		return findMatchingRecordingRuleIndexed(ruleIndex, airing.channel_number ?? undefined, airing);
+	}
 
 	// Local filter over the single fetch above - selecting a bucket never
 	// triggers a second network call.
@@ -66,6 +86,14 @@
 		}
 	}
 
+	async function loadRecordingRules() {
+		try {
+			recordingRules = await api.listRecordingRules();
+		} catch {
+			recordingRules = [];
+		}
+	}
+
 	async function loadDvrInfo() {
 		try {
 			const info = await api.getDvrInfo();
@@ -79,6 +107,7 @@
 		load();
 		loadChannels();
 		loadDvrInfo();
+		loadRecordingRules();
 	});
 
 	async function recordEpisode(options: RecordingRuleOptions) {
@@ -95,6 +124,7 @@
 			);
 			await api.addHDHomeRunRecordingRule(payload);
 			selectedAiring = null;
+			await loadRecordingRules();
 		} catch (err) {
 			error = err instanceof Error && err.message ? err.message : get(_)('common.connection_save_error');
 		} finally {
@@ -111,6 +141,35 @@
 			const payload = buildSeriesRulePayload(selectedAiring.series_id, selectedAiring.channel_number, options);
 			await api.addHDHomeRunRecordingRule(payload);
 			selectedAiring = null;
+			await loadRecordingRules();
+		} catch (err) {
+			error = err instanceof Error && err.message ? err.message : get(_)('common.connection_save_error');
+		} finally {
+			recordingLoading = null;
+		}
+	}
+
+	async function updateRule(ruleId: string, _mode: 'episode' | 'series', options: RecordingRuleOptions) {
+		error = null;
+		recordingLoading = ruleId;
+		try {
+			await api.updateHDHomeRunRecordingRule(ruleId, buildUpdateRulePayload(options));
+			selectedAiring = null;
+			await loadRecordingRules();
+		} catch (err) {
+			error = err instanceof Error && err.message ? err.message : get(_)('common.connection_save_error');
+		} finally {
+			recordingLoading = null;
+		}
+	}
+
+	async function cancelRule(ruleId: string) {
+		error = null;
+		recordingLoading = ruleId;
+		try {
+			await api.deleteHDHomeRunRecordingRule(ruleId);
+			selectedAiring = null;
+			await loadRecordingRules();
 		} catch (err) {
 			error = err instanceof Error && err.message ? err.message : get(_)('common.connection_save_error');
 		} finally {
@@ -172,7 +231,11 @@
 						<h3 class="category-heading">{cat.emoji} {$_(cat.headingKey)} ({cat.items.length})</h3>
 						<div class="discovery-grid">
 							{#each cat.items as airing, i (`${airing.series_id ?? airing.title}-${airing.channel_number}-${airing.start}-${i}`)}
-								<DiscoveryCard {airing} onSelect={() => (selectedAiring = airing)} />
+								<DiscoveryCard
+									{airing}
+									isRecording={ruleFor(airing) !== null}
+									onSelect={() => (selectedAiring = airing)}
+								/>
 							{/each}
 						</div>
 					{/if}
@@ -180,7 +243,7 @@
 			{:else}
 				<div class="discovery-grid">
 					{#each filteredItems as airing, i (`${airing.series_id ?? airing.title}-${airing.channel_number}-${airing.start}-${i}`)}
-						<DiscoveryCard {airing} onSelect={() => (selectedAiring = airing)} />
+						<DiscoveryCard {airing} isRecording={ruleFor(airing) !== null} onSelect={() => (selectedAiring = airing)} />
 					{/each}
 				</div>
 			{/if}
@@ -190,6 +253,7 @@
 
 {#if selectedAiring}
 	{@const channel = channelFor(selectedAiring.channel_number)}
+	{@const existingRule = ruleFor(selectedAiring)}
 	<HDHomeRunRecordingOptionsDialog
 		airing={selectedAiring}
 		channelName={channel?.name ?? ''}
@@ -198,7 +262,10 @@
 		isHd={channel?.is_hd ?? false}
 		canRecordSeries={canRecordSeries(selectedAiring)}
 		{officialDvrActive}
-		loading={recordingLoading === (selectedAiring.series_id || selectedAiring.title)}
+		{existingRule}
+		loading={recordingLoading === (existingRule?.RecordingRuleID ?? (selectedAiring.series_id || selectedAiring.title))}
+		onUpdateRule={updateRule}
+		onCancelRule={cancelRule}
 		onConfirm={(mode, options) => {
 			if (mode === 'series') {
 				recordSeries(options);

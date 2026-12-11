@@ -8,9 +8,11 @@
 	interface Props {
 		airing: HDHomeRunGuideEntry;
 		onSelect: () => void;
+		// A recording rule already covers this airing.
+		isRecording?: boolean;
 	}
 
-	let { airing, onSelect }: Props = $props();
+	let { airing, onSelect, isRecording = false }: Props = $props();
 
 	const placeholderIcon: Record<string, string> = { movies: '🎬', sports: '🏆' };
 	const placeholderEmoji = $derived(placeholderIcon[airing.bucket ?? ''] ?? '📺');
@@ -75,6 +77,7 @@
 		{#if airing.episode_title}<span class="discovery-sub">{airing.episode_title}</span>{/if}
 		{#if sourceBadgeLabel}<span class="discovery-source-badge">{$_(sourceBadgeLabel)}</span>{/if}
 		<div class="discovery-meta">
+			{#if isRecording}<span class="discovery-badge recording">{$_('hdhomerun.tile.recording_badge')}</span>{/if}
 			{#if airing.is_new}<span class="discovery-badge new">{$_('hdhomerun.detail.new_badge')}</span>{/if}
 			{#if airing.channel_number}<span class="discovery-channel">{airing.channel_number}</span>{/if}
 			{#if airing.start !== null}
@@ -163,6 +166,12 @@
 		font-weight: 700;
 		font-size: 0.68rem;
 		text-transform: uppercase;
+	}
+
+	.discovery-badge.recording {
+		color: var(--color-error, #e05a5a);
+		font-weight: 600;
+		font-size: 0.68rem;
 	}
 
 	.discovery-source-badge {
