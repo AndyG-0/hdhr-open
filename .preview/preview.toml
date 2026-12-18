@@ -1,0 +1,15 @@
+# Preview contract for claude-queue: how this branch is started for review on the homelab server.
+# The runner builds and starts .preview/compose.yaml, publishes each [expose.*] port on the server's LAN IP,
+# waits for every health_path to answer 2xx, and links the `entry` service from the PR.
+# Check it with claude-queue's scripts/preview-lint.py. See claude-queue docs/roadmap-idea-to-edge.md.
+
+entry = "frontend"
+startup_timeout_s = 420        # first build on an N100 includes uv sync and the SvelteKit build
+
+[expose.frontend]
+port = 3000
+health_path = "/"
+
+[expose.backend]               # the browser calls the API directly (PUBLIC_API_BASE_URL), so it needs a URL too
+port = 8000
+health_path = "/api/health"
