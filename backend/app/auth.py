@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import Depends, HTTPException, Request, Response
+from starlette.requests import HTTPConnection
 
 from app.config import settings
 from app.storage.db import get_auth_token_by_hash, get_session, get_user, touch_auth_token
@@ -27,7 +28,6 @@ PIN_PATTERN = r"^[0-9]{4,8}$"
 # "" clears an existing PIN, the same convention as settings' secrets.
 PIN_OR_CLEAR_PATTERN = r"^$|^[0-9]{4,8}$"
 
-SESSION_COOKIE_NAME = "hdhropen_session"
 SESSION_COOKIE_MAX_AGE = 60 * 60 * 24 * 90  # 90 days — long enough a kiosk screen doesn't re-prompt often
 
 # PBKDF2-HMAC-SHA256 with 210k iterations (OWASP's current baseline for that
@@ -190,9 +190,15 @@ def new_token() -> str:
     return secrets.token_urlsafe(32)
 
 
+def session_cookie(conn: HTTPConnection) -> str | None:
+    """The session cookie's value on a request or WebSocket, if any. The
+    cookie's name comes from `settings.session_cookie_name`."""
+    return conn.cookies.get(settings.session_cookie_name)
+
+
 def set_session_cookie(response: Response, session_id: str) -> None:
     response.set_cookie(
-        SESSION_COOKIE_NAME,
+        settings.session_cookie_name,
         session_id,
         max_age=SESSION_COOKIE_MAX_AGE,
         httponly=True,
@@ -203,7 +209,7 @@ def set_session_cookie(response: Response, session_id: str) -> None:
 
 def clear_session_cookie(response: Response) -> None:
     response.delete_cookie(
-        SESSION_COOKIE_NAME,
+        settings.session_cookie_name,
         httponly=True,
         samesite=settings.cookie_samesite,
         secure=settings.cookie_secure,
@@ -211,7 +217,7 @@ def clear_session_cookie(response: Response) -> None:
 
 
 async def get_current_session(request: Request) -> dict[str, Any]:
-    session_id = request.cookies.get(SESSION_COOKIE_NAME)
+    session_id = session_cookie(request)
     session = await asyncio.to_thread(get_session, session_id) if session_id else None
     if session is None or session["expires_at"] < datetime.now(UTC).isoformat():
         raise HTTPException(status_code=401, detail="Not logged in")

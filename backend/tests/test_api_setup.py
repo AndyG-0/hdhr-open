@@ -5,8 +5,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api import setup as setup_api
-from app.auth import SESSION_COOKIE_NAME
 from app.storage import db
+
+# The default name; it must not change, or an upgrade logs everyone out.
+SESSION_COOKIE_NAME = "hdhropen_session"
 
 
 @pytest.fixture
