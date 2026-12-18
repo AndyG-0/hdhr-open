@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import shutil
 import threading
 from datetime import UTC, datetime, timedelta
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from unittest.mock import AsyncMock
 from xml.etree import ElementTree
 
@@ -62,6 +64,12 @@ def test_lineup_and_discover_point_at_the_stand_in():
     assert all(set(t) == {"Resource"} for t in fake_hdhomerun.status())  # idle
 
 
+@pytest.fixture(autouse=True)
+def _short_samples(monkeypatch):
+    """Two-second sample recordings: the real lengths cost seconds of ffmpeg per seed run."""
+    monkeypatch.setattr(seed, "SAMPLE_RECORDINGS", tuple((*r[:-1], 2) for r in seed.SAMPLE_RECORDINGS))
+
+
 @pytest.fixture
 def stand_in(monkeypatch):
     """The stand-in's API on a local port, with the seed pointed at it."""
@@ -113,7 +121,7 @@ async def test_live_without_a_tuner_uses_the_stand_in_and_sets_keys(tmp_db, stan
     assert (ai["api_key"], ai["provider"], ai["enable_recording_tools"]) == ("ai-key", "anthropic", False)
     assert db.get_network_integration("hdhomerun")["settings"]["tuner_host"] == "127.0.0.1"
     assert "guide: XMLTV loaded" in done
-    assert "poster_backfill_enabled" not in db.get_app_settings()  # live keeps the app's defaults
+    assert "poster_backfill_enabled" not in db.get_app_settings()  # live keeps the app's default (on)
     assert not any("tmdb-key" in line or "ai-key" in line for line in done)
 
 
@@ -198,3 +206,70 @@ def test_live_names_match_the_preview_contract():
     contract = tomllib.loads((Path(__file__).resolve().parents[2] / ".preview" / "preview.toml").read_text())
     assert tuple(contract["secrets"]["backend"]) == seed.LIVE_NAMES
     assert f"PIN {seed.ADMIN_PIN}" in contract["login"]
+
+
+def test_settings_file_only_names_what_the_app_knows():
+    assert seed.settings_problems() == []
+    bad = """
+[app]
+nope = 1
+[integrations.tmdb]
+api_key = "never in the repo"
+[integrations.hdhomerun]
+not_a_field = 1
+[integrations.made_up]
+x = 1
+"""
+    assert seed.settings_problems(bad) == [
+        "[app] nope: not a Settings key",
+        "[integrations.hdhomerun] not_a_field: no such field",
+        "[integrations.made_up]: no such connection",
+        "[integrations.tmdb] api_key: secret; it comes from the server",
+    ]
+
+
+def test_profile_settings_merge_and_format():
+    app, integrations = seed.profile_settings(
+        "demo",
+        "[app]\na = true\nb = 5\n[integrations.ai]\ntemperature = 0.2\n[demo.app]\na = false\n"
+        "[demo.integrations.ai]\nmodel = 'm'\n[live.app]\nc = 'x'\n",
+    )
+    assert app == {"a": "false", "b": "5"}
+    assert integrations == {"ai": {"temperature": 0.2, "model": "m"}}
+
+
+async def test_more_server_keys_and_discovery_on(tmp_db, stand_in, tmp_path, monkeypatch):
+    monkeypatch.setattr(xmltv_guide, "resolve_poster_backfill_enabled", lambda: False)
+    for name, value in {
+        "HDHR_DVR_HOST": "192.0.2.30",
+        "THESPORTSDB_API_KEY": "sportsdb-key-x",
+        "SD_USERNAME": "sd-user-x",
+        "SD_PASSWORD": "sd-pass-x",
+    }.items():
+        (tmp_path / name).write_text(value)
+    done = await seed.seed("live", tmp_path)
+
+    assert db.get_network_integration("hdhomerun")["settings"]["dvr_host"] == "192.0.2.30"
+    assert db.get_network_integration("thesportsdb")["settings"]["api_key"] == "sportsdb-key-x"
+    sd = db.get_network_integration("schedules_direct")["settings"]
+    assert (sd["username"], sd["password"]) == ("sd-user-x", "sd-pass-x")
+    assert db.get_app_settings()["discovery_enabled"] == "true"
+    assert "schedules_direct: password, username set" in done
+    assert not any(v in line for v in ("192.0.2.30", "sportsdb-key-x", "sd-user-x", "sd-pass-x") for line in done)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+async def test_sample_recordings_are_made_once_and_stay_deleted(tmp_db, stand_in, tmp_path):
+    secrets = tmp_path / "secrets"
+    secrets.mkdir()
+    await seed.seed("demo", secrets)
+    recs = {r["id"]: r for r in db.list_completed_recordings()}
+    assert set(recs) == {r[0] for r in seed.SAMPLE_RECORDINGS}
+    one = recs["preview-sample-2"]
+    assert one["video_codec"] == "mpeg2video" and 1 <= one["duration_seconds"] <= 3
+    assert Path(one["file_path"]).stat().st_size == one["file_size_bytes"] > 0
+
+    db.delete_recording("preview-sample-2")  # the user deletes one in the app
+    done = await seed.seed("demo", secrets)
+    assert "preview-sample-2" not in {r["id"] for r in db.list_completed_recordings()}
+    assert "sample recordings: already there" in done

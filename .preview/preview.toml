@@ -13,11 +13,14 @@ seed = "backend: uv run --no-sync python -m app.preview.seed"
 login = "Preview Admin, PIN 1234"
 
 # Live profile only: preview-only values the server provides, as files in the backend's /run/secrets/. All optional.
-# HDHR_TUNER_HOST is the real tuner's address (without it, the stand-in tuner); XMLTV_URL a guide feed (without it,
-# the stand-in's generated guide, or none with a real tuner); AI_PROVIDER and AI_MODEL go with AI_API_KEY. Use keys
+# HDHR_TUNER_HOST is the real tuner's address (without it, the stand-in tuner) and HDHR_DVR_HOST its DVR engine's;
+# XMLTV_URL a guide feed (without it, the stand-in's generated guide, or none with a real tuner); SD_USERNAME and
+# SD_PASSWORD are Schedules Direct; AI_PROVIDER and AI_MODEL go with AI_API_KEY. Non-secret settings are in
+# backend/app/preview/settings.toml. Use keys
 # made for previews: a separate TMDB key, an AI key with a small spending limit. Keep in step with seed.LIVE_NAMES.
 [secrets]
-backend = ["HDHR_TUNER_HOST", "XMLTV_URL", "TMDB_API_KEY", "AI_API_KEY", "AI_PROVIDER", "AI_MODEL"]
+backend = ["HDHR_TUNER_HOST", "HDHR_DVR_HOST", "XMLTV_URL", "TMDB_API_KEY", "THESPORTSDB_API_KEY", "SD_USERNAME",
+           "SD_PASSWORD", "AI_API_KEY", "AI_PROVIDER", "AI_MODEL"]
 
 [expose.frontend]
 port = 3000

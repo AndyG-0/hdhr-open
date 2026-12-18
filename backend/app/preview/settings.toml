@@ -1,0 +1,33 @@
+# What a preview copy of the app starts with, applied by app/preview/seed.py. Nothing secret here: this repo is
+# public. Keys, passwords and LAN addresses come from the preview server (/run/secrets/, see seed.LIVE_NAMES).
+#
+# [app] holds Settings values (app.config.APP_SETTINGS_KEYS); [integrations.<kind>] the non-secret fields of a
+# connection (app.api.network_settings.KNOWN_INTEGRATION_TYPES). [demo.*] and [live.*] add to or override them for
+# one profile. A value changed by hand in a running preview is kept the next time the seed runs.
+# tests/test_preview.py checks every name here against the app.
+
+[app]
+discovery_enabled = true
+# timezone = "America/Phoenix"          # .preview/compose.yaml sets TIMEZONE already
+# guide_provider_priority = "xmltv,schedules_direct,hdhomerun_cloud"
+# dvr_server_priority = "builtin,hdhomerun"
+# comskip_mode = "all"
+# commercial_cut_mode = "none"
+# sports_extension_enabled = false
+# sports_autorecord_enabled = false
+# hdhomerun_free_series_workaround_enabled = false
+# default_start_padding_seconds = 0
+# default_end_padding_seconds = 0
+
+[integrations.hdhomerun]
+# dvr_port = 50000
+
+[integrations.ai]
+# temperature = 0.7
+
+# Demo: made-up titles, so there's nothing to look up online, and every demo looks the same.
+[demo.app]
+poster_backfill_enabled = false
+sports_autorecord_enabled = false
+
+[live.app]

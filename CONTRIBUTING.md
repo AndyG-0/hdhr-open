@@ -58,8 +58,12 @@ A preview opens already set up, by `backend/app/preview/seed.py`:
 - **demo**: a "Preview Admin" profile with PIN `1234`, a stand-in tuner (`backend/app/preview/fake_hdhomerun.py`:
   five made-up channels, test-pattern streams, two "tuners") and a generated guide around the current time.
   Nothing online is looked up.
-- **live**: the same admin, plus a real tuner, a guide feed and preview-only TMDB and AI keys, when the server
-  provides them.
+- **live**: the same admin, plus a real tuner and DVR, a guide feed and preview-only keys (TMDB, TheSportsDB,
+  Schedules Direct, AI), when the server provides them.
+
+Both start with the settings in `backend/app/preview/settings.toml` (Discovery on, for example) and three short
+sample recordings (generated test patterns). Edit that file to change what every preview starts with; it holds
+nothing secret, and a test checks every name in it against the app.
 
 The seed runs again when the server's keys change, and never overwrites a setting changed by hand in the app: it
 only touches settings still at their default or still holding what it wrote last time (`preview-seed.json` next to
