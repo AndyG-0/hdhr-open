@@ -50,6 +50,29 @@ bash scripts/test-app.sh ios
 bash scripts/test-app.sh tv
 ```
 
+## Preview copies
+
+`.preview/` describes how a PR is started as a throwaway copy for review (the maintainer's homelab runs these).
+A preview opens already set up, by `backend/app/preview/seed.py`:
+
+- **demo**: a "Preview Admin" profile with PIN `1234`, a stand-in tuner (`backend/app/preview/fake_hdhomerun.py`:
+  five made-up channels, test-pattern streams, two "tuners") and a generated guide around the current time.
+  Nothing online is looked up.
+- **live**: the same admin, plus a real tuner and preview-only TMDB and AI keys, when the server provides them.
+
+To try the demo locally without Docker, use a scratch database (the seed replaces the tuner settings):
+
+```sh
+cd backend
+export DB_PATH=/tmp/hdhr-preview.db SECRET_KEY_PATH=/tmp/hdhr-preview.key FAKE_HDHOMERUN_HOST=127.0.0.1
+uv run python -m app.preview.fake_hdhomerun &            # stand-in tuner: ports 8080 and 5004
+uv run uvicorn app.main:app --port 8100 &                 # or ./dev.sh, with the same DB_PATH
+PREVIEW_PROFILE=demo uv run python -m app.preview.seed    # once the backend is up
+```
+
+The seed refuses to run without `PREVIEW_PROFILE`, so it can't touch a real install. When setup changes (a new
+setting, a new first-run step), update the seed too, so previews keep opening ready to use.
+
 ## Opening a PR
 
 - `main` is protected: PRs require passing status checks before merging.

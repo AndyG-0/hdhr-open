@@ -1,7 +1,9 @@
 # Preview stack for claude-queue: same images as docker-compose.yml, minus everything a throwaway review copy must
 # not have. No published ports (the runner publishes the [expose.*] ports in preview.toml), no host paths (named
 # volumes only, deleted on teardown), no devices or GPU, and no backend/.env (settings come from defaults and the
-# environment below). The runner sets PREVIEW_ID and PREVIEW_URL_<SERVICE>; no other variables are allowed.
+# environment below). The runner sets PREVIEW_ID, PREVIEW_PROFILE (demo or live) and PREVIEW_URL_<SERVICE>; no other
+# variables are allowed. The seed (preview.toml) then sets the app up: see backend/app/preview/seed.py. In the live
+# profile, the backend also gets the preview-only values listed in preview.toml [secrets] as files in /run/secrets/.
 # Keep it in step with docker-compose.yml when the services, their env vars or their health checks change.
 x-podman:
   in_pod: false
@@ -23,6 +25,7 @@ services:
       # Previews share the server's host with each other and the edge copy; browsers scope cookies by host, not
       # port, so each preview needs its own session cookie name or logging in to one logs you out of the rest.
       - SESSION_COOKIE_NAME=hdhropen_session_${PREVIEW_ID}
+      - PREVIEW_PROFILE=${PREVIEW_PROFILE}
     volumes:
       - backend-storage:/app/data
     healthcheck:
@@ -31,6 +34,24 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+    depends_on:
+      fake-hdhomerun:
+        condition: service_started
+
+  # A stand-in tuner and guide feed (backend/app/preview/fake_hdhomerun.py), built from the same image as the
+  # backend, so it costs no extra build. The demo profile always uses it; live uses it when the server provides no
+  # HDHR_TUNER_HOST. Not published: only the backend talks to it, by this service name.
+  fake-hdhomerun:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    command: ["uv", "run", "--no-sync", "python", "-m", "app.preview.fake_hdhomerun"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/discover.json')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   frontend:
     build:
