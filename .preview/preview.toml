@@ -6,16 +6,18 @@
 entry = "frontend"
 startup_timeout_s = 420        # first build on an N100 includes uv sync and the SvelteKit build
 
-# Run once per fresh data volume, after every health check passes: the admin, the tuner, channels and the guide,
-# for the profile in PREVIEW_PROFILE (backend/app/preview/seed.py). Keep `login` in step with seed.ADMIN_PIN.
+# Runs after every health check passes, on fresh data and again when the server's keys change: the admin, the tuner,
+# channels and the guide, for the profile in PREVIEW_PROFILE (backend/app/preview/seed.py). It never overwrites a
+# setting changed in the app. Keep `login` in step with seed.ADMIN_PIN.
 seed = "backend: uv run --no-sync python -m app.preview.seed"
 login = "Preview Admin, PIN 1234"
 
 # Live profile only: preview-only values the server provides, as files in the backend's /run/secrets/. All optional.
-# HDHR_TUNER_HOST is the real tuner's address (without it, the stand-in tuner); AI_PROVIDER and AI_MODEL go with
-# AI_API_KEY. Use keys made for previews: a separate TMDB key, an AI key with a small spending limit.
+# HDHR_TUNER_HOST is the real tuner's address (without it, the stand-in tuner); XMLTV_URL a guide feed (without it,
+# the stand-in's generated guide, or none with a real tuner); AI_PROVIDER and AI_MODEL go with AI_API_KEY. Use keys
+# made for previews: a separate TMDB key, an AI key with a small spending limit. Keep in step with seed.LIVE_NAMES.
 [secrets]
-backend = ["HDHR_TUNER_HOST", "TMDB_API_KEY", "AI_API_KEY", "AI_PROVIDER", "AI_MODEL"]
+backend = ["HDHR_TUNER_HOST", "XMLTV_URL", "TMDB_API_KEY", "AI_API_KEY", "AI_PROVIDER", "AI_MODEL"]
 
 [expose.frontend]
 port = 3000

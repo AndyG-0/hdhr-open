@@ -86,7 +86,7 @@ async def test_demo_seed_sets_up_admin_tuner_channels_and_guide(tmp_db, stand_in
     assert db.get_xmltv_guide_stats()  # the guide loaded
     assert db.get_app_settings()["poster_backfill_enabled"] == "false"
     assert db.get_network_integration("tmdb") is None and db.get_network_integration("ai") is None
-    assert "guide: generated XMLTV loaded" in done
+    assert "guide: XMLTV loaded" in done
 
     # again: nothing duplicated
     await seed.seed("demo", tmp_path)
@@ -112,7 +112,7 @@ async def test_live_without_a_tuner_uses_the_stand_in_and_sets_keys(tmp_db, stan
     ai = db.get_network_integration("ai")["settings"]
     assert (ai["api_key"], ai["provider"], ai["enable_recording_tools"]) == ("ai-key", "anthropic", False)
     assert db.get_network_integration("hdhomerun")["settings"]["tuner_host"] == "127.0.0.1"
-    assert "guide: generated XMLTV loaded" in done
+    assert "guide: XMLTV loaded" in done
     assert "poster_backfill_enabled" not in db.get_app_settings()  # live keeps the app's defaults
     assert not any("tmdb-key" in line or "ai-key" in line for line in done)
 
@@ -137,3 +137,64 @@ def test_main_refuses_outside_a_preview(monkeypatch, capsys):
     monkeypatch.delenv("PREVIEW_PROFILE", raising=False)
     assert seed.main() == 2
     assert "only runs in a preview stack" in capsys.readouterr().err
+
+
+async def test_rerun_keeps_settings_changed_in_the_app_and_applies_rotated_keys(
+    tmp_db, stand_in, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(xmltv_guide, "resolve_poster_backfill_enabled", lambda: False)
+    (tmp_path / "TMDB_API_KEY").write_text("key-one")
+    (tmp_path / "AI_API_KEY").write_text("ai-one")
+    await seed.seed("live", tmp_path)
+
+    # by hand, in the app: a different guide feed and AI model
+    db.update_network_integration("xmltv", "XMLTV", {"url": "http://feeds.example/guide.xml"})
+    db.update_network_integration("ai", "AI Assistant", {"model": "picked-in-the-app"})
+    # on the server: the TMDB key is rotated
+    (tmp_path / "TMDB_API_KEY").write_text("key-two")
+    monkeypatch.setattr(xmltv_guide, "reload_xmltv_guide", AsyncMock(return_value={}))  # the hand-set feed isn't real
+    done = await seed.seed("live", tmp_path)
+
+    assert db.get_network_integration("tmdb")["settings"]["api_key"] == "key-two"
+    assert db.get_network_integration("xmltv")["settings"]["url"] == "http://feeds.example/guide.xml"
+    assert db.get_network_integration("ai")["settings"]["model"] == "picked-in-the-app"
+    assert any(line == "kept, changed in the app: xmltv.url" for line in done), done
+    memory = (tmp_db.parent / "preview-seed.json").read_text()
+    assert "key-two" not in memory and "ai-one" not in memory  # fingerprints only
+
+
+async def test_live_guide_feed_from_the_server_with_a_real_tuner(tmp_db, tmp_path, monkeypatch):
+    (tmp_path / "HDHR_TUNER_HOST").write_text("192.0.2.10")
+    (tmp_path / "XMLTV_URL").write_text("http://192.0.2.20:9999/guide.xml\n")
+    monkeypatch.setattr(hdhomerun_client, "fetch_lineup", AsyncMock(return_value=fake_hdhomerun.lineup()[:0]))
+    reload = AsyncMock(side_effect=xmltv_guide.XMLTVError("Could not fetch"))
+    monkeypatch.setattr(xmltv_guide, "reload_xmltv_guide", reload)
+    done = await seed.seed("live", tmp_path)
+
+    assert db.get_network_integration("xmltv")["settings"]["url"] == "http://192.0.2.20:9999/guide.xml"
+    reload.assert_awaited_once()
+    assert "guide feed: XMLTV_URL" in done
+    assert any(line.startswith("guide: XMLTV feed not loaded") for line in done), done
+    assert not any("192.0.2" in line for line in done)
+
+
+async def test_removing_the_tuner_key_goes_back_to_the_stand_in(tmp_db, stand_in, tmp_path, monkeypatch):
+    (tmp_path / "HDHR_TUNER_HOST").write_text("192.0.2.10")
+    real_fetch = hdhomerun_client.fetch_lineup
+    monkeypatch.setattr(hdhomerun_client, "fetch_lineup", AsyncMock(side_effect=HDHomeRunError("unreachable")))
+    await seed.seed("live", tmp_path)
+    (tmp_path / "HDHR_TUNER_HOST").unlink()
+    monkeypatch.setattr(hdhomerun_client, "fetch_lineup", real_fetch)
+    monkeypatch.setattr(xmltv_guide, "resolve_poster_backfill_enabled", lambda: False)
+    await seed.seed("live", tmp_path)
+    assert db.get_network_integration("hdhomerun")["settings"]["tuner_host"] == "127.0.0.1"
+    assert db.get_network_integration("xmltv")["settings"]["url"].endswith("/xmltv.xml")
+
+
+def test_live_names_match_the_preview_contract():
+    import tomllib
+    from pathlib import Path
+
+    contract = tomllib.loads((Path(__file__).resolve().parents[2] / ".preview" / "preview.toml").read_text())
+    assert tuple(contract["secrets"]["backend"]) == seed.LIVE_NAMES
+    assert f"PIN {seed.ADMIN_PIN}" in contract["login"]
