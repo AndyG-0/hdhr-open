@@ -273,3 +273,10 @@ async def test_sample_recordings_are_made_once_and_stay_deleted(tmp_db, stand_in
     done = await seed.seed("demo", secrets)
     assert "preview-sample-2" not in {r["id"] for r in db.list_completed_recordings()}
     assert "sample recordings: already there" in done
+
+
+async def test_no_ffmpeg_means_no_samples_but_the_rest_works(tmp_db, stand_in, tmp_path, monkeypatch):
+    monkeypatch.setattr(seed.shutil, "which", lambda name: None)
+    done = await seed.seed("demo", tmp_path)
+    assert db.list_completed_recordings() == []
+    assert "guide: XMLTV loaded" in done

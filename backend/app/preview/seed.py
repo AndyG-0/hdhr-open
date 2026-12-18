@@ -24,6 +24,7 @@ import asyncio
 import hashlib
 import json
 import os
+import shutil
 import sys
 import tomllib
 import uuid
@@ -185,6 +186,8 @@ async def add_sample_recordings(owned: Owned) -> int:
     """Create the sample recordings that don't exist yet: an ffmpeg test pattern of the listed length, probed like a
     real capture. One the user deleted in the app stays deleted. Returns how many were made."""
     made = 0
+    if not shutil.which("ffmpeg"):  # the backend image has it; a bare checkout may not
+        return 0
     folder = config.RECORDINGS_DIR / "preview-samples"
     for rec_id, title, episode, season, number, channel, category, seconds in SAMPLE_RECORDINGS:
         key = f"recording.{rec_id}"
