@@ -11,7 +11,6 @@ from pydantic import BaseModel, Field, StringConstraints
 from app.auth import (
     PIN_OR_CLEAR_PATTERN,
     PIN_PATTERN,
-    SESSION_COOKIE_NAME,
     caller_credentials,
     claim_signup,
     clear_session_cookie,
@@ -23,6 +22,7 @@ from app.auth import (
     pin_fields,
     record_failed_login,
     record_successful_login,
+    session_cookie,
     session_expiry,
     set_session_cookie,
     verify_pin,
@@ -191,7 +191,7 @@ async def logout(request: Request, response: Response):
     # Reads the cookie directly (rather than depending on get_current_user)
     # so logging out an already-expired/invalid session still clears the
     # cookie instead of 401ing.
-    session_id = request.cookies.get(SESSION_COOKIE_NAME)
+    session_id = session_cookie(request)
     if session_id:
         await asyncio.to_thread(delete_session, session_id)
     clear_session_cookie(response)

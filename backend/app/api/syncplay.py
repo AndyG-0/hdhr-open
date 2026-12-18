@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
 from pydantic import BaseModel, Field, ValidationError
 
 from app.async_utils import run_in_background
-from app.auth import SESSION_COOKIE_NAME, get_auth_token_by_hash, get_current_user, get_session, get_user, hash_token
+from app.auth import get_auth_token_by_hash, get_current_user, get_session, get_user, hash_token, session_cookie
 
 logger = logging.getLogger(__name__)
 
@@ -361,7 +361,7 @@ async def _resolve_ws_identity(websocket: WebSocket, token: str | None = None) -
                 return user["id"], user.get("name", "Viewer"), user.get("avatar")
 
     # 3. Session cookie
-    session_id = websocket.cookies.get(SESSION_COOKIE_NAME)
+    session_id = session_cookie(websocket)
     if session_id:
         session = await asyncio.to_thread(get_session, session_id)
         if session:

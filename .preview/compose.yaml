@@ -20,6 +20,9 @@ services:
       - LOG_DIR=/app/data/logs
       - TIMEZONE=America/Phoenix
       - CORS_ORIGIN=${PREVIEW_URL_FRONTEND}
+      # Previews share the server's host with each other and the edge copy; browsers scope cookies by host, not
+      # port, so each preview needs its own session cookie name or logging in to one logs you out of the rest.
+      - SESSION_COOKIE_NAME=hdhropen_session_${PREVIEW_ID}
     volumes:
       - backend-storage:/app/data
     healthcheck:

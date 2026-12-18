@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
@@ -77,6 +78,11 @@ class Settings(BaseSettings):
     # requires real TLS — override both once a reverse proxy terminates it.
     cookie_secure: bool = False
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    # Name of the login session cookie. Browsers scope cookies by host, not
+    # port, so several copies of the app on one host (e.g. per-PR previews
+    # next to an edge copy) need distinct names or logging in to one logs you
+    # out of the others. Restricted to cookie-token-safe characters.
+    session_cookie_name: str = Field(default="hdhropen_session", pattern=r"^[A-Za-z0-9_.-]+$")
 
     # Root logger level (standard `logging` names: "DEBUG", "INFO", "WARNING",
     # "ERROR"). See app/logging_config.py.

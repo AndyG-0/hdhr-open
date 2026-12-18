@@ -59,7 +59,7 @@ async def test_get_current_session_raises_401_for_an_expired_session(tmp_db):
     db.create_session("sess1", "alice", "2020-01-01T00:00:00Z", expired)
 
     with pytest.raises(HTTPException) as exc_info:
-        await auth.get_current_session(_FakeRequest({auth.SESSION_COOKIE_NAME: "sess1"}))
+        await auth.get_current_session(_FakeRequest({auth.settings.session_cookie_name: "sess1"}))
     assert exc_info.value.status_code == 401
 
 
@@ -67,7 +67,7 @@ async def test_get_current_session_returns_the_session_when_valid(tmp_db):
     db.create_user("alice", "Alice", None, None, None, None, "2020-01-01T00:00:00Z")
     db.create_session("sess1", "alice", "2020-01-01T00:00:00Z", auth.session_expiry())
 
-    session = await auth.get_current_session(_FakeRequest({auth.SESSION_COOKIE_NAME: "sess1"}))
+    session = await auth.get_current_session(_FakeRequest({auth.settings.session_cookie_name: "sess1"}))
 
     assert session["id"] == auth.hash_token("sess1")
     assert session["user_id"] == "alice"
@@ -77,7 +77,7 @@ async def test_get_current_user_resolves_from_a_valid_session(tmp_db):
     db.create_user("alice", "Alice", None, None, None, None, "2020-01-01T00:00:00Z")
     db.create_session("sess1", "alice", "2020-01-01T00:00:00Z", auth.session_expiry())
 
-    user = await auth.get_current_user(_FakeRequest({auth.SESSION_COOKIE_NAME: "sess1"}))
+    user = await auth.get_current_user(_FakeRequest({auth.settings.session_cookie_name: "sess1"}))
 
     assert user["id"] == "alice"
 
@@ -88,7 +88,7 @@ async def test_get_current_user_raises_401_when_the_user_row_is_gone(tmp_db):
     db.delete_user("alice")
 
     with pytest.raises(HTTPException) as exc_info:
-        await auth.get_current_user(_FakeRequest({auth.SESSION_COOKIE_NAME: "sess1"}))
+        await auth.get_current_user(_FakeRequest({auth.settings.session_cookie_name: "sess1"}))
     assert exc_info.value.status_code == 401
 
 
@@ -228,7 +228,7 @@ async def test_get_current_user_rate_limit_is_scoped_per_ip(tmp_db):
 async def test_get_current_user_success_does_not_count_as_a_failure(tmp_db):
     db.create_user("alice", "Alice", None, None, None, None, "2020-01-01T00:00:00Z")
     db.create_session("sess1", "alice", "2020-01-01T00:00:00Z", auth.session_expiry())
-    good_request = _FakeRequest({auth.SESSION_COOKIE_NAME: "sess1"}, client_ip="10.0.0.9")
+    good_request = _FakeRequest({auth.settings.session_cookie_name: "sess1"}, client_ip="10.0.0.9")
 
     for _ in range(auth._IP_MAX_FAILED_ATTEMPTS * 2):
         user = await auth.get_current_user(good_request)
