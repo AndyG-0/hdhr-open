@@ -68,5 +68,15 @@ services:
       retries: 3
       start_period: 10s
 
+  # Browser smoke tests (e2e/). Only `compose run` starts this service: claude-queue runs it once after the seed on the
+  # demo profile (preview.toml `e2e`). It reaches the app the way a browser does, at the published URLs.
+  e2e:
+    build:
+      context: ../e2e
+    profiles: ["e2e"]
+    environment:
+      - BASE_URL=${PREVIEW_URL_FRONTEND}
+      - API_URL=${PREVIEW_URL_BACKEND}
+
 volumes:
   backend-storage:

@@ -82,6 +82,30 @@ PREVIEW_PROFILE=demo uv run python -m app.preview.seed    # once the backend is 
 The seed refuses to run without `PREVIEW_PROFILE`, so it can't touch a real install. When setup changes (a new
 setting, a new first-run step), update the seed too, so previews keep opening ready to use.
 
+### Browser smoke tests (`e2e/`)
+
+After the seed, the maintainer's runner runs `e2e/` (Playwright, Chromium) against **demo** previews only, and shows
+the result on the PR as the `claude-queue/preview-e2e` check. A failure on a bot PR starts a fix-up run.
+
+- **What they cover:** logging in as Preview Admin, the guide's stand-in channels, the sample recordings and their
+  stream, and Discovery.
+- **Keep them independent of state:** a preview keeps its data from one commit to the next, and the tests run after
+  every deploy. So they only read the seeded fixtures, and never depend on counts or a fresh database.
+- **When the seed or the UI they use changes,** update them in the same PR.
+
+To run them against the local demo copy above, with a production build of the frontend:
+
+```sh
+(cd frontend && npm ci && PUBLIC_API_BASE_URL=http://localhost:8100 npm run build \
+  && PORT=3000 PUBLIC_API_BASE_URL=http://localhost:8100 node build/index.js &)
+# start the backend above with CORS_ORIGIN=http://localhost:3000
+cd e2e && npm ci && npx playwright install chromium
+BASE_URL=http://localhost:3000 API_URL=http://localhost:8100 npx playwright test
+```
+
+`CHROMIUM_PATH=/path/to/chrome` uses a Chromium you already have instead. Keep the Playwright version in
+`e2e/package.json` and the image tag in `e2e/Dockerfile` the same.
+
 ## Opening a PR
 
 - `main` is protected: PRs require passing status checks before merging.
