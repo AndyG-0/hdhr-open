@@ -32,7 +32,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app import config, media_probe
-from app.api.network_settings import KNOWN_INTEGRATION_TYPES
+from app.api.network_settings import _UPDATE_MODELS, KNOWN_INTEGRATION_TYPES
 from app.auth import hash_pin
 from app.config import APP_SETTINGS_KEYS
 from app.guide import service, xmltv
@@ -175,7 +175,7 @@ def settings_problems(text: str | None = None) -> list[str]:
                 problems.append(f"[integrations.{kind}]: no such connection")
                 continue
             for field in fields:
-                if field not in KNOWN_INTEGRATION_TYPES[kind]["defaults"]:
+                if field not in _UPDATE_MODELS[kind].model_fields:  # what Settings can save, defaults or not
                     problems.append(f"[integrations.{kind}] {field}: no such field")
                 elif field in NETWORK_INTEGRATION_SECRET_KEYS:
                     problems.append(f"[integrations.{kind}] {field}: secret; it comes from the server")

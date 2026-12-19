@@ -20,6 +20,8 @@ discovery_enabled = true
 # default_end_padding_seconds = 0
 
 [integrations.hdhomerun]
+# Previews get no GPU, so playback transcodes in software on a few capped cores: use the cheapest preset.
+hwaccel = "software_lowpower"
 # dvr_port = 50000
 
 [integrations.ai]
