@@ -6,6 +6,27 @@
 entry = "frontend"
 startup_timeout_s = 420        # first build on an N100 includes uv sync and the SvelteKit build
 
+# Runs after every health check passes, on fresh data and again when the server's keys change: the admin, the tuner,
+# channels and the guide, for the profile in PREVIEW_PROFILE (backend/app/preview/seed.py). It never overwrites a
+# setting changed in the app. Keep `login` in step with seed.ADMIN_PIN.
+seed = "backend: uv run --no-sync python -m app.preview.seed"
+login = "Preview Admin, PIN 1234"
+
+# Browser smoke tests (e2e/), run by claude-queue after the seed on the demo profile only. A failure shows on the PR as
+# the claude-queue/preview-e2e check.
+e2e = "e2e: npx playwright test"
+e2e_timeout_s = 600
+
+# Live profile only: preview-only values the server provides, as files in the backend's /run/secrets/. All optional.
+# HDHR_TUNER_HOST is the real tuner's address (without it, the stand-in tuner) and HDHR_DVR_HOST its DVR engine's;
+# XMLTV_URL a guide feed (without it, the stand-in's generated guide, or none with a real tuner); SD_USERNAME and
+# SD_PASSWORD are Schedules Direct; AI_PROVIDER and AI_MODEL go with AI_API_KEY. Non-secret settings are in
+# backend/app/preview/settings.toml. Use keys
+# made for previews: a separate TMDB key, an AI key with a small spending limit. Keep in step with seed.LIVE_NAMES.
+[secrets]
+backend = ["HDHR_TUNER_HOST", "HDHR_DVR_HOST", "XMLTV_URL", "TMDB_API_KEY", "THESPORTSDB_API_KEY", "SD_USERNAME",
+           "SD_PASSWORD", "AI_API_KEY", "AI_PROVIDER", "AI_MODEL"]
+
 [expose.frontend]
 port = 3000
 health_path = "/"
