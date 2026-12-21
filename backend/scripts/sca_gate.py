@@ -52,9 +52,7 @@ def load_exceptions() -> list[dict]:
         raise RuntimeError(f"{EXCEPTIONS_PATH} must be a JSON array of exception entries.")
     for entry in parsed:
         if not entry.get("id") or not entry.get("reason"):
-            raise RuntimeError(
-                f"{EXCEPTIONS_PATH} has an entry missing a required 'id' or 'reason' field: {entry}"
-            )
+            raise RuntimeError(f"{EXCEPTIONS_PATH} has an entry missing a required 'id' or 'reason' field: {entry}")
     return parsed
 
 
@@ -170,9 +168,7 @@ def main() -> int:
             fixes = ", ".join(e["fix_versions"])
             print(f"  - {e['package']}=={e['version']} [{e['id']}] -> fix: upgrade to {fixes}")
 
-    print(
-        f"\nREPORT ONLY (no safe fix without forcing a child dependency) — {len(report_only)} finding(s)"
-    )
+    print(f"\nREPORT ONLY (no safe fix without forcing a child dependency) — {len(report_only)} finding(s)")
     if not report_only:
         print("  (none)")
     else:
