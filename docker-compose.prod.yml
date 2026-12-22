@@ -7,12 +7,14 @@
 x-podman:
   in_pod: false
 
-# HDHROPEN_VERSION is the supported way to pin or roll back the deployed
-# version (e.g. `HDHROPEN_VERSION=0.7.0 docker compose -f docker-compose.prod.yml up -d`).
-# Both image: lines below default to `latest`, and pull_policy: always means
-# a plain `up -d` re-pulls and switches to whatever `latest` currently
-# points at — set HDHROPEN_VERSION in a .env file next to this compose file
-# (or on the command line) to stay on a known-good tag instead.
+# HDHROPEN_VERSION picks the release channel or pins a version (see
+# docs/updating.md#release-channels): `latest` or `stable` follows releases,
+# `edge` follows every change merged to main, and a version such as `0.16.0`
+# stays on that release (e.g. `HDHROPEN_VERSION=0.16.0 docker compose -f
+# docker-compose.prod.yml up -d`). Both image: lines below default to
+# `latest`, and pull_policy: always means a plain `up -d` re-pulls and
+# switches to whatever that tag currently points at — set HDHROPEN_VERSION in
+# a .env file next to this compose file (or on the command line) to choose.
 services:
   backend:
     image: ghcr.io/andyg-0/hdhropen-backend:${HDHROPEN_VERSION:-latest}

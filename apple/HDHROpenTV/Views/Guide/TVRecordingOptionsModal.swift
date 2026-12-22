@@ -314,7 +314,13 @@ public struct TVRecordingOptionsModal: View {
                         VStack(alignment: .leading, spacing: 10) {
                             sectionLabel("Padding")
                             stepperRow("Start", value: $startPaddingMinutes, range: 0...60)
+                                .task { await recordingsViewModel.loadPaddingDefaults() }
                             stepperRow("End", value: $endPaddingMinutes, range: 0...60)
+                            if existingRule == nil, let hint = recordingsViewModel.paddingDefaults?.newRuleHint {
+                                Text(hint)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
                         }
 
                         if showSeriesFields {

@@ -20,6 +20,36 @@ final class RecordingsViewModelTests: XCTestCase {
         await vm.loadRecordings()
     }
 
+    // MARK: - Padding defaults
+
+    func testLoadPaddingDefaultsDecodesServerValues() async {
+        MockURLProtocol.handlers["/api/dvr/recording-rules/defaults"] = (
+            Data(#"{"start_padding_seconds": 30, "end_padding_seconds": 120}"#.utf8), 200
+        )
+        let vm = RecordingsViewModel(apiClient: makeMockedAPIClient())
+
+        await vm.loadPaddingDefaults()
+
+        XCTAssertEqual(vm.paddingDefaults, RecordingRuleDefaults(startPaddingSeconds: 30, endPaddingSeconds: 120))
+        XCTAssertEqual(vm.paddingDefaults?.newRuleHint, "Left at 0, the server default applies: 30s early, 2 min late.")
+    }
+
+    func testLoadPaddingDefaultsFailureLeavesNil() async {
+        MockURLProtocol.handlers["/api/dvr/recording-rules/defaults"] = (Data("{}".utf8), 500)
+        let vm = RecordingsViewModel(apiClient: makeMockedAPIClient())
+
+        await vm.loadPaddingDefaults()
+
+        XCTAssertNil(vm.paddingDefaults)
+    }
+
+    func testFormatPaddingSeconds() {
+        XCTAssertEqual(RecordingRuleDefaults.format(seconds: 0), "0s")
+        XCTAssertEqual(RecordingRuleDefaults.format(seconds: 45), "45s")
+        XCTAssertEqual(RecordingRuleDefaults.format(seconds: 120), "2 min")
+        XCTAssertEqual(RecordingRuleDefaults.format(seconds: 90), "1 min 30s")
+    }
+
     // MARK: - Filter branches
 
     func testFilteredRecordingsAllReturnsEverything() async {

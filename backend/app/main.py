@@ -35,6 +35,7 @@ from app.dvr.builtin import comskip as comskip_sweep
 from app.dvr.builtin import engine as dvr_engine
 from app.dvr.builtin import sports_autorecord, sports_extension
 from app.dvr.builtin.capture import CAPTION_EXTRACTION_JOB_ID
+from app.dvr.media import commercial_cut, original_retention
 from app.dvr.media import trim as recording_trim
 from app.guide import cleanup as guide_cleanup
 from app.guide import schedules_direct as schedules_direct_guide
@@ -80,6 +81,11 @@ async def lifespan(app: FastAPI):
         name="Trim recording",
         description="Cuts the ends off a recording, when asked to.",
     )
+    jobs.register_event_job(
+        job_id=commercial_cut.JOB_ID,
+        name="Remove commercials",
+        description="Cuts the commercials comskip found out of a recording, when asked to or set to.",
+    )
     await recording_trim.recover_on_startup()
     hdhomerun_guide.register(scheduler)
     xmltv_guide.register(scheduler)
@@ -90,6 +96,7 @@ async def lifespan(app: FastAPI):
     sports_autorecord.register(scheduler)
     hdhomerun_series_watch.register(scheduler)
     comskip_sweep.register(scheduler)
+    original_retention.register(scheduler)
     league_logos.register(scheduler)
     await hls_streaming.sweep_session_dir_on_startup()
     hls_streaming.register(scheduler)

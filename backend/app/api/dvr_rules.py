@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Response
 
 from app.async_utils import run_in_background
-from app.config import resolve_dvr_server_priority
+from app.config import resolve_default_padding_seconds, resolve_dvr_server_priority
 from app.dvr import rule_engine
 from app.dvr.builtin import rule_source
 from app.dvr.builtin.rule_expander import expand_rules, remove_rule, update_rule
@@ -79,6 +79,7 @@ async def _move_watch_to_builtin(rule: dict[str, Any], payload: RecordingRuleUpd
         title_match_mode=merged("title_match_mode", None),
         keyword_query=merged("keyword_query", None),
         comskip_override=merged("comskip_override", rule.get("comskip_override")),
+        commercial_cut_override=merged("commercial_cut_override", rule.get("commercial_cut_override")),
     )
     await _remove_local_rule(rule)
 
@@ -134,6 +135,7 @@ def _format_local_rule(
         "TitleMatchMode": rule.get("title_match_mode") or "exact",
         "KeywordQuery": rule.get("keyword_query"),
         "ComskipOverride": rule.get("comskip_override") or "default",
+        "CommercialCutOverride": rule.get("commercial_cut_override") or "default",
         "FallbackReason": rule.get("fallback_reason"),
         "fallback_reason": rule.get("fallback_reason"),
         "Provider": rule.get("provider") or "builtin",
@@ -183,12 +185,35 @@ async def list_recording_rules():
     return results
 
 
+def _with_default_padding(payload: RecordingRuleCreateRequest) -> RecordingRuleCreateRequest:
+    """Fill padding the caller left unset with the household default, so the
+    rule stores the value it was created with (on either engine)."""
+    if payload.start_padding is not None and payload.end_padding is not None:
+        return payload
+    default_start, default_end = resolve_default_padding_seconds()
+    return payload.model_copy(
+        update={
+            "start_padding": default_start if payload.start_padding is None else payload.start_padding,
+            "end_padding": default_end if payload.end_padding is None else payload.end_padding,
+        }
+    )
+
+
+@router.get("/recording-rules/defaults")
+async def recording_rule_defaults():
+    """The padding a new rule gets when it doesn't set its own; readable by
+    every member, unlike /api/settings, so rule dialogs can show it."""
+    start, end = await asyncio.to_thread(resolve_default_padding_seconds)
+    return {"start_padding_seconds": start, "end_padding_seconds": end}
+
+
 @router.post("/recording-rules")
 async def create_recording_rule(
     payload: RecordingRuleCreateRequest,
     response: Response = None,  # type: ignore[assignment]  # FastAPI injects a real Response when
     # routed normally; the default lets app.ai.tools.recording call this directly as a plain function.
 ):
+    payload = await asyncio.to_thread(_with_default_padding, payload)
     settings = await get_hdhomerun_settings_or_empty()
     priority = resolve_dvr_server_priority()
     fallback_reason = await rule_engine.create_rule_with_fallback(payload, settings, priority)
@@ -252,6 +277,11 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
         merged_comskip = (
             payload.comskip_override if "comskip_override" in set_fields else rule.get("comskip_override")
         ) or "default"
+        merged_commercial_cut = (
+            payload.commercial_cut_override
+            if "commercial_cut_override" in set_fields
+            else rule.get("commercial_cut_override")
+        ) or "default"
 
         series_id = await _resolve_hdhomerun_series_id(merged_series_id, merged_channel, merged_date_time, merged_title)
 
@@ -275,6 +305,7 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
                     new_only=1 if merged_recent_only else 0,
                     max_episodes_to_keep=merged_max_episodes,
                     comskip_override=merged_comskip,
+                    commercial_cut_override=merged_commercial_cut,
                 )
                 await _sync_series_watches(changed_watch_id=rule_id)
             else:
@@ -287,6 +318,7 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
                     title=merged_title,
                     max_episodes_to_keep=merged_max_episodes,
                     comskip_override=merged_comskip,
+                    commercial_cut_override=merged_commercial_cut,
                 )
                 await asyncio.to_thread(remove_rule, rule_id)
                 run_in_background(expand_rules())
@@ -348,6 +380,7 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
             title_match_mode=payload.title_match_mode,
             keyword_query=payload.keyword_query,
             comskip_override=payload.comskip_override,
+            commercial_cut_override=payload.commercial_cut_override,
         )
 
         try:
@@ -378,6 +411,8 @@ async def update_recording_rule(rule_id: str, payload: RecordingRuleUpdateReques
             update_fields["keyword_query"] = payload.keyword_query
         if "comskip_override" in set_fields:
             update_fields["comskip_override"] = payload.comskip_override or "default"
+        if "commercial_cut_override" in set_fields:
+            update_fields["commercial_cut_override"] = payload.commercial_cut_override or "default"
         if payload.title is not None:
             update_fields["title"] = payload.title
 

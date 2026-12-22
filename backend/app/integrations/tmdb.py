@@ -226,6 +226,31 @@ async def search_movie_release(title: str) -> str | None:
     return release_date if isinstance(release_date, str) and release_date else None
 
 
+async def search_title_rating(title: str, kind: Kind) -> dict[str, Any] | None:
+    """How well known and how well rated the movie or show titled exactly `title` is.
+
+    One `/search/{kind}` call, matched the same way as posters: `popularity`,
+    `vote_average`, `vote_count`, and for a movie its `release_date`. `None`
+    for no match, no API key or a failed request. Never raises.
+    """
+    if not title or not title.strip():
+        return None
+    api_key = await _get_api_key()
+    if not api_key:
+        return None
+    async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT) as client:
+        best = await _find_best_match(client, kind, title, api_key, require_poster=False)
+    if best is None:
+        return None
+    release_date = best.get("release_date")
+    return {
+        "popularity": float(best.get("popularity") or 0.0),
+        "vote_average": float(best.get("vote_average") or 0.0),
+        "vote_count": int(best.get("vote_count") or 0),
+        "release_date": release_date if isinstance(release_date, str) and release_date else None,
+    }
+
+
 class TMDBError(Exception):
     """Carries a message that is safe to show: no URL, no key."""
 

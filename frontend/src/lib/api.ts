@@ -13,12 +13,24 @@ export interface AppSettings {
 	sports_extension_enabled: boolean;
 	sports_extension_max_minutes: string;
 	comskip_mode: string;
+	commercial_cut_mode: 'none' | 'all' | 'per_rule';
+	commercial_cut_risk_acknowledged: boolean;
+	recording_original_retention_days: string;
 	discovery_enabled: boolean;
 	poster_backfill_enabled: boolean;
 	allow_self_signup: boolean;
 	sports_autorecord_enabled: boolean;
 	sports_autorecord_top25_enabled: boolean;
 	hdhomerun_free_series_workaround_enabled: boolean;
+	default_start_padding_seconds: number;
+	default_end_padding_seconds: number;
+}
+
+// GET /api/dvr/recording-rules/defaults — the padding a new rule gets when
+// it leaves its own unset. Readable by every member.
+export interface RecordingRuleDefaults {
+	start_padding_seconds: number;
+	end_padding_seconds: number;
 }
 
 // GET /api/discovery — see backend/app/api/discovery.py and
@@ -181,6 +193,7 @@ export interface HDHomeRunRecordingRule {
 	TitleMatchMode?: 'exact' | 'contains';
 	KeywordQuery?: string | null;
 	ComskipOverride?: 'default' | 'always' | 'never';
+	CommercialCutOverride?: 'default' | 'always' | 'never';
 	Provider?: 'builtin' | 'hdhomerun' | 'hdhomerun_series_watch';
 	provider?: 'builtin' | 'hdhomerun' | 'hdhomerun_series_watch';
 	FallbackReason?: string | null;
@@ -224,6 +237,7 @@ export interface RecordingRuleOptions {
 	keywordQuery?: string | null;
 	channel?: string | null;
 	comskipOverride?: 'default' | 'always' | 'never';
+	commercialCutOverride?: 'default' | 'always' | 'never';
 }
 
 export interface HDHomeRunFullGuideChannel {
@@ -601,6 +615,13 @@ export interface RecordingTrimStatus {
 	file_size_bytes: number | null;
 	duration_seconds: number | null;
 	suggested_end_seconds: number | null;
+	operation?: 'trim' | 'remove_commercials' | null;
+	/** The commercials found can be removed (no original is kept yet). */
+	has_commercials?: boolean;
+	/** Epoch seconds the kept original is deleted at; null keeps it. */
+	original_kept_until?: number | null;
+	/** 0 keeps originals until they're discarded. */
+	original_retention_days?: number;
 }
 
 export type TestableService = 'tmdb' | 'thesportsdb' | 'espn' | 'xmltv';
@@ -975,7 +996,8 @@ async function streamAIChat(
 export const api = {
 	themes: () => getJSON<{ themes: { id: string; name: string }[]; default: string }>('/api/theme'),
 	settings: () => getJSON<AppSettings>('/api/settings'),
-	updateSettings: (partial: Record<string, string | boolean>) => patchJSON<AppSettings>('/api/settings', partial),
+	updateSettings: (partial: Record<string, string | number | boolean>) =>
+		patchJSON<AppSettings>('/api/settings', partial),
 	hdhomerunTranscodePresets: () => getJSON<HDHomeRunTranscodePreset[]>('/api/streaming/transcode-presets'),
 	// Channel playback_url is a backend-relative proxy path — resolve it
 	// against the API base the same way other stream URLs do.
@@ -1132,6 +1154,7 @@ export const api = {
 		title_match_mode?: 'exact' | 'contains';
 		keyword_query?: string | null;
 		comskip_override?: 'default' | 'always' | 'never';
+		commercial_cut_override?: 'default' | 'always' | 'never';
 	}) => postJSON<HDHomeRunRecordingRule[]>('/api/dvr/recording-rules', rule),
 	updateHDHomeRunRecordingRule: (
 		ruleId: string,
@@ -1148,12 +1171,12 @@ export const api = {
 			title_match_mode?: 'exact' | 'contains';
 			keyword_query?: string | null;
 			comskip_override?: 'default' | 'always' | 'never';
+			commercial_cut_override?: 'default' | 'always' | 'never';
 		},
 	) => putJSON<HDHomeRunRecordingRule[]>(`/api/dvr/recording-rules/${ruleId}`, rule),
 	deleteHDHomeRunRecordingRule: (ruleId: string) =>
 		deleteJSON<HDHomeRunRecordingRule[]>(`/api/dvr/recording-rules/${ruleId}`),
-	findDuplicateRecordings: () =>
-		getJSON<HDHomeRunRecordingDuplicateGroup[]>('/api/dvr/recordings/duplicates'),
+	findDuplicateRecordings: () => getJSON<HDHomeRunRecordingDuplicateGroup[]>('/api/dvr/recordings/duplicates'),
 	bulkDeleteRecordings: (recordingIds: string[]) =>
 		postJSON<BulkDeleteRecordingsResult>('/api/dvr/recordings/bulk-delete', { recording_ids: recordingIds }),
 	setRecordingProtected: (recordingId: string, isProtected: boolean) =>
@@ -1183,6 +1206,7 @@ export const api = {
 	setAiringSkipped: (scheduledId: string, cancelled: boolean) =>
 		patchJSON<ScheduledAiring[]>(`/api/dvr/scheduled/${encodeURIComponent(scheduledId)}`, { cancelled }),
 	listRecordingRules: () => getJSON<HDHomeRunRecordingRule[]>('/api/dvr/recording-rules'),
+	recordingRuleDefaults: () => getJSON<RecordingRuleDefaults>('/api/dvr/recording-rules/defaults'),
 	getTunerStatus: () => getJSON<HDHomeRunTuner[]>('/api/tuner/status'),
 	getTunerInfo: () => getJSON<HDHomeRunTunerInfo>('/api/tuner/info'),
 	terminateTuner: (index: number) =>
@@ -1199,6 +1223,10 @@ export const api = {
 		postJSON<RecordingTrimStatus>(`/api/dvr/recordings/${encodeURIComponent(recordingId)}/trim/restore`),
 	discardRecordingOriginal: (recordingId: string) =>
 		postJSON<RecordingTrimStatus>(`/api/dvr/recordings/${encodeURIComponent(recordingId)}/trim/discard`),
+	removeRecordingCommercials: (recordingId: string) =>
+		postJSON<RecordingTrimStatus>(`/api/dvr/recordings/${encodeURIComponent(recordingId)}/remove-commercials`, {
+			acknowledge_risk: true,
+		}),
 	getServicesHealth: () => getJSON<Record<string, ServiceHealth>>('/api/network-settings/health'),
 	testServiceConnection: (service: TestableService, settings: Record<string, unknown>) =>
 		postJSON<NetworkTestConnectionResult>(`/api/network-settings/${service}/test-connection`, settings),

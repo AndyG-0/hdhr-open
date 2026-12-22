@@ -82,7 +82,8 @@ class StreamEvent:
       (a provider may stream several of these per turn, each keyed by its
       own `ToolCallRequest.id`); `tool_call` is set.
     - "message_end": the model's turn is complete — always the last event
-      of a single `chat_stream` call, exactly once.
+      of a single `chat_stream` call, exactly once. `truncated` is set when
+      the provider stopped at its output-token limit.
     - "error": the provider/network call failed; `text` carries a
       human-readable message. Terminal — no further events follow.
     """
@@ -90,6 +91,7 @@ class StreamEvent:
     type: Literal["token", "tool_call", "message_end", "error"]
     text: str | None = None
     tool_call: ToolCallRequest | None = None
+    truncated: bool = False
 
 
 class BaseAIClient(ABC):

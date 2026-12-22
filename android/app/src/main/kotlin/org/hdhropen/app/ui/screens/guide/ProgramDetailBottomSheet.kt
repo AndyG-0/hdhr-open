@@ -390,7 +390,10 @@ fun ProgramDetailBottomSheet(
     }
 
     if (showOptionsSheet) {
+        val paddingDefaults by guideViewModel.paddingDefaults.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { guideViewModel.loadPaddingDefaults() }
         RecordingOptionsBottomSheet(
+            paddingDefaults = paddingDefaults,
             channel = channel,
             airing = airing,
             channels = channels,

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
@@ -77,6 +78,11 @@ class Settings(BaseSettings):
     # requires real TLS — override both once a reverse proxy terminates it.
     cookie_secure: bool = False
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    # Name of the login session cookie. Browsers scope cookies by host, not
+    # port, so several copies of the app on one host (e.g. per-PR previews
+    # next to an edge copy) need distinct names or logging in to one logs you
+    # out of the others. Restricted to cookie-token-safe characters.
+    session_cookie_name: str = Field(default="hdhropen_session", pattern=r"^[A-Za-z0-9_.-]+$")
 
     # Root logger level (standard `logging` names: "DEBUG", "INFO", "WARNING",
     # "ERROR"). See app/logging_config.py.
@@ -104,6 +110,16 @@ class Settings(BaseSettings):
     # decide). A rule's own override always takes precedence over this value
     # when it is "always"/"never" — see resolve_comskip_mode's callers.
     comskip_mode: str = "all"
+
+    # Permanent commercial removal after comskip (see
+    # app.dvr.media.commercial_cut): "none" (only when asked, per recording),
+    # "all", or "per_rule" (only rules set to "always"). Anything but "none"
+    # needs commercial_cut_risk_acknowledged, since a wrong cut loses part of
+    # the show once the original is gone.
+    commercial_cut_mode: str = "none"
+    commercial_cut_risk_acknowledged: str = "false"
+    # Days the original of a trimmed or cut recording is kept; 0 is forever.
+    recording_original_retention_days: str = "0"
 
     # Household-wide on/off switch for the Discovery tab (see
     # app.dvr.builtin.discovery) - recommends upcoming guide airings based on
@@ -139,6 +155,14 @@ class Settings(BaseSettings):
     # Single recordings and paid accounts are unaffected either way.
     hdhomerun_free_series_workaround_enabled: str = "false"
 
+    # Household-wide default padding, in seconds, for a new recording rule or
+    # one-off recording that doesn't set its own. Applied once, when the rule
+    # is created (see app.api.dvr_rules.create_recording_rule), so changing
+    # it later never shifts rules that already exist. 0/0 keeps recordings
+    # exactly on the guide's times.
+    default_start_padding_seconds: str = "0"
+    default_end_padding_seconds: str = "0"
+
     @property
     def cors_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origin.split(",") if origin.strip()]
@@ -156,17 +180,23 @@ APP_SETTINGS_KEYS = (
     "sports_extension_enabled",
     "sports_extension_max_minutes",
     "comskip_mode",
+    "commercial_cut_mode",
+    "commercial_cut_risk_acknowledged",
+    "recording_original_retention_days",
     "discovery_enabled",
     "poster_backfill_enabled",
     "sports_autorecord_enabled",
     "sports_autorecord_top25_enabled",
     "hdhomerun_free_series_workaround_enabled",
+    "default_start_padding_seconds",
+    "default_end_padding_seconds",
 )
 
 # The subset of APP_SETTINGS_KEYS that are on/off switches. Stored as
 # "true"/"false", and JSON booleans in the settings API.
 BOOLEAN_APP_SETTINGS_KEYS = (
     "allow_self_signup",
+    "commercial_cut_risk_acknowledged",
     "sports_extension_enabled",
     "discovery_enabled",
     "poster_backfill_enabled",
@@ -252,6 +282,43 @@ def resolve_comskip_mode(raw_value: str | None = None) -> str:
         raw_value = effective_settings().get("comskip_mode", "all")
     value = str(raw_value).strip().lower()
     return value if value in ("all", "none", "per_rule") else "all"
+
+
+COMMERCIAL_CUT_MODES = ("none", "all", "per_rule")
+
+
+def resolve_commercial_cut_mode(raw_value: str | None = None) -> str:
+    """The automatic commercial removal policy; "none" unless the risk was acknowledged."""
+    current = effective_settings()
+    if raw_value is None:
+        raw_value = current.get("commercial_cut_mode", "none")
+    value = str(raw_value).strip().lower()
+    if value not in COMMERCIAL_CUT_MODES or not is_on(current.get("commercial_cut_risk_acknowledged", "false")):
+        return "none"
+    return value
+
+
+def resolve_original_retention_days(raw_value: str | None = None) -> int:
+    if raw_value is None:
+        raw_value = effective_settings().get("recording_original_retention_days", "0")
+    try:
+        return max(0, int(str(raw_value).strip()))
+    except ValueError:
+        return 0
+
+
+def resolve_default_padding_seconds() -> tuple[int, int]:
+    """The household's default (start, end) padding in seconds, each clamped
+    to 0..6h; an unparseable value counts as 0."""
+    current = effective_settings()
+
+    def parse(key: str) -> int:
+        try:
+            return min(max(0, int(str(current.get(key, "0")).strip())), 6 * 60 * 60)
+        except ValueError:
+            return 0
+
+    return parse("default_start_padding_seconds"), parse("default_end_padding_seconds")
 
 
 def resolve_discovery_enabled(raw_value: str | None = None) -> bool:

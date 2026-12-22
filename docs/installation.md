@@ -48,6 +48,10 @@ services read.
     docker compose -f docker-compose.prod.yml up -d
     ```
 
+    This runs the stable channel. Set `HDHROPEN_VERSION=edge` for the newest
+    changes from `main`, or a version number to pin one — see
+    [Release channels](updating.md#release-channels).
+
 === "Podman (rootless)"
 
     Both compose files also run under rootless `podman-compose`, but need a

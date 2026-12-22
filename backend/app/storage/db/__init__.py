@@ -79,6 +79,7 @@ from .recordings import (
     delete_recording_rule,
     delete_scheduled_recordings_for_rule,
     delete_series_watch_airing,
+    get_commercial_cut_override_for_recording,
     get_comskip_override_for_recording,
     get_hdhomerun_comskip_status,
     get_hdhomerun_comskip_status_by_filename,
@@ -134,6 +135,11 @@ from .sports import (
     save_network_watch_link,
     update_sports_favorite,
     upsert_tracked_event,
+)
+from .title_rating_cache import (
+    delete_expired_title_ratings,
+    get_cached_title_ratings,
+    upsert_title_ratings,
 )
 from .users import (
     _DEFAULT_PREFERENCES,
@@ -236,6 +242,9 @@ __all__ = [
     "get_cached_release_dates",
     "upsert_release_dates",
     "delete_expired_release_misses",
+    "get_cached_title_ratings",
+    "upsert_title_ratings",
+    "delete_expired_title_ratings",
     "create_recording_rule",
     "list_recording_rules",
     "get_recording_rule",
@@ -264,6 +273,7 @@ __all__ = [
     "list_protected_recording_ids",
     "set_recording_protected",
     "get_recording",
+    "get_commercial_cut_override_for_recording",
     "get_comskip_override_for_recording",
     "get_hdhomerun_comskip_status",
     "get_hdhomerun_comskip_status_by_filename",

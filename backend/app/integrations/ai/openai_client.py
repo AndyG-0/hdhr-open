@@ -148,6 +148,7 @@ class OpenAIClient(BaseAIClient):
         # Accumulated per tool_call index, since OpenAI streams each tool
         # call's id/name/arguments incrementally across many deltas.
         pending_calls: dict[int, dict[str, str]] = {}
+        truncated = False
 
         try:
             async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT) as client:
@@ -193,6 +194,8 @@ class OpenAIClient(BaseAIClient):
                             choices = chunk.get("choices") or []
                             if not choices:
                                 continue
+                            if choices[0].get("finish_reason") == "length":
+                                truncated = True
                             delta = choices[0].get("delta") or {}
                             content = delta.get("content")
                             if content:
@@ -221,7 +224,7 @@ class OpenAIClient(BaseAIClient):
             yield StreamEvent(
                 type="tool_call", tool_call=ToolCallRequest(id=entry["id"], name=entry["name"], arguments=arguments)
             )
-        yield StreamEvent(type="message_end")
+        yield StreamEvent(type="message_end", truncated=truncated)
 
 
 def _extract_error_detail(resp: httpx.Response) -> str:

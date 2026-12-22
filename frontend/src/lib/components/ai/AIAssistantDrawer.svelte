@@ -15,18 +15,28 @@
 		result?: AIToolResultContent;
 	}
 
+	// One model round of an assistant turn: the text it wrote, then the tools
+	// it called. A turn with tools has several (text → calls → results → more
+	// text), and they are resent in that order, so the list the model wrote
+	// after a search follows the search's results, as it did when written.
+	interface AssistantRound {
+		text: string;
+		toolCalls: ToolCallRecord[];
+	}
+
 	interface ChatTurn {
 		role: 'user' | 'assistant';
 		text: string;
 		toolStatuses: ToolStatusEntry[];
 		actionPreviews: ActionPreviewEntry[];
-		toolCalls: ToolCallRecord[];
+		rounds: AssistantRound[];
 	}
 
-	// Rebuilds the wire transcript from prior turns: a tool-calling assistant
-	// turn is resent as its `tool_calls` entry followed by one `tool` entry
-	// per call that actually got a result (a call left dangling by a stream
-	// error is dropped rather than resent with no matching result).
+	// Rebuilds the wire transcript from prior turns: each round of a
+	// tool-calling assistant turn is resent as its `tool_calls` entry followed
+	// by one `tool` entry per call that actually got a result (a call left
+	// dangling by a stream error is dropped rather than resent with no
+	// matching result), then the next round's text.
 	function toWireMessages(turns: ChatTurn[]): AIChatMessage[] {
 		const wire: AIChatMessage[] = [];
 		for (const turn of turns) {
@@ -34,23 +44,34 @@
 				if (turn.text) wire.push({ role: 'user', content: turn.text });
 				continue;
 			}
-			const resolvedCalls = turn.toolCalls.filter(
-				(c): c is ToolCallRecord & { result: AIToolResultContent } => c.result !== undefined,
-			);
-			if (resolvedCalls.length === 0) {
-				if (turn.text) wire.push({ role: 'assistant', content: turn.text });
-				continue;
-			}
-			wire.push({
-				role: 'assistant',
-				content: turn.text,
-				tool_calls: resolvedCalls.map((c) => ({ id: c.id, name: c.name, arguments: c.arguments })),
-			});
-			for (const call of resolvedCalls) {
-				wire.push({ role: 'tool', tool_call_id: call.id, name: call.name, content: call.result });
+			for (const round of turn.rounds) {
+				const resolvedCalls = round.toolCalls.filter(
+					(c): c is ToolCallRecord & { result: AIToolResultContent } => c.result !== undefined,
+				);
+				if (resolvedCalls.length === 0) {
+					if (round.text) wire.push({ role: 'assistant', content: round.text });
+					continue;
+				}
+				wire.push({
+					role: 'assistant',
+					content: round.text,
+					tool_calls: resolvedCalls.map((c) => ({ id: c.id, name: c.name, arguments: c.arguments })),
+				});
+				for (const call of resolvedCalls) {
+					wire.push({ role: 'tool', tool_call_id: call.id, name: call.name, content: call.result });
+				}
 			}
 		}
 		return wire;
+	}
+
+	// The round new text or calls belong to: text after a round's tool calls
+	// starts the next round.
+	function currentRound(turn: ChatTurn, forText: boolean): AssistantRound {
+		const last = turn.rounds.at(-1);
+		if (last && !(forText && last.toolCalls.length > 0)) return last;
+		turn.rounds.push({ text: '', toolCalls: [] });
+		return turn.rounds[turn.rounds.length - 1];
 	}
 
 	let messages = $state<ChatTurn[]>([]);
@@ -90,8 +111,8 @@
 		const transcript = toWireMessages(messages);
 		transcript.push({ role: 'user', content });
 
-		messages.push({ role: 'user', text: content, toolStatuses: [], actionPreviews: [], toolCalls: [] });
-		messages.push({ role: 'assistant', text: '', toolStatuses: [], actionPreviews: [], toolCalls: [] });
+		messages.push({ role: 'user', text: content, toolStatuses: [], actionPreviews: [], rounds: [] });
+		messages.push({ role: 'assistant', text: '', toolStatuses: [], actionPreviews: [], rounds: [] });
 		// Index, not a reference to the pushed object — $state deeply proxies
 		// array contents on push, so the pre-push object reference wouldn't be
 		// the reactive one the template reads from.
@@ -108,13 +129,15 @@
 			},
 			{
 				onToken: (text) => {
-					messages[assistantIndex].text += text;
+					const turn = messages[assistantIndex];
+					turn.text += text;
+					currentRound(turn, true).text += text;
 				},
 				onToolCall: (id, tool, args) => {
-					messages[assistantIndex].toolCalls.push({ id, name: tool, arguments: args });
+					currentRound(messages[assistantIndex], false).toolCalls.push({ id, name: tool, arguments: args });
 				},
 				onToolResult: (id, _tool, content) => {
-					const record = messages[assistantIndex].toolCalls.find((c) => c.id === id);
+					const record = messages[assistantIndex].rounds.flatMap((r) => r.toolCalls).find((c) => c.id === id);
 					if (record) record.result = content;
 				},
 				onToolStatus: (tool, status, message) => {

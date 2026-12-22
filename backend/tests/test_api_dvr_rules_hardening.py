@@ -48,6 +48,7 @@ def hdhr(tmp_db, monkeypatch):
         {"server": "plex"},
         {"title_match_mode": "regex"},
         {"comskip_override": "sometimes"},
+        {"commercial_cut_override": "sometimes"},
         {"title": "x" * 1000},
         {"keyword_query": "x" * 5000},
     ],
@@ -95,7 +96,7 @@ def test_moving_to_a_series_watch_keeps_builtin_only_options(client, hdhr, monke
     monkeypatch.setattr(config.settings, "hdhomerun_free_series_workaround_enabled", "true")
     monkeypatch.setattr(hdhomerun_client, "resolve_account_tier", lambda: "free")
     body = {"series_id": "EP_NEWS", "channel": "4.1", "title": "Evening News", "server": "builtin"}
-    options = {"max_episodes_to_keep": 5, "comskip_override": "never"}
+    options = {"max_episodes_to_keep": 5, "comskip_override": "never", "commercial_cut_override": "always"}
     rule_id = client.post(RULES, json={**body, **options}).json()[0]["RecordingRuleID"]
 
     (watch,) = client.put(f"{RULES}/{rule_id}", json={"server": "hdhomerun"}).json()
@@ -105,6 +106,7 @@ def test_moving_to_a_series_watch_keeps_builtin_only_options(client, hdhr, monke
     assert moved_back["provider"] == "builtin"
     assert moved_back["MaxEpisodesToKeep"] == 5
     assert moved_back["ComskipOverride"] == "never"
+    assert moved_back["CommercialCutOverride"] == "always"
 
 
 async def test_reconciliation_keeps_builtin_only_options(hdhr, monkeypatch):
@@ -119,6 +121,7 @@ async def test_reconciliation_keeps_builtin_only_options(hdhr, monkeypatch):
         "channel_id": "4.1",
         "max_episodes_to_keep": 5,
         "comskip_override": "never",
+        "commercial_cut_override": "always",
         "fallback_reason": "guide_series_id_missing",
     }
     db.create_recording_rule(rule)
@@ -126,7 +129,11 @@ async def test_reconciliation_keeps_builtin_only_options(hdhr, monkeypatch):
     await rule_engine.reconcile_hdhomerun_fallback_rules()
 
     (watch,) = db.list_recording_rules("hdhomerun_series_watch")
-    assert (watch["max_episodes_to_keep"], watch["comskip_override"]) == (5, "never")
+    assert (watch["max_episodes_to_keep"], watch["comskip_override"], watch["commercial_cut_override"]) == (
+        5,
+        "never",
+        "always",
+    )
 
 
 @pytest.mark.parametrize(("title", "expected"), [("News", None), (" evening  NEWS ", "EP_NEWS")])
@@ -180,3 +187,14 @@ def test_deleting_a_recording_an_orphaned_writer_is_still_writing_is_refused(cli
 
     assert client.delete("/api/dvr/recordings/rec_1").status_code == 409
     assert video.exists()
+
+
+def test_the_commercial_removal_override_can_be_changed(client):
+    body = {"series_id": "EP_NEWS", "channel": "4.1", "title": "Evening News", "server": "builtin"}
+    (rule,) = client.post(RULES, json=body).json()
+    assert rule["CommercialCutOverride"] == "default"
+
+    (rule,) = client.put(f"{RULES}/{rule['RecordingRuleID']}", json={"commercial_cut_override": "never"}).json()
+    assert rule["CommercialCutOverride"] == "never"
+    (rule,) = client.put(f"{RULES}/{rule['RecordingRuleID']}", json={"commercial_cut_override": None}).json()
+    assert rule["CommercialCutOverride"] == "default"

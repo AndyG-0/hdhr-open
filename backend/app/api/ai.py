@@ -50,6 +50,9 @@ router = APIRouter(prefix="/api/ai", tags=["ai"], dependencies=[Depends(get_curr
 
 _MAX_TOOL_ITERATIONS = 6
 _MAX_RESENT_TOOL_EXCHANGES = 3
+# Appended to the reply when the provider stopped at its output-token limit,
+# so a cut-off list doesn't look complete.
+_TRUNCATED_NOTICE = "\n\n_(This response was cut off. Ask me to continue.)_"
 
 _BASELINE_SYSTEM_PROMPT = (
     "You are the AI assistant built into an HDHomeRun-based live TV/DVR server. "
@@ -82,7 +85,15 @@ _BASELINE_SYSTEM_PROMPT = (
     "round of tool calls in a turn.\n\n"
     "When a search or lookup tool returns more than one result, present them "
     "to the user as a numbered list (1., 2., 3., ...) so they can refer back "
-    "to a specific one. If the user's next message answers with a number "
+    "to a specific one. Number them in exactly the order the tool returned "
+    "them, and keep counting across pages: a search_guide result's item "
+    "field is its number, so page 2 starts where page 1 ended. Never reorder, "
+    "merge, skip, or renumber results; if you only show some of them, say so "
+    "and keep their original numbers. A search_guide result is one program; "
+    "its repeat airings are listed under it rather than as separate items. "
+    "To act on a numbered item, pass the ref of the airing the user means to "
+    "schedule_recording or get_program_details instead of retyping its "
+    "channel and time. If the user's next message answers with a number "
     "('2'), an ordinal ('the first one'), or a collective reference ('all of "
     "those', 'all of them'), resolve it against the structured results "
     "already in this conversation's history rather than searching again — "
@@ -177,12 +188,18 @@ def _drop_orphaned_tool_results(messages: list[ChatMessage]) -> list[ChatMessage
     return result
 
 
+# The latest result list from one of these is always resent, even past the
+# exchange cap, so "record #23" still resolves against the list the user saw.
+_LIST_TOOLS = frozenset({"search_guide", "get_now_playing", "list_recordings", "search_recordings"})
+
+
 def _cap_resent_tool_history(
     messages: list[ChatMessage], *, max_exchanges: int = _MAX_RESENT_TOOL_EXCHANGES
 ) -> list[ChatMessage]:
     """Keeps only the most recent `max_exchanges` tool-calling exchanges
     (an assistant `tool_calls` entry plus its `tool` result entries) intact.
-    Older exchanges are collapsed down to just the assistant's plain text
+    The most recent exchange that returned a result list (`_LIST_TOOLS`) is
+    kept as well. Older exchanges are collapsed down to just the assistant's plain text
     (if any) — the conversation still has that turn's summary, just not the
     full structured payload — bounding how much a long conversation's resent
     history grows per turn."""
@@ -190,6 +207,16 @@ def _cap_resent_tool_history(
     if len(tool_block_starts) <= max_exchanges:
         return messages
     stale_starts = set(tool_block_starts[:-max_exchanges])
+    latest_list = next(
+        (
+            i
+            for i in reversed(tool_block_starts)
+            if any(call.name in _LIST_TOOLS for call in messages[i].tool_calls or [])
+        ),
+        None,
+    )
+    if latest_list is not None:
+        stale_starts.discard(latest_list)
 
     result: list[ChatMessage] = []
     stripping = False
@@ -284,6 +311,9 @@ async def _run_chat(
                 yield _sse({"type": "done"})
                 return
             elif event.type == "message_end":
+                if event.truncated:
+                    # Shown to the user, not added to the model's own text.
+                    yield _sse({"type": "token", "text": _TRUNCATED_NOTICE})
                 break
 
         transcript.append(ChatMessage(role="assistant", content=assistant_text or None, tool_calls=tool_calls))

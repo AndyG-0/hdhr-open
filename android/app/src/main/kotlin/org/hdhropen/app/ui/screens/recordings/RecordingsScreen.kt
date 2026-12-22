@@ -240,7 +240,10 @@ fun RecordingsScreen(
         }
 
         if (showKeywordRuleDialog) {
+            val paddingDefaults by guideViewModel.paddingDefaults.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { guideViewModel.loadPaddingDefaults() }
             KeywordRuleDialog(
+                paddingDefaults = paddingDefaults,
                 channels = channels,
                 loading = isLoading,
                 onConfirm = { title, options ->

@@ -406,11 +406,11 @@ public struct iOSAIAssistantSheet: View {
         switch event.type {
         case "token":
             if let text = event.text {
-                turns[index].text += text
+                turns[index].appendText(text)
             }
         case "tool_call":
             if let id = event.id, let tool = event.tool {
-                turns[index].toolCalls.append(
+                turns[index].appendToolCall(
                     AIToolCallRecord(id: id, name: tool, arguments: event.arguments ?? [:])
                 )
             }
@@ -426,8 +426,8 @@ public struct iOSAIAssistantSheet: View {
                 }
             }
         case "tool_result":
-            if let id = event.id, let content = event.content, let recIdx = turns[index].toolCalls.firstIndex(where: { $0.id == id }) {
-                turns[index].toolCalls[recIdx].result = content
+            if let id = event.id, let content = event.content {
+                turns[index].setToolResult(id: id, content: content)
             }
         case "action_preview":
             if let actionId = event.actionId, let tool = event.tool, let preview = event.preview {

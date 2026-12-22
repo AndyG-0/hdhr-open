@@ -188,6 +188,10 @@ public actor APIClient {
         try await request(path: APIEndpoints.recordingRules())
     }
 
+    public func recordingRuleDefaults() async throws -> RecordingRuleDefaults {
+        try await request(path: APIEndpoints.recordingRuleDefaults())
+    }
+
     public func addRecordingRule(payload: AddRecordingRulePayload) async throws -> [HDHomeRunRecordingRule] {
         try await request(path: APIEndpoints.recordingRules(), method: "POST", body: payload)
     }

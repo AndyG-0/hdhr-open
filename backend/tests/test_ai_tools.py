@@ -31,13 +31,14 @@ def _seed_program(
     category: str | None = None,
     episode_title: str | None = None,
     provider: str = "xmltv",
+    series_id: str | None = None,
 ) -> None:
     db.upsert_guide_programs(
         [
             {
                 "channel_id": channel_id,
                 "source_provider": provider,
-                "external_program_id": None,
+                "external_program_id": series_id,
                 "title": title,
                 "episode_title": episode_title,
                 "season_number": None,
@@ -546,3 +547,133 @@ async def test_cancel_pending_action_prevents_execution(tmp_db):
     result = await registry.execute_pending_action(action_id, ai_settings=ENABLED)
     assert result.kind == "error"
     assert db.list_recording_rules("builtin") == []
+
+
+# --- long lists: grouped airings and refs -----------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_search_guide_collapses_repeat_airings_into_one_program(tmp_db):
+    ch5 = _seed_channel("5.1", "WABC")
+    ch7 = _seed_channel("7.1", "WXYZ")
+    now = time.time()
+    _seed_program(ch5, title="Law Abiding Citizen", category="Movie", start_ts=now + 3600, end_ts=now + 9000)
+    _seed_program(ch7, title="Law Abiding Citizen", category="Movie", start_ts=now + 86400, end_ts=now + 91800)
+    _seed_program(ch5, title="Heat", category="Movie", start_ts=now + 7200, end_ts=now + 14400)
+
+    result = await ai_guide.search_guide(category_type="movies")
+
+    assert result["total_matches"] == 2
+    first, second = result["results"]
+    assert (first["title"], first["item"], first["airing_count"]) == ("Law Abiding Citizen", 1, 2)
+    assert [a["ref"] for a in first["airings"]] == [f"5.1@{int(now + 3600)}", f"7.1@{int(now + 86400)}"]
+    assert first["airings"][1]["channel_name"] == "WXYZ"
+    assert (second["title"], second["item"]) == ("Heat", 2)
+    assert "image_url" not in first
+
+
+@pytest.mark.asyncio
+async def test_search_guide_keeps_distinct_games_and_episodes_apart(tmp_db):
+    ch = _seed_channel()
+    now = time.time()
+    _seed_program(ch, title="College Football", synopsis="Alabama at Georgia", start_ts=now + 60, end_ts=now + 7200)
+    _seed_program(
+        ch, title="College Football", synopsis="Ohio State at Michigan", start_ts=now + 7200, end_ts=now + 14400
+    )
+    _seed_program(ch, title="The Office", episode_title="Pilot", start_ts=now + 14400, end_ts=now + 16200)
+    _seed_program(ch, title="The Office", episode_title="Diversity Day", start_ts=now + 16200, end_ts=now + 18000)
+
+    result = await ai_guide.search_guide(query="o")
+
+    assert result["total_matches"] == 4
+
+
+@pytest.mark.asyncio
+async def test_search_guide_item_numbers_continue_across_pages(tmp_db):
+    ch = _seed_channel()
+    now = time.time()
+    for i in range(5):
+        _seed_program(ch, title=f"Show {i}", start_ts=now + i * 3600, end_ts=now + (i + 1) * 3600)
+
+    second_page = await ai_guide.search_guide(query="show", limit=2, offset=2)
+
+    assert [r["item"] for r in second_page["results"]] == [3, 4]
+    assert [r["title"] for r in second_page["results"]] == ["Show 2", "Show 3"]
+
+
+@pytest.mark.asyncio
+async def test_search_guide_trims_long_synopsis(tmp_db):
+    ch = _seed_channel()
+    now = time.time()
+    _seed_program(ch, title="Wordy", synopsis="x" * 500, start_ts=now + 60, end_ts=now + 3600)
+
+    result = await ai_guide.search_guide(query="wordy")
+
+    assert len(result["results"][0]["synopsis"]) == 160
+
+
+@pytest.mark.asyncio
+async def test_get_program_details_accepts_ref(tmp_db):
+    ch = _seed_channel(number="7.1")
+    start = float(int(time.time()) + 1000)
+    _seed_program(ch, title="Detailed Show", synopsis="y" * 500, start_ts=start, end_ts=start + 1000)
+
+    result = await ai_guide.get_program_details(ref=f"7.1@{int(start)}")
+
+    assert result["title"] == "Detailed Show"
+    assert result["ref"] == f"7.1@{int(start)}"
+    assert len(result["synopsis"]) == 500
+
+
+@pytest.mark.asyncio
+async def test_get_program_details_rejects_malformed_ref(tmp_db):
+    result = await ai_guide.get_program_details(ref="not-a-ref")
+    assert "error" in result
+
+
+def test_parse_airing_ref_handles_dotted_channels():
+    assert ai_guide.parse_airing_ref("5.1@1765000000") == ("5.1", 1765000000)
+    assert ai_guide.parse_airing_ref("@123") is None
+    assert ai_guide.parse_airing_ref("5.1@soon") is None
+
+
+@pytest.mark.asyncio
+async def test_schedule_recording_preview_resolves_ref_to_that_airing(tmp_db):
+    _seed_channel("5.1", "WABC")
+    ch7 = _seed_channel("7.1", "WXYZ")
+    start = int(time.time()) + 86400
+    _seed_program(ch7, title="Law Abiding Citizen", category="Movie", start_ts=start, end_ts=start + 5400)
+
+    result = await registry.dispatch("schedule_recording", {"ref": f"7.1@{start}"}, ai_settings=ENABLED)
+
+    assert result.kind == "action_preview"
+    assert result.preview["title"] == "Law Abiding Citizen"
+    assert result.preview["channel"] == "7.1"
+    assert result.preview["date_time"] == start
+    assert result.preview["kind"] == "single airing"
+
+
+@pytest.mark.asyncio
+async def test_schedule_recording_ref_with_whole_series_records_the_series(tmp_db):
+    ch = _seed_channel("5.1")
+    start = int(time.time()) + 3600
+    _seed_program(ch, title="The Office", episode_title="Pilot", series_id="SH001", start_ts=start, end_ts=start + 1800)
+
+    result = await registry.dispatch(
+        "schedule_recording", {"ref": f"5.1@{start}", "whole_series": True}, ai_settings=ENABLED
+    )
+
+    assert result.kind == "action_preview"
+    assert result.preview["date_time"] is None
+    assert result.preview["kind"] == "series (all episodes)"
+    assert result.preview["title"] == "The Office"
+
+
+@pytest.mark.asyncio
+async def test_schedule_recording_unknown_ref_is_an_error_not_a_proposal(tmp_db):
+    _seed_channel("5.1")
+
+    result = await registry.dispatch("schedule_recording", {"ref": "5.1@1"}, ai_settings=ENABLED)
+
+    assert result.kind == "error"
+    assert "5.1@1" in (result.error or "")

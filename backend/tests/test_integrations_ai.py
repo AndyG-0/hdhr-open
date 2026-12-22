@@ -544,3 +544,79 @@ async def test_openai_real_test_connection_smoke():
     client = OpenAIClient(api_key=os.environ["OPENAI_API_KEY"], base_url=None, model="gpt-4o-mini")
     ok, detail = await client.test_connection()
     assert ok is True, detail
+
+
+# --- output-limit cutoff ---------------------------------------------------------
+
+
+async def _collect(client):
+    return [
+        e
+        async for e in client.chat_stream(
+            [ChatMessage(role="user", content="hi")], tools=[], system_prompt="", temperature=0.5
+        )
+    ]
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_openai_chat_stream_flags_length_cutoff():
+    body = (
+        b'data: {"choices":[{"delta":{"content":"1. A"}}]}\n\n'
+        b'data: {"choices":[{"delta":{},"finish_reason":"length"}]}\n\n'
+        b"data: [DONE]\n\n"
+    )
+    respx.post("https://api.openai.com/v1/chat/completions").mock(
+        return_value=Response(200, content=body, headers={"content-type": "text/event-stream"})
+    )
+
+    events = await _collect(OpenAIClient(api_key="k", base_url=None, model="gpt-4o-mini"))
+
+    assert events[-1].type == "message_end"
+    assert events[-1].truncated is True
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_openai_chat_stream_normal_stop_is_not_truncated():
+    body = b'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+    respx.post("https://api.openai.com/v1/chat/completions").mock(
+        return_value=Response(200, content=body, headers={"content-type": "text/event-stream"})
+    )
+
+    events = await _collect(OpenAIClient(api_key="k", base_url=None, model="gpt-4o-mini"))
+
+    assert events[-1].truncated is False
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_anthropic_chat_stream_flags_max_tokens_cutoff():
+    body = (
+        b'data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\n'
+        b'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"1. A"}}\n\n'
+        b'data: {"type":"message_delta","delta":{"stop_reason":"max_tokens"}}\n\n'
+        b'data: {"type":"message_stop"}\n\n'
+    )
+    respx.post("https://api.anthropic.com/v1/messages").mock(
+        return_value=Response(200, content=body, headers={"content-type": "text/event-stream"})
+    )
+
+    events = await _collect(AnthropicClient(api_key="k", base_url=None, model="claude-sonnet-5"))
+
+    assert events[-1].type == "message_end"
+    assert events[-1].truncated is True
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_gemini_chat_stream_flags_max_tokens_cutoff():
+    body = b'data: {"candidates":[{"content":{"parts":[{"text":"1. A"}]},"finishReason":"MAX_TOKENS"}]}\n\n'
+    respx.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent").mock(
+        return_value=Response(200, content=body, headers={"content-type": "text/event-stream"})
+    )
+
+    events = await _collect(GeminiClient(api_key="k", base_url=None, model="gemini-2.0-flash"))
+
+    assert events[-1].type == "message_end"
+    assert events[-1].truncated is True

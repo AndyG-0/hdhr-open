@@ -128,7 +128,8 @@
 				recordingRules = [];
 			}
 
-			const isMultiView = page.url.searchParams.get('multiview') === '1' || page.url.searchParams.get('multiview') === 'true';
+			const isMultiView =
+				page.url.searchParams.get('multiview') === '1' || page.url.searchParams.get('multiview') === 'true';
 			const channelParam = page.url.searchParams.get('channel') || page.url.searchParams.get('channels');
 			const recordingParam = page.url.searchParams.get('recording');
 			const playUrlParam = page.url.searchParams.get('play_url');
@@ -144,7 +145,10 @@
 					channelList = [];
 				}
 				if (channelParam) {
-					const chNums = channelParam.split(',').map((s) => s.trim()).filter(Boolean);
+					const chNums = channelParam
+						.split(',')
+						.map((s) => s.trim())
+						.filter(Boolean);
 					for (const num of chNums) {
 						const found = channelList.find((c) => c.channel_number === num) ?? {
 							channel_number: num,
@@ -301,9 +305,7 @@
 
 		const seekable = recording.is_dvr_file === true && playbackMode === 'server_transcode';
 		const streamUrl = api.hdhomerunRecordingStreamUrl(playUrl, { provider: recording.provider });
-		const computedTitle = recording.episode_title
-			? `${recording.title} - ${recording.episode_title}`
-			: recording.title;
+		const computedTitle = recording.episode_title ? `${recording.title} - ${recording.episode_title}` : recording.title;
 
 		playingMedia = {
 			title: fallbackTitle || computedTitle,
@@ -346,15 +348,12 @@
 			start_padding: options?.startPadding,
 			end_padding: options?.endPadding,
 			comskip_override: options?.comskipOverride,
+			commercial_cut_override: options?.commercialCutOverride,
 		});
 		recordingRules = await api.listRecordingRules();
 	}
 
-	async function recordSeries(
-		seriesId: string,
-		channelNumber?: string | null,
-		options?: RecordingRuleOptions,
-	) {
+	async function recordSeries(seriesId: string, channelNumber?: string | null, options?: RecordingRuleOptions) {
 		await api.addHDHomeRunRecordingRule({
 			series_id: seriesId,
 			channel: channelNumber ?? options?.channel,
@@ -363,15 +362,12 @@
 			start_padding: options?.startPadding,
 			end_padding: options?.endPadding,
 			comskip_override: options?.comskipOverride,
+			commercial_cut_override: options?.commercialCutOverride,
 		});
 		recordingRules = await api.listRecordingRules();
 	}
 
-	async function updateRule(
-		ruleId: string,
-		mode: 'episode' | 'series',
-		options: RecordingRuleOptions,
-	) {
+	async function updateRule(ruleId: string, mode: 'episode' | 'series', options: RecordingRuleOptions) {
 		await api.updateHDHomeRunRecordingRule(ruleId, {
 			channel: options.channel,
 			title: options.title,
@@ -380,6 +376,7 @@
 			recent_only: options.recentOnly,
 			server: options.server,
 			comskip_override: options.comskipOverride,
+			commercial_cut_override: options.commercialCutOverride,
 		});
 		recordingRules = await api.listRecordingRules();
 	}
@@ -418,11 +415,7 @@
 			</button>
 		</div>
 	{:else if $multiview.active}
-		<MultiViewPlayer
-			{channels}
-			{favoriteChannels}
-			onClose={handleClose}
-		/>
+		<MultiViewPlayer {channels} {favoriteChannels} onClose={handleClose} />
 	{:else if playingMedia}
 		<HDHomeRunPlayer
 			src={playingMedia.url}

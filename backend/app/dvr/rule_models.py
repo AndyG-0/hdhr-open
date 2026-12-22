@@ -33,3 +33,7 @@ class RecordingRuleCreateRequest(BaseModel):
     # 'default' (follow the global comskip_mode setting), 'always', or
     # 'never' — see app.dvr.builtin.comskip.resolve_comskip_enabled.
     comskip_override: Literal["default", "always", "never"] | None = None
+    # Whether comskip's commercials are then cut out for good: 'default'
+    # follows commercial_cut_mode — see
+    # app.dvr.media.commercial_cut.resolve_commercial_cut_enabled.
+    commercial_cut_override: Literal["default", "always", "never"] | None = None

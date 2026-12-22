@@ -86,3 +86,31 @@ data class AddRecordingRulePayload(
     val maxEpisodesToKeep: Int? = null,
     val server: String? = null
 )
+
+/** GET /api/dvr/recording-rules/defaults: padding (seconds) a new rule gets when it leaves its own unset. */
+@Serializable
+data class RecordingRuleDefaults(
+    @SerialName("start_padding_seconds")
+    val startPaddingSeconds: Int = 0,
+    @SerialName("end_padding_seconds")
+    val endPaddingSeconds: Int = 0
+) {
+    /** Footer for a new rule's padding fields: what 0 falls back to. */
+    val newRuleHint: String
+        get() = "Left at 0, the server default applies: ${formatSeconds(startPaddingSeconds)} early, " +
+            "${formatSeconds(endPaddingSeconds)} late."
+
+    companion object {
+        /** Compact duration: "0s", "45s", "2 min", "1 min 30s". */
+        fun formatSeconds(seconds: Int): String {
+            val total = seconds.coerceAtLeast(0)
+            val minutes = total / 60
+            val rest = total % 60
+            return when {
+                minutes == 0 -> "${rest}s"
+                rest == 0 -> "$minutes min"
+                else -> "$minutes min ${rest}s"
+            }
+        }
+    }
+}

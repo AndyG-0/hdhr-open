@@ -155,4 +155,27 @@ class AIModelsTest {
         assertEquals("tool", wire[2].role)
         assertEquals("call_1", wire[2].toolCallId)
     }
+
+    @Test
+    fun toWireMessagesResendsEachRoundInOrder() {
+        var turn = AIChatTurn(role = "assistant")
+            .withText("Searching. ")
+            .withToolCall(AIToolCallRecord(id = "call_1", name = "search_guide"))
+        turn.toolCalls[0].result = mapOf("total_matches" to JsonPrimitive(30))
+        turn = turn.withText("Here is page 1. ")
+            .withToolCall(AIToolCallRecord(id = "call_2", name = "search_guide"))
+        turn.toolCalls[1].result = mapOf("total_matches" to JsonPrimitive(30))
+        turn = turn.withText("And page 2.")
+
+        val wire = AIChatHelpers.toWireMessages(listOf(AIChatTurn(role = "user", text = "movies"), turn))
+
+        assertEquals("Searching. Here is page 1. And page 2.", turn.text)
+        assertEquals(listOf("user", "assistant", "tool", "assistant", "tool", "assistant"), wire.map { it.role })
+        assertEquals(JsonPrimitive("Searching. "), wire[1].content)
+        assertEquals("call_1", wire[1].toolCalls?.single()?.id)
+        assertEquals(JsonPrimitive("Here is page 1. "), wire[3].content)
+        assertEquals("call_2", wire[3].toolCalls?.single()?.id)
+        assertEquals(JsonPrimitive("And page 2."), wire[5].content)
+        assertEquals(null, wire[5].toolCalls)
+    }
 }

@@ -3,7 +3,9 @@ from __future__ import annotations
 import time
 import uuid
 
-from app.dvr.builtin import discovery
+import pytest
+
+from app.dvr.builtin import discovery, title_ratings
 from app.storage import db
 
 
@@ -108,9 +110,8 @@ def test_take_new_and_notable_respects_limit():
     now = time.time()
     candidates = [_candidate(i, f"ch{i}", now + i * 60) for i in range(10)]
 
-    chosen_keys: set = set()
     picks: list = []
-    taken = discovery._take_new_and_notable(candidates, "shows", chosen_keys, picks, {}, limit=5)
+    taken = discovery._take_new_and_notable(candidates, "shows", discovery._Selector(picks, set()), limit=5)
     assert taken == 5
     assert len(picks) == 5
 
@@ -119,10 +120,9 @@ def test_take_new_and_notable_caps_results_per_channel():
     now = time.time()
     candidates = [_candidate(i, "ch0", now + i * 60) for i in range(10)]
 
-    chosen_keys: set = set()
     picks: list = []
-    taken = discovery._take_new_and_notable(candidates, "shows", chosen_keys, picks, {}, limit=30)
-    assert taken == discovery._FALLBACK_MAX_PER_CHANNEL
+    taken = discovery._take_new_and_notable(candidates, "shows", discovery._Selector(picks, set()), limit=30)
+    assert taken == discovery._MAX_PER_CHANNEL
 
 
 def test_get_discovery_recommendations_personalized_scores_matching_category(tmp_db):
@@ -394,3 +394,110 @@ def test_get_discovery_recommendations_excludes_airings_with_active_rule(tmp_db)
 
     result = discovery.get_discovery_recommendations()
     assert result["items"] == []
+
+
+def _rate(kind: str, title: str, *, votes: int, average: float, popularity: float = 10.0) -> None:
+    db.upsert_title_ratings(
+        [
+            {
+                "kind": kind,
+                "cache_key": title_ratings.rating_key(kind, title)[1],
+                "popularity": popularity,
+                "vote_average": average,
+                "vote_count": votes,
+                "looked_up_at": "2026-12-01T00:00:00+00:00",
+            }
+        ]
+    )
+
+
+def _items(bucket: str) -> list[dict]:
+    return [i for i in discovery.get_discovery_recommendations()["items"] if i["bucket"] == bucket]
+
+
+def test_a_well_rated_movie_beats_an_obscure_one_airing_sooner(tmp_db):
+    channel_id = _make_channel("20.1", "Movies!")
+    _upsert_program(channel_id, title="Obscure Picture", category="Movie", is_new=0, start_ts=time.time() + 600)
+    _upsert_program(channel_id, title="The Classic", category="Movie", is_new=0, start_ts=time.time() + 7200)
+    _rate("movie", "The Classic", votes=20000, average=8.4, popularity=60)
+    _rate("movie", "Obscure Picture", votes=12, average=9.0)
+
+    movies = _items("movies")
+
+    assert [m["title"] for m in movies] == ["The Classic", "Obscure Picture"]
+    assert movies[0]["source"] == "top_pick"
+    assert movies[1]["source"] == "coming_up"
+
+
+def test_repeat_airings_of_a_title_take_one_slot(tmp_db):
+    channel_id = _make_channel("20.1", "Movies!")
+    for hours in (1, 5, 9, 30):
+        _upsert_program(
+            channel_id, title="The Classic", category="Movie", is_new=0, start_ts=time.time() + hours * 3600
+        )
+
+    movies = _items("movies")
+
+    assert len(movies) == 1
+    assert movies[0]["start"] == pytest.approx(time.time() + 3600, abs=5)
+
+
+def test_no_channel_takes_more_than_its_share_while_others_have_picks(tmp_db):
+    busy = _make_channel("20.1", "Movies!")
+    quiet = _make_channel("21.1", "Other")
+    for i in range(6):
+        title = f"Hit {i}"
+        _upsert_program(busy, title=title, category="Movie", is_new=0, start_ts=time.time() + 3600 * (i + 1))
+        _rate("movie", title, votes=10000, average=8.0)
+    _upsert_program(quiet, title="Fine Film", category="Movie", is_new=0, start_ts=time.time() + 3600)
+    _rate("movie", "Fine Film", votes=300, average=6.6)
+
+    movies = _items("movies")
+    first = movies[: discovery._MAX_PER_CHANNEL + 1]
+
+    assert "Fine Film" in [m["title"] for m in first]
+    # Once every channel has had its share the rest still come through.
+    assert len(movies) == 7
+
+
+def test_picks_from_one_channel_are_spread_apart():
+    picks = [("movies", "top_pick", 0.0, {"channel_id": ch, "start_ts": i}) for i, ch in enumerate("aaab")]
+
+    spread = discovery._spread_channels(picks)
+
+    assert [p[3]["channel_id"] for p in spread] == ["a", "b", "a", "a"]
+
+
+def test_an_nfl_game_ranks_above_other_sports_and_sports_talk(tmp_db):
+    channel_id = _make_channel("4.1", "WNBC")
+    other = _make_channel("5.1", "Sports2")
+    _upsert_program(
+        other, title="Bowling", episode_title="Smith vs. Jones", category="Sports event", start_ts=time.time() + 600
+    )
+    _upsert_program(other, title="SportsCenter", category="Sports talk", start_ts=time.time() + 300)
+    _upsert_program(
+        channel_id,
+        title="NFL Football",
+        episode_title="Chiefs at Bills",
+        category="Sports event, Football",
+        start_ts=time.time() + 9000,
+    )
+
+    sports = _items("sports")
+
+    assert [s["title"] for s in sports][:2] == ["NFL Football", "Bowling"]
+    assert sports[0]["source"] == "top_pick"
+
+
+def test_every_game_of_a_league_gets_its_own_slot(tmp_db):
+    channel_id = _make_channel("4.1", "WNBC")
+    for i, game in enumerate(("Chiefs at Bills", "Jets at Bears")):
+        _upsert_program(
+            channel_id,
+            title="NFL Football",
+            episode_title=game,
+            category="Sports event, Football",
+            start_ts=time.time() + 3600 * (i + 1),
+        )
+
+    assert len(_items("sports")) == 2

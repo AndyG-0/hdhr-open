@@ -23,6 +23,15 @@ describe('DiscoveryCard', () => {
 		expect(screen.getByText('Network pick')).toBeInTheDocument();
 	});
 
+	it.each([
+		['top_pick', 'Top pick'],
+		['coming_up', 'Coming up'],
+	])('labels a %s item', (source, label) => {
+		render(DiscoveryCard, { airing: makeAiring({ source }), onSelect: vi.fn() });
+
+		expect(screen.getByText(label)).toBeInTheDocument();
+	});
+
 	it('hides the source badge for a personalized item', () => {
 		render(DiscoveryCard, { airing: makeAiring({ source: 'personalized' }), onSelect: vi.fn() });
 
@@ -66,5 +75,14 @@ describe('DiscoveryCard', () => {
 			onSelect: vi.fn(),
 		});
 		expect(screen.queryByText(/^Aired /)).not.toBeInTheDocument();
+	});
+
+	it('shows the recording badge only when a rule covers the airing', () => {
+		const { unmount } = render(DiscoveryCard, { airing: makeAiring(), onSelect: vi.fn() });
+		expect(screen.queryByText('● Recording')).not.toBeInTheDocument();
+		unmount();
+
+		render(DiscoveryCard, { airing: makeAiring(), onSelect: vi.fn(), isRecording: true });
+		expect(screen.getByText('● Recording')).toBeInTheDocument();
 	});
 });

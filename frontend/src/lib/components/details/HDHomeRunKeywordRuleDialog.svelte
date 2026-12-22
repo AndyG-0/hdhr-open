@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { HDHomeRunChannel } from '#lib/api.ts';
+	import type { HDHomeRunChannel, RecordingRuleDefaults } from '#lib/api.ts';
+	import {
+		formatPaddingSeconds,
+		loadRecordingPaddingDefaults,
+		paddingMinutesToSeconds,
+	} from '#lib/recording-padding.ts';
 
 	export interface KeywordRuleOptions {
 		title: string;
@@ -27,8 +32,16 @@
 	let keywordQuery = $state('');
 	let channelMode = $state<'any' | 'custom'>('any');
 	let selectedCustomChannels = $state<string[]>([]);
-	let startPaddingMinutes = $state(0);
-	let endPaddingMinutes = $state(0);
+	// Blank means "use the household default padding".
+	let startPaddingMinutes = $state<number | null>(null);
+	let endPaddingMinutes = $state<number | null>(null);
+	let paddingDefaults = $state<RecordingRuleDefaults | null>(null);
+	void loadRecordingPaddingDefaults().then((defaults) => (paddingDefaults = defaults));
+	function paddingPlaceholder(seconds: number | undefined): string {
+		return seconds === undefined
+			? ''
+			: $_('hdhomerun.detail.padding_default_placeholder', { values: { value: formatPaddingSeconds(seconds) } });
+	}
 	let recentOnly = $state(false);
 	let retentionMode = $state<'unlimited' | 'limited'>('unlimited');
 	let retentionCount = $state(3);
@@ -51,8 +64,8 @@
 			titleMatchMode,
 			keywordQuery: keywordQuery.trim() || undefined,
 			channel: getEffectiveChannel(),
-			startPadding: startPaddingMinutes ? startPaddingMinutes * 60 : undefined,
-			endPadding: endPaddingMinutes ? endPaddingMinutes * 60 : undefined,
+			startPadding: paddingMinutesToSeconds(startPaddingMinutes),
+			endPadding: paddingMinutesToSeconds(endPaddingMinutes),
 			recentOnly: Boolean(recentOnly),
 			maxEpisodesToKeep: retentionMode === 'limited' && retentionCount > 0 ? retentionCount : undefined,
 		});
@@ -72,12 +85,7 @@
 <svelte:window onpointerdown={handleWindowPointerDown} onkeydown={handleWindowKeydown} />
 
 <div class="options-backdrop"></div>
-<div
-	class="options-dialog"
-	bind:this={dialogEl}
-	role="dialog"
-	aria-label={$_('hdhomerun.detail.keyword_rule_title')}
->
+<div class="options-dialog" bind:this={dialogEl} role="dialog" aria-label={$_('hdhomerun.detail.keyword_rule_title')}>
 	<div class="options-header">
 		<h3>{$_('hdhomerun.detail.keyword_rule_title')}</h3>
 		<button class="options-close" onclick={onClose} aria-label={$_('common.cancel')}>✕</button>
@@ -86,11 +94,7 @@
 	<div class="options-body">
 		<label>
 			{$_('hdhomerun.detail.keyword_rule_title_label')}
-			<input
-				type="text"
-				bind:value={title}
-				placeholder={$_('hdhomerun.detail.keyword_rule_title_placeholder')}
-			/>
+			<input type="text" bind:value={title} placeholder={$_('hdhomerun.detail.keyword_rule_title_placeholder')} />
 		</label>
 
 		<div class="match-mode-field">
@@ -162,12 +166,26 @@
 
 		<label>
 			{$_('hdhomerun.detail.start_padding_label')}
-			<input type="number" min="0" max="360" step="1" bind:value={startPaddingMinutes} />
+			<input
+				type="number"
+				min="0"
+				max="360"
+				step="1"
+				placeholder={paddingPlaceholder(paddingDefaults?.start_padding_seconds)}
+				bind:value={startPaddingMinutes}
+			/>
 		</label>
 
 		<label>
 			{$_('hdhomerun.detail.end_padding_label')}
-			<input type="number" min="0" max="360" step="1" bind:value={endPaddingMinutes} />
+			<input
+				type="number"
+				min="0"
+				max="360"
+				step="1"
+				placeholder={paddingPlaceholder(paddingDefaults?.end_padding_seconds)}
+				bind:value={endPaddingMinutes}
+			/>
 		</label>
 
 		<label class="checkbox">

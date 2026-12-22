@@ -232,10 +232,14 @@ public struct iOSRecordingOptionsSheet: View {
                     }
                 }
 
-                Section(header: Text("Padding")) {
+                Section(
+                    header: Text("Padding"),
+                    footer: (existingRule == nil ? recordingsViewModel.paddingDefaults?.newRuleHint : nil).map { Text($0) }
+                ) {
                     Stepper("Start: \(startPaddingMinutes) min", value: $startPaddingMinutes, in: 0...60)
                     Stepper("End: \(endPaddingMinutes) min", value: $endPaddingMinutes, in: 0...60)
                 }
+                .task { await recordingsViewModel.loadPaddingDefaults() }
 
                 if showSeriesFields {
                     Section {

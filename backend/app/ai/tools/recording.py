@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+from app.ai.tools.guide import get_program_details
 from app.ai.tools.registry import ToolDefinition, register
 from app.api import dvr as dvr_api
 from app.api import dvr_rules
@@ -133,8 +134,34 @@ def _describe_schedule_kind(
     return "series (new episodes only)" if recent_only else "series (all episodes)"
 
 
+async def _resolve_airing_ref(
+    ref: str | None,
+    whole_series: bool | None,
+    *,
+    series_id: str | None,
+    channel: str | None,
+    date_time: int | None,
+    title: str | None,
+) -> tuple[str | None, str | None, int | None, str | None]:
+    """Turns a search result's `ref` into (series_id, channel, date_time,
+    title): that one airing, or with `whole_series` its series on that
+    channel. Raises ValueError for a ref that names no airing, so the model
+    is told instead of a wrong recording being proposed."""
+    if not ref:
+        return series_id, channel, date_time, title
+    airing = await get_program_details(ref=ref)
+    if "error" in airing:
+        raise ValueError(f"{airing['error']} (ref '{ref}')")
+    resolved_title = title or airing["title"]
+    if whole_series and not airing.get("is_movie"):
+        return series_id or airing.get("series_id") or "auto", airing["channel_number"], None, resolved_title
+    return series_id or airing.get("series_id"), airing["channel_number"], int(airing["start"]), resolved_title
+
+
 async def _preview_schedule_recording(
     *,
+    ref: str | None = None,
+    whole_series: bool | None = None,
     series_id: str | None = None,
     channel: str | None = None,
     date_time: int | None = None,
@@ -147,6 +174,9 @@ async def _preview_schedule_recording(
     title_match_mode: str | None = None,
     keyword_query: str | None = None,
 ) -> dict[str, Any]:
+    series_id, channel, date_time, title = await _resolve_airing_ref(
+        ref, whole_series, series_id=series_id, channel=channel, date_time=date_time, title=title
+    )
     resolved_title = title or await asyncio.to_thread(lookup_guide_title, series_id, channel, date_time)
     channel_row = await asyncio.to_thread(db.get_channel_by_number, channel) if channel else None
     return {
@@ -167,6 +197,8 @@ async def _preview_schedule_recording(
 
 async def _execute_schedule_recording(
     *,
+    ref: str | None = None,
+    whole_series: bool | None = None,
     series_id: str | None = None,
     channel: str | None = None,
     date_time: int | None = None,
@@ -179,6 +211,9 @@ async def _execute_schedule_recording(
     title_match_mode: str | None = None,
     keyword_query: str | None = None,
 ) -> dict[str, Any]:
+    series_id, channel, date_time, title = await _resolve_airing_ref(
+        ref, whole_series, series_id=series_id, channel=channel, date_time=date_time, title=title
+    )
     # The arguments come from a model: let the request validate them.
     payload = RecordingRuleCreateRequest.model_validate(
         {
@@ -331,11 +366,25 @@ register(
             "Propose scheduling a recording (a single airing, or a recurring series/keyword rule). "
             "A movie (is_movie in guide results) has no series: always give its date_time. "
             "A game's series is its whole league: for one team, also give the team as keyword_query. "
+            "For an airing from search_guide/get_now_playing, pass its ref instead of channel/date_time. "
             "This only proposes the action for the user to confirm — it never schedules anything by itself."
         ),
         parameters={
             "type": "object",
             "properties": {
+                "ref": {
+                    "type": "string",
+                    "description": (
+                        "An airing's ref from search_guide/get_now_playing: records exactly that airing "
+                        "(sets channel, date_time and series_id)."
+                    ),
+                },
+                "whole_series": {
+                    "type": "boolean",
+                    "description": (
+                        "With ref: record the airing's whole series on that channel instead of the one airing."
+                    ),
+                },
                 "series_id": {"type": "string", "description": "Guide series id, if known, for a series rule."},
                 "channel": {"type": "string", "description": "Channel number to record on."},
                 "date_time": {

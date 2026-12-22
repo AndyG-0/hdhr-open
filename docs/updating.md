@@ -1,13 +1,41 @@
 # Updating & Uninstalling
 
-These scripts apply to the [barebones (non-Docker) install](installation.md#barebones-no-docker).
-For Docker, pull the new image/tag and `docker compose up -d --build` (or
-`docker compose -f docker-compose.prod.yml up -d` for tagged images)
-instead.
+## Release channels
+
+HDHR Open ships on two channels:
+
+| Channel | What it is | Docker image tag | Barebones install |
+| --- | --- | --- | --- |
+| **Stable** (default) | Numbered releases (`vX.Y.Z`), listed on [GitHub Releases](https://github.com/AndyG-0/hdhr-open/releases) | `stable` (also `latest`), or a version such as `0.16.0` / `0.16` | `HDHROPEN_CHANNEL=stable` |
+| **Edge** | Every change merged to `main`, as soon as it lands — newer, but less tested | `edge`, or `edge-<commit>` to pin one build | `HDHROPEN_CHANNEL=edge` |
+
+Edge can include database changes that a stable release doesn't have yet,
+and the database can't be moved back to an older version. Switching from
+edge to stable is safe: an install that is ahead of the newest release stays
+where it is until a newer release comes out, then follows stable from there.
+Back up `storage.db` before trying edge on an install you care about.
+
+### Docker
+
+`docker-compose.prod.yml` follows `latest` (stable) unless `HDHROPEN_VERSION`
+says otherwise. Set it in a `.env` file next to the compose file:
+
+```sh
+HDHROPEN_VERSION=edge      # follow main
+HDHROPEN_VERSION=stable    # follow releases (the default)
+HDHROPEN_VERSION=0.16.0    # stay on one release
+```
+
+then `docker compose -f docker-compose.prod.yml up -d` — it pulls the image
+for that tag every time. If you build locally with `docker-compose.yml`
+instead, check out the code you want (`main` for edge, a `vX.Y.Z` tag for
+stable) and run `docker compose up -d --build`.
 
 ## Updating
 
-Run the standalone update script to pull the latest code, rebuild, and
+These scripts apply to the [barebones (non-Docker) install](installation.md#barebones-no-docker).
+
+Run the standalone update script to move to the newest release, rebuild, and
 restart the services — no interactive prompts, preserves your
 configuration:
 
@@ -21,7 +49,21 @@ Or as a one-liner without a local checkout:
 curl -fsSL https://raw.githubusercontent.com/andyg-0/hdhr-open/main/deploy/update.sh | bash
 ```
 
-Rerunning the main installer also works and has the same effect — see
+To follow edge (`main`) instead, set `HDHROPEN_CHANNEL=edge` each time you
+update:
+
+```bash
+HDHROPEN_CHANNEL=edge bash ~/hdhr-open/deploy/update.sh
+```
+
+`HDHROPEN_REPOSITORY_REF=<branch>` follows any other branch instead.
+
+Installs made before release channels existed followed `main`. They now
+follow stable: the first update leaves them where they are if they're newer
+than the latest release, and moves them to releases from then on.
+
+Rerunning the main installer also works and has the same effect, and takes
+the same `HDHROPEN_CHANNEL` setting — see
 [Installation](installation.md#barebones-no-docker).
 
 ## Uninstalling

@@ -1,17 +1,26 @@
 #!/usr/bin/env bash
-# Fast-forward a native HDHR Open installation to the latest code on the
-# configured branch, rebuild both services, and restart them.  Safe to
-# re-run; preserves backend/.env, frontend/.env, and storage.db.
+# Move a native HDHR Open installation to the newest release (or, with
+# HDHROPEN_CHANNEL=edge, the latest code on main), rebuild both services, and
+# restart them.  Safe to re-run; preserves backend/.env, frontend/.env, and
+# storage.db.
 #
 # Run as the non-root account that owns the installation:
 #   bash ~/hdhr-open/deploy/update.sh
 #
 # Or as a one-liner:
 #   curl -fsSL https://raw.githubusercontent.com/andyg-0/hdhr-open/main/deploy/update.sh | bash
+#
+# Follow main instead of releases with HDHROPEN_CHANNEL=edge.
 set -euo pipefail
 IFS=$'\n\t'
 
-readonly REPOSITORY_REF="${HDHROPEN_REPOSITORY_REF:-main}"
+# Which code to run: the newest release (HDHROPEN_CHANNEL=stable, the
+# default) or main (HDHROPEN_CHANNEL=edge).  HDHROPEN_REPOSITORY_REF names a
+# branch to follow instead of either.
+readonly CHANNEL="${HDHROPEN_CHANNEL:-stable}"
+readonly REPOSITORY_REF="${HDHROPEN_REPOSITORY_REF:-}"
+TARGET_KIND=""
+TARGET_REF=""
 # Oldest version the frontend builds and runs on (frontend/package.json engines).
 readonly NODE_MIN_VERSION="22.17.0"
 
@@ -57,11 +66,69 @@ check_node_version() {
     fail "Node.js $NODE_MIN_VERSION or newer is required (found $version).  Re-run install.sh to upgrade it."
 }
 
+# Prints the newest vX.Y.Z tag on the remote $1 (pre-releases left out).
+latest_release_tag() {
+  git ls-remote --tags --refs "$1" 'v*' | sed 's#.*refs/tags/##' |
+    grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true
+}
+
+# Sets TARGET_KIND (branch or tag) and TARGET_REF: HDHROPEN_REPOSITORY_REF
+# when it is set, otherwise the newest release (stable) or main (edge).
+resolve_target() {
+  local remote="$1"
+  if [[ -n "$REPOSITORY_REF" ]]; then
+    TARGET_KIND=branch
+    TARGET_REF="$REPOSITORY_REF"
+    return
+  fi
+  case "$CHANNEL" in
+  edge)
+    TARGET_KIND=branch
+    TARGET_REF=main
+    ;;
+  stable)
+    TARGET_KIND=tag
+    TARGET_REF="$(latest_release_tag "$remote")"
+    [[ -n "$TARGET_REF" ]] || fail "No release found at $remote.  Set HDHROPEN_CHANNEL=edge to follow main instead."
+    ;;
+  *) fail "HDHROPEN_CHANNEL must be stable or edge (got '$CHANNEL')." ;;
+  esac
+}
+
+# Moves the checkout in $1 to the target, but never backwards: database
+# migrations can't be undone, so an install that is already newer than the
+# target (one that followed main, say) stays put until the target catches up.
+checkout_target() {
+  local dir="$1" target head new
+  if [[ "$TARGET_KIND" == branch ]]; then
+    git -C "$dir" fetch --quiet origin "+refs/heads/$TARGET_REF:refs/remotes/origin/$TARGET_REF"
+    target="refs/remotes/origin/$TARGET_REF"
+  else
+    git -C "$dir" fetch --quiet origin "+refs/tags/$TARGET_REF:refs/tags/$TARGET_REF"
+    target="refs/tags/$TARGET_REF"
+  fi
+  head="$(git -C "$dir" rev-parse HEAD)"
+  new="$(git -C "$dir" rev-parse "$target^{commit}")"
+  if [[ "$head" != "$new" ]]; then
+    if git -C "$dir" merge-base --is-ancestor "$new" "$head"; then
+      printf 'This install is newer than %s, so it stays on %s until a newer one is out.\n' \
+        "$TARGET_REF" "$(git -C "$dir" describe --tags --always)"
+      return
+    fi
+    git -C "$dir" merge-base --is-ancestor "$head" "$new" ||
+      fail "$dir has commits that $TARGET_REF doesn't.  Set HDHROPEN_REPOSITORY_REF to the branch it follows."
+  fi
+  if [[ "$TARGET_KIND" == branch ]]; then
+    git -C "$dir" checkout --quiet -B "$TARGET_REF" "$target"
+  else
+    git -C "$dir" -c advice.detachedHead=false checkout --quiet --detach "$target"
+  fi
+}
+
 sync_repository() {
-  info "Fetching latest code"
-  git -C "$INSTALL_DIR" fetch --quiet origin "$REPOSITORY_REF"
-  # Abort if local changes would prevent a fast-forward.
-  git -C "$INSTALL_DIR" merge --ff-only "origin/$REPOSITORY_REF"
+  resolve_target "$(git -C "$INSTALL_DIR" remote get-url origin)"
+  info "Fetching $TARGET_REF"
+  checkout_target "$INSTALL_DIR"
 }
 
 build_application() {

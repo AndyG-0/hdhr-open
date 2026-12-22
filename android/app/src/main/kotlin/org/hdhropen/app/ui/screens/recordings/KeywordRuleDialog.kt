@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.hdhropen.kit.models.HDHomeRunChannel
+import org.hdhropen.kit.models.RecordingRuleDefaults
 import org.hdhropen.kit.models.RecordingRuleOptions
 
 // Mirrors the web client's HDHomeRunKeywordRuleDialog.svelte — creates a
@@ -26,6 +27,7 @@ import org.hdhropen.kit.models.RecordingRuleOptions
 fun KeywordRuleDialog(
     channels: List<HDHomeRunChannel>,
     loading: Boolean,
+    paddingDefaults: RecordingRuleDefaults? = null,
     onConfirm: (title: String, options: RecordingRuleOptions) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -174,6 +176,14 @@ fun KeywordRuleDialog(
                         label = { Text("End padding (min)") },
                         modifier = Modifier.weight(1f),
                         singleLine = true
+                    )
+                }
+                paddingDefaults?.newRuleHint?.let { hint ->
+                    Text(
+                        hint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
 

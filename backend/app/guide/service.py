@@ -21,7 +21,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app.async_utils import run_in_background
 from app.config import resolve_poster_backfill_enabled
-from app.dvr.builtin import poster_lookup, release_dates
+from app.dvr.builtin import poster_lookup, release_dates, title_ratings
 from app.integrations import hdhomerun_client
 from app.integrations.hdhomerun_client import HDHomeRunError
 from app.storage import db
@@ -193,7 +193,8 @@ async def refresh_hdhomerun_guide() -> None:
         await poster_lookup.backfill_missing_images(all_rows, write_back=_write_back)
         await poster_lookup.cleanup_expired_poster_cache()
         await release_dates.cleanup_expired_release_misses()
-        run_in_background(release_dates.prefetch_release_dates(all_rows))
+        await title_ratings.cleanup_expired_title_ratings()
+        run_in_background(title_ratings.prefetch_guide_metadata(all_rows))
 
     # New guide data just landed - retry any builtin rules that fell back
     # from the official DVR for lack of a resolvable SeriesID, in case this

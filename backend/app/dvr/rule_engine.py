@@ -173,6 +173,7 @@ async def create_hdhomerun_series_watch_rule(
     title: str | None,
     max_episodes_to_keep: int | None = None,
     comskip_override: str | None = None,
+    commercial_cut_override: str | None = None,
 ) -> dict[str, Any]:
     """Track a free-account series intent locally instead of submitting a
     real auto-record rule the official DVR engine would silently never
@@ -196,6 +197,7 @@ async def create_hdhomerun_series_watch_rule(
         "priority": 0,
         "max_episodes_to_keep": max_episodes_to_keep,
         "comskip_override": comskip_override or "default",
+        "commercial_cut_override": commercial_cut_override or "default",
     }
     await asyncio.to_thread(db.create_recording_rule, rule_entry)
     # Don't make the user wait up to an hour for the next scheduled sync to
@@ -218,6 +220,7 @@ async def create_builtin_recording_rule(
     keyword_query: str | None,
     fallback_reason: str | None = None,
     comskip_override: str | None = None,
+    commercial_cut_override: str | None = None,
 ) -> dict[str, Any]:
     rule_id = f"rule_{uuid.uuid4().hex[:12]}"
     rule_type = "single" if date_time is not None else "series"
@@ -245,6 +248,9 @@ async def create_builtin_recording_rule(
         "keyword_query": keyword_query,
         "fallback_reason": fallback_reason,
         "comskip_override": comskip_override if comskip_override in ("always", "never") else "default",
+        "commercial_cut_override": commercial_cut_override
+        if commercial_cut_override in ("always", "never")
+        else "default",
     }
 
     await asyncio.to_thread(db.create_recording_rule, rule_entry)
@@ -313,6 +319,7 @@ async def create_rule_with_fallback(
                             title=payload.title,
                             max_episodes_to_keep=payload.max_episodes_to_keep,
                             comskip_override=payload.comskip_override,
+                            commercial_cut_override=payload.commercial_cut_override,
                         )
                         return None
                     # No SeriesID to track a watch against either - fall back
@@ -356,6 +363,7 @@ async def create_rule_with_fallback(
                 keyword_query=payload.keyword_query,
                 fallback_reason=fallback_reason,
                 comskip_override=payload.comskip_override,
+                commercial_cut_override=payload.commercial_cut_override,
             )
             return fallback_reason
 
@@ -373,6 +381,7 @@ async def create_rule_with_fallback(
             keyword_query=payload.keyword_query,
             fallback_reason=fallback_reason,
             comskip_override=payload.comskip_override,
+            commercial_cut_override=payload.commercial_cut_override,
         )
         return fallback_reason
 
@@ -420,6 +429,7 @@ async def attempt_migrate_builtin_fallback_rule(rule: dict[str, Any], settings: 
             title=title,
             max_episodes_to_keep=rule.get("max_episodes_to_keep"),
             comskip_override=rule.get("comskip_override"),
+            commercial_cut_override=rule.get("commercial_cut_override"),
         )
         await asyncio.to_thread(remove_rule, rule["id"])
         logger.info(

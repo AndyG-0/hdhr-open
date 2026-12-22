@@ -73,7 +73,7 @@ class AIAssistantViewModel(
                     when (event.type) {
                         "token" -> {
                             event.text?.let { t ->
-                                turnsList[assistantIndex] = turn.copy(text = turn.text + t)
+                                turnsList[assistantIndex] = turn.withText(t)
                                 _turns.value = turnsList
                             }
                         }
@@ -81,10 +81,9 @@ class AIAssistantViewModel(
                             val callId = event.id
                             val tool = event.tool
                             if (callId != null && tool != null) {
-                                val updatedCalls = turn.toolCalls.toMutableList().apply {
-                                    add(AIToolCallRecord(id = callId, name = tool, arguments = event.arguments ?: emptyMap()))
-                                }
-                                turnsList[assistantIndex] = turn.copy(toolCalls = updatedCalls)
+                                turnsList[assistantIndex] = turn.withToolCall(
+                                    AIToolCallRecord(id = callId, name = tool, arguments = event.arguments ?: emptyMap())
+                                )
                                 _turns.value = turnsList
                             }
                         }

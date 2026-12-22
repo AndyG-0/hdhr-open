@@ -101,14 +101,44 @@ data class AIToolCallRecord(
     var result: Map<String, JsonElement>? = null
 )
 
+/**
+ * One model round of an assistant turn: the text it wrote, then the tools it
+ * called (by id, into [AIChatTurn.toolCalls]). A turn with tools has several
+ * (text → calls → results → more text), resent in that order so the list the
+ * model wrote after a search follows that search's results, as it did when written.
+ */
+data class AIAssistantRound(
+    val text: String = "",
+    val toolCallIds: List<String> = emptyList()
+)
+
 data class AIChatTurn(
     val id: String = UUID.randomUUID().toString(),
     val role: String,
     var text: String = "",
     val toolStatuses: MutableList<AIToolStatusEntry> = mutableListOf(),
     var actionPreview: AIActionPreviewEntry? = null,
-    val toolCalls: MutableList<AIToolCallRecord> = mutableListOf()
-)
+    val toolCalls: MutableList<AIToolCallRecord> = mutableListOf(),
+    /** Empty for a turn built without streaming: then it is one round of [text] and [toolCalls]. */
+    val rounds: List<AIAssistantRound> = emptyList()
+) {
+    /** Streamed text; text after a round's tool calls starts the next round. */
+    fun withText(fragment: String): AIChatTurn {
+        val last = rounds.lastOrNull()
+        val updated = if (last == null || last.toolCallIds.isNotEmpty()) {
+            rounds + AIAssistantRound(text = fragment)
+        } else {
+            rounds.dropLast(1) + last.copy(text = last.text + fragment)
+        }
+        return copy(text = text + fragment, rounds = updated)
+    }
+
+    fun withToolCall(call: AIToolCallRecord): AIChatTurn {
+        val last = rounds.lastOrNull() ?: AIAssistantRound()
+        val updated = rounds.dropLast(if (rounds.isEmpty()) 0 else 1) + last.copy(toolCallIds = last.toolCallIds + call.id)
+        return copy(toolCalls = (toolCalls + call).toMutableList(), rounds = updated)
+    }
+}
 
 object AIChatHelpers {
     val quickSuggestions = listOf(
@@ -128,22 +158,26 @@ object AIChatHelpers {
                 continue
             }
 
-            val resolvedCalls = turn.toolCalls.filter { it.result != null }
-            if (resolvedCalls.isEmpty()) {
-                if (turn.text.isNotBlank()) {
-                    wire.add(AIChatWireMessage(role = "assistant", content = JsonPrimitive(turn.text)))
+            val callsById = turn.toolCalls.associateBy { it.id }
+            val rounds = turn.rounds.ifEmpty { listOf(AIAssistantRound(turn.text, turn.toolCalls.map { it.id })) }
+            for (round in rounds) {
+                val resolvedCalls = round.toolCallIds.mapNotNull { callsById[it] }.filter { it.result != null }
+                if (resolvedCalls.isEmpty()) {
+                    if (round.text.isNotBlank()) {
+                        wire.add(AIChatWireMessage(role = "assistant", content = JsonPrimitive(round.text)))
+                    }
+                    continue
                 }
-                continue
-            }
 
-            val wireCalls = resolvedCalls.map {
-                AIChatWireToolCall(id = it.id, name = it.name, arguments = it.arguments)
-            }
-            wire.add(AIChatWireMessage(role = "assistant", content = JsonPrimitive(turn.text), toolCalls = wireCalls))
+                val wireCalls = resolvedCalls.map {
+                    AIChatWireToolCall(id = it.id, name = it.name, arguments = it.arguments)
+                }
+                wire.add(AIChatWireMessage(role = "assistant", content = JsonPrimitive(round.text), toolCalls = wireCalls))
 
-            for (call in resolvedCalls) {
-                call.result?.let { res ->
-                    wire.add(AIChatWireMessage(role = "tool", content = JsonObject(res), toolCallId = call.id, name = call.name))
+                for (call in resolvedCalls) {
+                    call.result?.let { res ->
+                        wire.add(AIChatWireMessage(role = "tool", content = JsonObject(res), toolCallId = call.id, name = call.name))
+                    }
                 }
             }
         }

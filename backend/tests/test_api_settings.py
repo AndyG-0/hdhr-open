@@ -30,11 +30,16 @@ def test_get_settings_returns_env_default(client, tmp_db):
         "sports_extension_enabled": False,
         "sports_extension_max_minutes": "240",
         "comskip_mode": "all",
+        "commercial_cut_mode": "none",
+        "commercial_cut_risk_acknowledged": False,
+        "recording_original_retention_days": "0",
         "discovery_enabled": False,
         "poster_backfill_enabled": True,
         "sports_autorecord_enabled": False,
         "sports_autorecord_top25_enabled": False,
         "hdhomerun_free_series_workaround_enabled": False,
+        "default_start_padding_seconds": 0,
+        "default_end_padding_seconds": 0,
     }
 
 
@@ -138,3 +143,65 @@ def test_changing_top25_syncs_right_away(client, tmp_db, monkeypatch):
     assert not sync.called
     client.patch("/api/settings", json={"sports_autorecord_top25_enabled": False})
     assert sync.called
+
+
+def test_automatic_commercial_removal_needs_the_risk_acknowledged(client, tmp_db):
+    assert client.patch("/api/settings", json={"commercial_cut_mode": "all"}).status_code == 400
+
+    response = client.patch(
+        "/api/settings", json={"commercial_cut_mode": "per_rule", "commercial_cut_risk_acknowledged": True}
+    )
+    assert response.status_code == 200
+    assert response.json()["commercial_cut_mode"] == "per_rule"
+
+    # Taking the acknowledgment back while it's on isn't allowed either.
+    assert client.patch("/api/settings", json={"commercial_cut_risk_acknowledged": False}).status_code == 400
+    assert (
+        client.patch(
+            "/api/settings", json={"commercial_cut_mode": "none", "commercial_cut_risk_acknowledged": False}
+        ).json()["commercial_cut_mode"]
+        == "none"
+    )
+
+
+def test_commercial_removal_mode_must_be_known(client, tmp_db):
+    assert client.patch("/api/settings", json={"commercial_cut_mode": "sometimes"}).status_code == 422
+
+
+@pytest.mark.parametrize("value, stored", [(0, "0"), ("30", "30"), (7, "7")])
+def test_original_retention_days(client, tmp_db, value, stored):
+    response = client.patch("/api/settings", json={"recording_original_retention_days": value})
+    assert response.status_code == 200
+    assert response.json()["recording_original_retention_days"] == stored
+    assert config.resolve_original_retention_days() == int(stored)
+
+
+@pytest.mark.parametrize("value", [-1, "soon", 1.5, True, 100000])
+def test_original_retention_days_rejects_what_is_not_a_number_of_days(client, tmp_db, value):
+    assert client.patch("/api/settings", json={"recording_original_retention_days": value}).status_code == 422
+
+
+def test_patch_settings_persists_default_padding_seconds(client, tmp_db):
+    response = client.patch(
+        "/api/settings", json={"default_start_padding_seconds": 30, "default_end_padding_seconds": "120"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["default_start_padding_seconds"] == 30
+    assert response.json()["default_end_padding_seconds"] == 120
+    assert config.resolve_default_padding_seconds() == (30, 120)
+
+
+@pytest.mark.parametrize("value", [-1, 6 * 60 * 60 + 1, "abc", True, 1.5])
+def test_patch_settings_rejects_invalid_default_padding(client, tmp_db, value):
+    response = client.patch("/api/settings", json={"default_start_padding_seconds": value})
+
+    assert response.status_code == 422
+
+
+def test_patch_settings_empty_default_padding_resets_to_zero(client, tmp_db):
+    client.patch("/api/settings", json={"default_end_padding_seconds": 90})
+    response = client.patch("/api/settings", json={"default_end_padding_seconds": ""})
+
+    assert response.status_code == 200
+    assert response.json()["default_end_padding_seconds"] == 0

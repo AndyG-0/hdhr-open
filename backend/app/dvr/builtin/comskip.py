@@ -306,8 +306,20 @@ async def run_comskip_sweep() -> None:
                 comskip_status="done" if ok else "failed",
                 comskip_attempts=attempts + 1,
             )
+        if ok:
+            # Once the scan has let go of the file.
+            await _cut_after_detection(recording["id"])
 
     await _run_hdhomerun_comskip_sweep(global_mode)
+
+
+async def _cut_after_detection(recording_id: str) -> None:
+    from app.dvr.media import commercial_cut
+
+    try:
+        await commercial_cut.cut_after_detection(recording_id)
+    except Exception:
+        logger.exception("Removing the commercials from recording [%s] failed", recording_id)
 
 
 def register(scheduler: AsyncIOScheduler) -> None:

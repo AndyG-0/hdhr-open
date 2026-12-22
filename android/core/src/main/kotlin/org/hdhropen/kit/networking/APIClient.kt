@@ -257,6 +257,9 @@ class APIClient(
     suspend fun listRecordingRules(): List<HDHomeRunRecordingRule> =
         request(APIEndpoints.recordingRules())
 
+    suspend fun recordingRuleDefaults(): RecordingRuleDefaults =
+        request(APIEndpoints.recordingRuleDefaults())
+
     suspend fun addRecordingRule(payload: AddRecordingRulePayload): List<HDHomeRunRecordingRule> =
         request(APIEndpoints.recordingRules(), method = "POST", body = json.encodeToString(payload))
 

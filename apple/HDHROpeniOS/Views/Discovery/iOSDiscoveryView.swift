@@ -35,6 +35,8 @@ public struct iOSDiscoveryView: View {
         case "favorite_team": "Favorite team"
         case "network_pick": "Network pick"
         case "new_and_notable": "New & notable"
+        case "top_pick": "Top pick"
+        case "coming_up": "Coming up"
         default: nil
         }
     }

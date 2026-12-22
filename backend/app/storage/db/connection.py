@@ -743,6 +743,39 @@ CREATE TABLE IF NOT EXISTS movie_release_cache (
 CREATE INDEX IF NOT EXISTS idx_movie_release_cache_looked_up_at ON movie_release_cache (looked_up_at);
 """
 
+# How well known and rated each movie/show title is on TMDB (see
+# app.dvr.builtin.title_ratings), for ranking Discovery. vote_count IS NULL
+# is a confirmed miss.
+_migration_29 = """
+CREATE TABLE IF NOT EXISTS title_rating_cache (
+    kind TEXT NOT NULL,
+    cache_key TEXT NOT NULL,
+    popularity REAL,
+    vote_average REAL,
+    vote_count INTEGER,
+    looked_up_at TEXT NOT NULL,
+    PRIMARY KEY (kind, cache_key)
+);
+CREATE INDEX IF NOT EXISTS idx_title_rating_cache_looked_up_at ON title_rating_cache (looked_up_at);
+"""
+
+
+# Permanent commercial removal: a per-rule override like comskip_override (see
+# app.dvr.media.commercial_cut), and when each kept original was made, so that
+# it can be deleted after the days the admin chose. Originals kept from before
+# count from now.
+def _migration_30(conn: sqlite3.Connection) -> None:
+    rule_cols = {row[1] for row in conn.execute("PRAGMA table_info(recording_rules)")}
+    if rule_cols and "commercial_cut_override" not in rule_cols:
+        conn.execute("ALTER TABLE recording_rules ADD COLUMN commercial_cut_override TEXT NOT NULL DEFAULT 'default'")
+    recording_cols = {row[1] for row in conn.execute("PRAGMA table_info(recordings)")}
+    if recording_cols and "trim_original_created_at" not in recording_cols:
+        conn.execute("ALTER TABLE recordings ADD COLUMN trim_original_created_at REAL")
+        conn.execute(
+            "UPDATE recordings SET trim_original_created_at = CAST(strftime('%s', 'now') AS REAL) "
+            "WHERE trim_original_path IS NOT NULL"
+        )
+
 
 _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _MIGRATION_1,
@@ -773,6 +806,8 @@ _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _migration_26,
     _migration_27,
     _migration_28,
+    _migration_29,
+    _migration_30,
 )
 
 

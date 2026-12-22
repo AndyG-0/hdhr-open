@@ -1,9 +1,10 @@
 name: Publish Docker images
 
-# Builds and pushes the backend/frontend images to GHCR on every version
-# tag (see README's "Run with pre-built Docker images" section and
-# docker-compose.prod.yml). Tagging a release `vX.Y.Z` (matching VERSION)
-# is what triggers this — pushes to main do not publish images.
+# Builds and pushes the backend/frontend images to GHCR on two channels
+# (see docker-compose.prod.yml and docs/updating.md):
+#   - stable: every version tag `vX.Y.Z` (matching VERSION) publishes
+#     `X.Y.Z`, `X.Y`, `stable` and `latest` (an alias of stable);
+#   - edge: every push to main publishes `edge` and `edge-<short sha>`.
 #
 # Each image is built natively for linux/amd64 and linux/arm64 (Raspberry
 # Pi) on their respective architecture's own hosted runner — no QEMU
@@ -14,8 +15,16 @@ name: Publish Docker images
 # https://docs.docker.com/build/ci/github-actions/multi-platform/#distribute-build-across-multiple-runners
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*.*.*"
+
+# A newer push to main replaces an edge build still in progress; releases
+# always finish.
+concurrency:
+  group: publish-images-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -52,6 +61,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Verify tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
           tag_version="${GITHUB_REF_NAME#v}"
           file_version="$(cat VERSION)"
@@ -145,10 +155,14 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ steps.owner.outputs.name }}/${{ matrix.image }}
+          flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+            type=raw,value=stable,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=edge,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,prefix=edge-,enable=${{ github.ref == 'refs/heads/main' }}
 
       - name: Create manifest list and push
         working-directory: /tmp/digests
@@ -159,4 +173,4 @@ jobs:
 
       - name: Inspect pushed manifest
         run: |
-          docker buildx imagetools inspect ghcr.io/${{ steps.owner.outputs.name }}/${{ matrix.image }}:${{ steps.meta.outputs.version }}
+          docker buildx imagetools inspect "$(jq -r '.tags[0]' <<< "$DOCKER_METADATA_OUTPUT_JSON")"

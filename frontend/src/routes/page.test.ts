@@ -370,6 +370,7 @@ describe('home +page.svelte (guide)', () => {
 			max_episodes_to_keep: 2,
 			server: undefined,
 			comskip_override: 'default',
+			commercial_cut_override: 'default',
 		});
 		vi.useRealTimers();
 	});
