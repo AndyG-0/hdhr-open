@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app import hls_streaming
+from app import async_utils, hls_streaming
 
 
 @pytest.fixture(autouse=True)
@@ -27,6 +27,15 @@ def _fake_ffmpeg_process(*, returncode: int | None = None) -> MagicMock:
     proc.stderr = MagicMock()
     proc.stderr.read = AsyncMock(return_value=b"")
     return proc
+
+
+async def _settle_background_tasks() -> None:
+    """Wait for this loop's fire-and-forget tasks (e.g. create_session's
+    failure-path `terminate_process`), so an assertion about their effect
+    doesn't depend on whether they have been scheduled yet."""
+    loop = asyncio.get_running_loop()
+    while tasks := [t for t in async_utils._background_tasks if t.get_loop() is loop and not t.done()]:
+        await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), 2)
 
 
 def _write_playlist(tmp_dir, segments: int = 1) -> None:
@@ -76,6 +85,7 @@ async def test_create_session_playlist_never_appears_cleans_up(monkeypatch):
 
     assert not tmp_dir.exists()
     assert session_id not in hls_streaming._sessions
+    await _settle_background_tasks()
     process.terminate.assert_called_once()
 
 
@@ -92,6 +102,7 @@ async def test_create_session_on_process_spawned_raising_cleans_up(monkeypatch):
 
     assert not tmp_dir.exists()
     assert session_id not in hls_streaming._sessions
+    await _settle_background_tasks()
     process.terminate.assert_called_once()
 
 
@@ -113,6 +124,7 @@ async def test_create_session_cancelled_mid_poll_cleans_up(monkeypatch):
 
     assert not tmp_dir.exists()
     assert session_id not in hls_streaming._sessions
+    await _settle_background_tasks()
     process.terminate.assert_called_once()
 
 
