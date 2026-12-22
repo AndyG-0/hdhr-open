@@ -74,10 +74,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # Same JDK and Gradle cache as the android job in ci.yml. Autobuild
+      # (JDK 17, no cache) stopped resolving the Kotlin Gradle plugin under
+      # codeql-action 4.39.7, so build the project explicitly instead.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           languages: java-kotlin
-          build-mode: autobuild
+          build-mode: manual
+      - name: Build Android project
+        working-directory: android
+        run: ./gradlew --no-daemon assemble
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           category: "/language:java-kotlin"
