@@ -30,30 +30,9 @@ interface CastContext {
 	removeEventListener(type: string, listener: (event: { castState: CastState }) => void): void;
 }
 
-export interface RemotePlayer {
-	isPaused: boolean;
-	isMediaLoaded: boolean;
-	currentTime: number;
-	duration: number;
-}
-
-export interface RemotePlayerController {
-	addEventListener(type: string, listener: () => void): void;
-	removeEventListener(type: string, listener: () => void): void;
-	playOrPause(): void;
-	seek(): void;
-	stop(): void;
-}
-
 interface CastFramework {
 	CastContext: { getInstance(): CastContext };
 	CastContextEventType: { CAST_STATE_CHANGED: string };
-	RemotePlayer: new () => RemotePlayer;
-	RemotePlayerController: new (player: RemotePlayer) => RemotePlayerController;
-	RemotePlayerEventType: {
-		IS_PAUSED_CHANGED: string;
-		IS_MEDIA_LOADED_CHANGED: string;
-	};
 }
 
 interface CastApi {
@@ -218,17 +197,4 @@ export async function loadCastMedia(session: CastSession, request: CastMediaRequ
 
 export function endCastSession(): void {
 	window.cast?.framework.CastContext.getInstance().endCurrentSession(true);
-}
-
-/** A RemotePlayer/RemotePlayerController pair mirrors play/pause/seek state
- * for whatever's currently loaded on the receiver - only meaningful once a
- * session is active, but constructing them is cheap/safe beforehand (the
- * SDK just reports isMediaLoaded=false until then). */
-export function createRemotePlayer(castApi: CastApi): {
-	remotePlayer: RemotePlayer;
-	controller: RemotePlayerController;
-} {
-	const remotePlayer = new castApi.framework.RemotePlayer();
-	const controller = new castApi.framework.RemotePlayerController(remotePlayer);
-	return { remotePlayer, controller };
 }
