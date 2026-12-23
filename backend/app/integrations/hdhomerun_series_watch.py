@@ -125,10 +125,6 @@ def _find_occurrences(watch: dict[str, Any]) -> list[dict[str, Any]]:
     return sorted(candidates, key=lambda p: p["start_ts"])
 
 
-def _find_next_occurrence(watch: dict[str, Any]) -> dict[str, Any] | None:
-    return next(iter(_find_occurrences(watch)), None)
-
-
 def _episode_key(program: dict[str, Any]) -> str | None:
     season, episode = program.get("season_number"), program.get("episode_number")
     if season is not None and episode is not None:
@@ -145,10 +141,6 @@ def _matching_rule(official_rules: list[dict[str, Any]], series_id: str, start_t
         if rule_start and abs(rule_start - start_ts) <= _EXISTING_RULE_MATCH_TOLERANCE_SECONDS:
             return r
     return None
-
-
-def _already_scheduled(existing_official_rules: list[dict[str, Any]], series_id: str, start_ts: float) -> bool:
-    return _matching_rule(existing_official_rules, series_id, start_ts) is not None
 
 
 async def _withdraw_orphaned_airings(
