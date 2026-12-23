@@ -142,8 +142,8 @@
 			</button>
 		</div>
 	{:else}
-		<button class="danger-link" onclick={() => (confirmingDeleteProfile = true)}
-			>{$_('settings.profile.delete_link')}</button
-		>
+		<button class="danger-link" onclick={() => (confirmingDeleteProfile = true)}>
+			{$_('settings.profile.delete_link')}
+		</button>
 	{/if}
 </section>

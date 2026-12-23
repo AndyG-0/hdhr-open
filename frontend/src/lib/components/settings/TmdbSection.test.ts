@@ -30,9 +30,7 @@ describe('TmdbSection', () => {
 		await fireEvent.input(input, { target: { value: 'secret-key' } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-		await waitFor(() =>
-			expect(updateNetworkIntegration).toHaveBeenCalledWith('tmdb', { api_key: 'secret-key' }),
-		);
+		await waitFor(() => expect(updateNetworkIntegration).toHaveBeenCalledWith('tmdb', { api_key: 'secret-key' }));
 		expect(input).toHaveValue('');
 	});
 

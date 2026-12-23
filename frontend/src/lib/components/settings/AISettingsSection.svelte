@@ -176,12 +176,13 @@
 		</button>
 		{#if aiTestResult}
 			{#if aiTestResult.ok}
-				<span class="test-result ok">{$_('network_settings.test_ok', { values: { detail: aiTestResult.detail } })}</span
-				>
+				<span class="test-result ok">
+					{$_('network_settings.test_ok', { values: { detail: aiTestResult.detail } })}
+				</span>
 			{:else}
-				<span class="test-result fail"
-					>{$_('network_settings.test_fail', { values: { error: aiTestResult.error } })}</span
-				>
+				<span class="test-result fail">
+					{$_('network_settings.test_fail', { values: { error: aiTestResult.error } })}
+				</span>
 			{/if}
 		{/if}
 	</div>
