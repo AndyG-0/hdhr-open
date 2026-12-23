@@ -23,10 +23,6 @@ function parse(value: AirDateValue): Parsed | null {
 	return null;
 }
 
-export function airDateYear(value: AirDateValue): number | null {
-	return parse(value)?.year ?? null;
-}
-
 /** The air date as a short date, or just the year for a movie. Calendar dates never shift by time zone. */
 export function formatAirDate(value: AirDateValue, isMovie: boolean, locale?: string | string[]): string | null {
 	const parsed = parse(value);
