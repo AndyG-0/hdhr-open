@@ -27,7 +27,9 @@ export interface AirPlayController {
 	showAirPlayPicker: () => void;
 	startAirPlayPlayback: () => Promise<void>;
 	stopAirPlayPlayback: () => void;
-	attachVideoElement: (video: (HTMLVideoElement & { webkitShowPlaybackTargetPicker?: () => void }) | null) => () => void;
+	attachVideoElement: (
+		video: (HTMLVideoElement & { webkitShowPlaybackTargetPicker?: () => void }) | null,
+	) => () => void;
 	destroy: () => void;
 }
 
@@ -56,9 +58,7 @@ export function createAirPlayController(options: AirPlayControllerOptions): AirP
 		if (!video || airplaySessionId) return;
 
 		try {
-			airplayResumeFrom = options.getSeekable()
-				? options.getBaseOffsetSeconds() + options.getVideoCurrentTime()
-				: 0;
+			airplayResumeFrom = options.getSeekable() ? options.getBaseOffsetSeconds() + options.getVideoCurrentTime() : 0;
 
 			const { url, sessionId } = await options.buildCastContentUrl();
 			const currentVideo = options.getVideoElement();
@@ -95,10 +95,7 @@ export function createAirPlayController(options: AirPlayControllerOptions): AirP
 			options.setBaseOffsetSeconds(resumeAt);
 			options.setVideoCurrentTime(0);
 			options.refreshCaptions?.();
-			options.createMpegtsPlayerAt(
-				video,
-				options.buildStreamUrl(resumeAt, options.getCurrentAudioIndex()),
-			);
+			options.createMpegtsPlayerAt(video, options.buildStreamUrl(resumeAt, options.getCurrentAudioIndex()));
 		} else {
 			options.createMpegtsPlayerAt(video, options.getSrc());
 		}

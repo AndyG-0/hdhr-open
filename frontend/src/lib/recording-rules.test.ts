@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { HDHomeRunRecordingRule } from '#lib/api.ts';
-import { buildRecordingRuleIndex, findMatchingRecordingRule, findMatchingRecordingRuleIndexed } from './recording-rules';
+import {
+	buildRecordingRuleIndex,
+	findMatchingRecordingRule,
+	findMatchingRecordingRuleIndexed,
+} from './recording-rules';
 
 function rule(overrides: Partial<HDHomeRunRecordingRule>): HDHomeRunRecordingRule {
 	return {
@@ -71,9 +75,7 @@ describe('findMatchingRecordingRule', () => {
 			SeriesID: 'SH012345',
 			KeywordQuery: 'Buckeyes',
 		});
-		expect(
-			findMatchingRecordingRule([r], undefined, { series_id: 'SH012345', synopsis: 'Go Buckeyes!' }),
-		).toBe(r);
+		expect(findMatchingRecordingRule([r], undefined, { series_id: 'SH012345', synopsis: 'Go Buckeyes!' })).toBe(r);
 		expect(
 			findMatchingRecordingRule([r], undefined, { series_id: 'SH012345', synopsis: 'Wolverines vs Spartans' }),
 		).toBeNull();
@@ -106,7 +108,9 @@ describe('findMatchingRecordingRuleIndexed', () => {
 
 	it('returns null when there are no rules', () => {
 		expect(find([], '5.1', { series_id: 'series-1' })).toBeNull();
-		expect(findMatchingRecordingRuleIndexed(buildRecordingRuleIndex(undefined), '5.1', { series_id: 'series-1' })).toBeNull();
+		expect(
+			findMatchingRecordingRuleIndexed(buildRecordingRuleIndex(undefined), '5.1', { series_id: 'series-1' }),
+		).toBeNull();
 	});
 
 	it('matches a ChannelOnly pipe-list rule by channel number (still requires a SeriesID/DateTimeOnly match)', () => {
@@ -138,7 +142,12 @@ describe('findMatchingRecordingRuleIndexed', () => {
 
 	it('first-wins ordering: an earlier rule beats a later one sharing the same channel+minute key', () => {
 		const first = rule({ RecordingRuleID: 'rule-first', DateTimeOnly: 1000, SeriesID: undefined, ChannelOnly: '5.1' });
-		const second = rule({ RecordingRuleID: 'rule-second', DateTimeOnly: 1000, SeriesID: undefined, ChannelOnly: '5.1' });
+		const second = rule({
+			RecordingRuleID: 'rule-second',
+			DateTimeOnly: 1000,
+			SeriesID: undefined,
+			ChannelOnly: '5.1',
+		});
 		expect(find([first, second], '5.1', { start: 1000 })).toBe(first);
 		expect(find([second, first], '5.1', { start: 1000 })).toBe(second);
 	});

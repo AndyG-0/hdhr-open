@@ -25,28 +25,19 @@ export function createFullscreenPipController(options: FullscreenPipControllerOp
 			if (options.getIsFullscreen()) {
 				if (document.exitFullscreen) {
 					await document.exitFullscreen();
-				} else if (
-					(document as unknown as { webkitExitFullscreen?: () => Promise<void> }).webkitExitFullscreen
-				) {
+				} else if ((document as unknown as { webkitExitFullscreen?: () => Promise<void> }).webkitExitFullscreen) {
 					await (document as unknown as { webkitExitFullscreen: () => Promise<void> }).webkitExitFullscreen();
 				}
 			} else {
 				const target = options.getOverlayEl() ?? options.getVideoElement();
 				if (target?.requestFullscreen) {
 					await target.requestFullscreen();
+				} else if ((target as unknown as { webkitRequestFullscreen?: () => Promise<void> })?.webkitRequestFullscreen) {
+					await (target as unknown as { webkitRequestFullscreen: () => Promise<void> }).webkitRequestFullscreen();
 				} else if (
-					(target as unknown as { webkitRequestFullscreen?: () => Promise<void> })?.webkitRequestFullscreen
+					(options.getVideoElement() as unknown as { webkitEnterFullscreen?: () => void })?.webkitEnterFullscreen
 				) {
-					await (
-						target as unknown as { webkitRequestFullscreen: () => Promise<void> }
-					).webkitRequestFullscreen();
-				} else if (
-					(options.getVideoElement() as unknown as { webkitEnterFullscreen?: () => void })
-						?.webkitEnterFullscreen
-				) {
-					(
-						options.getVideoElement() as unknown as { webkitEnterFullscreen: () => void }
-					).webkitEnterFullscreen();
+					(options.getVideoElement() as unknown as { webkitEnterFullscreen: () => void }).webkitEnterFullscreen();
 				}
 			}
 		} catch {
@@ -79,7 +70,7 @@ export function createFullscreenPipController(options: FullscreenPipControllerOp
 			options.setIsFullscreen(
 				Boolean(
 					document.fullscreenElement ||
-						(document as unknown as { webkitFullscreenElement?: Element }).webkitFullscreenElement,
+					(document as unknown as { webkitFullscreenElement?: Element }).webkitFullscreenElement,
 				),
 			);
 		};

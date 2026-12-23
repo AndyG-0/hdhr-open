@@ -179,10 +179,13 @@ describe('playback store', () => {
 		startPlayback(media(), '/player', context());
 
 		const currentRoute = '/player';
-		const updated = syncOwnedPlaybackContext(() => currentRoute, () => ({
-			...context(),
-			recordingLoading: 'rec-789',
-		}));
+		const updated = syncOwnedPlaybackContext(
+			() => currentRoute,
+			() => ({
+				...context(),
+				recordingLoading: 'rec-789',
+			}),
+		);
 
 		expect(updated).toBe(true);
 		expect(get(playback).context?.recordingLoading).toBe('rec-789');

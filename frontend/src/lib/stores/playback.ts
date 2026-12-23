@@ -7,14 +7,8 @@ import {
 	type RecordingRuleOptions,
 } from '#lib/api.ts';
 import { getActiveCastSessionId, endCastSession, setActiveCastSessionId } from '#lib/cast/cast-loader.ts';
-import {
-	isKeepPlayingOnNavigateEnabled,
-	setKeepPlayingOnNavigateEnabled,
-} from '#lib/keep-playing-preference.ts';
-import {
-	isAutoSkipCommercialsEnabled,
-	setAutoSkipCommercialsEnabled,
-} from '#lib/auto-skip-commercials-preference.ts';
+import { isKeepPlayingOnNavigateEnabled, setKeepPlayingOnNavigateEnabled } from '#lib/keep-playing-preference.ts';
+import { isAutoSkipCommercialsEnabled, setAutoSkipCommercialsEnabled } from '#lib/auto-skip-commercials-preference.ts';
 import { createWatchSessionHeartbeat } from './watchSessionHeartbeat';
 
 export interface PlaybackMedia {
@@ -52,11 +46,7 @@ export interface PlaybackContext {
 		channelNumber?: string | null,
 		options?: RecordingRuleOptions,
 	) => Promise<void> | void;
-	onUpdateRule?: (
-		ruleId: string,
-		mode: 'episode' | 'series',
-		options: RecordingRuleOptions,
-	) => Promise<void> | void;
+	onUpdateRule?: (ruleId: string, mode: 'episode' | 'series', options: RecordingRuleOptions) => Promise<void> | void;
 	onCancelRule?: (ruleId: string) => Promise<void> | void;
 	onToggleFavorite?: (channelNumber: string) => Promise<void> | void;
 	onChannelChange?: (channel: HDHomeRunChannel) => void;

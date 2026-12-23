@@ -92,7 +92,11 @@ export interface CellLayout {
 	width: number;
 }
 
-export function computeCellLayout(airings: HDHomeRunGuideEntry[], windowStart: number, windowEnd: number): CellLayout[] {
+export function computeCellLayout(
+	airings: HDHomeRunGuideEntry[],
+	windowStart: number,
+	windowEnd: number,
+): CellLayout[] {
 	const layouts: CellLayout[] = [];
 	for (const airing of airings) {
 		if (airing.start == null || airing.end == null) continue;

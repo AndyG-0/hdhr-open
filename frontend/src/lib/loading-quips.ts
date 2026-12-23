@@ -20,13 +20,13 @@ export const DEFAULT_LOADING_QUIPS = [
 	'Checking the weather for atmospheric interference…',
 	'Calibrating the antenna rotor motor…',
 	'Buffering the dramatic pauses…',
-	'Counting dropped frames so you don\'t have to…',
+	"Counting dropped frames so you don't have to…",
 	'De-interlacing the space-time continuum…',
 	'Searching for the remote between the couch cushions…',
 	'Spinning up the digital hamster wheel…',
 	'Feeding the silicon dust bunnies…',
 	'Re-pointing the antenna toward the north star…',
-	'Herding stray packets across the LAN…'
+	'Herding stray packets across the LAN…',
 ];
 
 /**
