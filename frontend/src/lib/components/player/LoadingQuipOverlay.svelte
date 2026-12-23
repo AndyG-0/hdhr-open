@@ -41,7 +41,9 @@
 			</svg>
 		</div>
 		{#key quipKey}
-			<p class="quip-text" data-testid="loading-quip-text">{currentQuip || getNextLoadingQuip(undefined, customQuips)}</p>
+			<p class="quip-text" data-testid="loading-quip-text">
+				{currentQuip || getNextLoadingQuip(undefined, customQuips)}
+			</p>
 		{/key}
 	</div>
 {/if}
@@ -124,7 +126,9 @@
 		font-size: 1.1rem;
 		font-weight: 500;
 		color: #ffffff;
-		text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8), 0 0 2px rgba(0, 0, 0, 0.9);
+		text-shadow:
+			0 2px 8px rgba(0, 0, 0, 0.8),
+			0 0 2px rgba(0, 0, 0, 0.9);
 		max-width: 28rem;
 		line-height: 1.4;
 		animation: quip-slide-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);

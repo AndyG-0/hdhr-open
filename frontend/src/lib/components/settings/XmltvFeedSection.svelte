@@ -131,8 +131,8 @@
 							? $_('network_settings.xmltv_stat_channels_detail', {
 									values: {
 										feed: xmltvStats.channels_in_feed,
-										mapped: xmltvStats.mapped_channels_count
-									}
+										mapped: xmltvStats.mapped_channels_count,
+									},
 								})
 							: '0'}
 					</span>
@@ -142,7 +142,7 @@
 					<span class="stat-value">
 						{xmltvStats.days_count > 0
 							? $_('network_settings.xmltv_stat_days_value', {
-									values: { count: xmltvStats.days_count }
+									values: { count: xmltvStats.days_count },
 								})
 							: '0'}
 					</span>
@@ -158,9 +158,7 @@
 				<div class="stat-card">
 					<span class="stat-label">{$_('network_settings.xmltv_stat_programs')}</span>
 					<span class="stat-value">
-						{xmltvStats.programs_count > 0
-							? xmltvStats.programs_count.toLocaleString()
-							: '0'}
+						{xmltvStats.programs_count > 0 ? xmltvStats.programs_count.toLocaleString() : '0'}
 					</span>
 				</div>
 			</div>

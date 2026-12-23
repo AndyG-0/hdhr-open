@@ -29,9 +29,9 @@
 <section>
 	<h3>Commercial detection</h3>
 	<p class="hint">
-		Runs comskip against completed recordings to mark commercial breaks for skip-ahead during
-		playback. Applies to Built-in DVR recordings, and to HDHomeRun DVR recordings once a local
-		recordings path is configured under HDHomeRun network settings.
+		Runs comskip against completed recordings to mark commercial breaks for skip-ahead during playback. Applies to
+		Built-in DVR recordings, and to HDHomeRun DVR recordings once a local recordings path is configured under HDHomeRun
+		network settings.
 	</p>
 	<label class="radio-row">
 		<input type="radio" name="comskip-mode" value="all" bind:group={mode} />

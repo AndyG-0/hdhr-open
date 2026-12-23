@@ -112,9 +112,7 @@ const RESTART_GRACE_MS = 10_000;
 // order - the old, resolution-unaware behavior.
 function effectiveAutoTierOrder(sourceHeight: number | null): AutoTier[] {
 	if (!sourceHeight || sourceHeight <= 0) return TIER_ORDER;
-	const ladder = TIER_ORDER.filter(
-		(tier) => tier === 'high' || TIER_SCALE_HEIGHT[tier]! < sourceHeight,
-	);
+	const ladder = TIER_ORDER.filter((tier) => tier === 'high' || TIER_SCALE_HEIGHT[tier]! < sourceHeight);
 	// Keep a floor below "high" even for a sub-360p source, so a
 	// connection too slow even for "low" still has a lever to pull -
 	// despite "minimal" being technically an upscale there, this is the

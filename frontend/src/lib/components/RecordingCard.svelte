@@ -17,16 +17,7 @@
 		deleting?: boolean;
 	}
 
-	let {
-		recording,
-		variant,
-		onWatchLive,
-		onPlay,
-		onPopout,
-		onToggleProtected,
-		onDelete,
-		deleting,
-	}: Props = $props();
+	let { recording, variant, onWatchLive, onPlay, onPopout, onToggleProtected, onDelete, deleting }: Props = $props();
 
 	const ruleLabel = $derived(ruleSourceLabel($_, recording.rule_source, recording.rule_title));
 
@@ -169,7 +160,13 @@
 			if (t.includes('hockey') || t.includes('nhl')) return '🏒';
 			if (t.includes('golf') || t.includes('pga')) return '⛳';
 			if (t.includes('racing') || t.includes('nascar') || t.includes('formula 1') || t.includes('f1')) return '🏎️';
-			if (t.includes('boxing') || t.includes('mma') || t.includes('ufc') || t.includes('wwe') || t.includes('wrestling'))
+			if (
+				t.includes('boxing') ||
+				t.includes('mma') ||
+				t.includes('ufc') ||
+				t.includes('wwe') ||
+				t.includes('wrestling')
+			)
 				return '🥊';
 			return '🏆';
 		}
@@ -197,9 +194,9 @@
 				</span>
 				<span class="rec-badge">{$_('hdhomerun.tile.recording_badge')}</span>
 				{#if recording.record_end}
-					<span class="rec-end"
-						>{$_('hdhomerun.detail.recording_until', { values: { time: formatTime(recording.record_end) } })}</span
-					>
+					<span class="rec-end">
+						{$_('hdhomerun.detail.recording_until', { values: { time: formatTime(recording.record_end) } })}
+					</span>
 				{/if}
 			</div>
 			<span class="rec-title">{recording.title}</span>
@@ -209,9 +206,9 @@
 			{#if recording.synopsis}<p class="rec-synopsis">{recording.synopsis}</p>{/if}
 			<div class="rec-meta">
 				{#if recording.channel_name || recording.channel_number}
-					<span class="rec-channel"
-						>{recording.channel_number ? `${recording.channel_number} ` : ''}{recording.channel_name || ''}</span
-					>
+					<span class="rec-channel">
+						{recording.channel_number ? `${recording.channel_number} ` : ''}{recording.channel_name || ''}
+					</span>
 				{/if}
 				{#if recording.category}
 					<span class="rec-category-tag">{recording.category}</span>
@@ -267,7 +264,9 @@
 					<span class="rec-meta-item">{formatBytes(recording.file_size_bytes)}</span>
 				{/if}
 				{#if formatResolution(recording.video_width, recording.video_height)}
-					<span class="rec-media-tag resolution">{formatResolution(recording.video_width, recording.video_height)}</span>
+					<span class="rec-media-tag resolution">
+						{formatResolution(recording.video_width, recording.video_height)}
+					</span>
 				{/if}
 				{#if recording.has_captions}
 					<span class="rec-media-tag cc">CC</span>

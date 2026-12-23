@@ -33,9 +33,15 @@ const {
 	listRecordingRules: vi.fn(),
 	hdhomerunPlaybackUrl: vi.fn((url: string) => `http://localhost/playback?url=${url}`),
 	hdhomerunRecordingStreamUrl: vi.fn((url: string) => `http://localhost/stream?url=${url}`),
-	hdhomerunRecordingCaptionsUrl: vi.fn((opts: { recordingId: string }) => `http://localhost/captions/${opts.recordingId}.vtt`),
-	hdhomerunRecordingThumbnailVttUrl: vi.fn((opts: { recordingId: string }) => `http://localhost/thumbs/${opts.recordingId}.vtt`),
-	hdhomerunRecordingThumbnailSpriteUrl: vi.fn((opts: { recordingId: string }) => `http://localhost/thumbs/${opts.recordingId}.jpg`),
+	hdhomerunRecordingCaptionsUrl: vi.fn(
+		(opts: { recordingId: string }) => `http://localhost/captions/${opts.recordingId}.vtt`,
+	),
+	hdhomerunRecordingThumbnailVttUrl: vi.fn(
+		(opts: { recordingId: string }) => `http://localhost/thumbs/${opts.recordingId}.vtt`,
+	),
+	hdhomerunRecordingThumbnailSpriteUrl: vi.fn(
+		(opts: { recordingId: string }) => `http://localhost/thumbs/${opts.recordingId}.jpg`,
+	),
 	hdhomerunRecordingDetail: vi.fn().mockResolvedValue({
 		is_in_progress: false,
 		duration_seconds: 120,

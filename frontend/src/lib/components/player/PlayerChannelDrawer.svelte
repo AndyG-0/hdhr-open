@@ -179,7 +179,9 @@
 		padding: 0.2rem 0.4rem;
 		border-radius: 0.25rem;
 		line-height: 1;
-		transition: color 0.15s ease, background 0.15s ease;
+		transition:
+			color 0.15s ease,
+			background 0.15s ease;
 	}
 
 	.drawer-close-btn:hover {

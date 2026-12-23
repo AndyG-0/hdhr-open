@@ -16,7 +16,9 @@ const {
 	getTunerStatus: vi.fn().mockResolvedValue([]),
 	getTunerInfo: vi.fn().mockResolvedValue({ friendly_name: 'HDHomeRun CONNECT', tuner_count: 2 }),
 	hdhomerunPlaybackUrl: vi.fn((url: string) => `http://localhost:8000${url}`),
-	hdhomerunRecordingStreamUrl: vi.fn((url: string) => `http://localhost:8000/api/dvr/recording-stream?url=${encodeURIComponent(url)}`),
+	hdhomerunRecordingStreamUrl: vi.fn(
+		(url: string) => `http://localhost:8000/api/dvr/recording-stream?url=${encodeURIComponent(url)}`,
+	),
 }));
 
 vi.mock('#lib/api.ts', () => ({
@@ -141,9 +143,7 @@ describe('multiview store', () => {
 		await addFeed(mockChannel('4.1', 'KXAS'));
 
 		expect(get(multiview).slots).toHaveLength(2);
-		await expect(addFeed(mockChannel('5.1', 'WFAA'))).rejects.toThrow(
-			'Maximum of 2 concurrent feeds reached.',
-		);
+		await expect(addFeed(mockChannel('5.1', 'WFAA'))).rejects.toThrow('Maximum of 2 concurrent feeds reached.');
 	});
 
 	it('allows up to 4 feeds when 4 tuners are available', async () => {
@@ -167,9 +167,7 @@ describe('multiview store', () => {
 		expect(get(multiview).layout).toBe('quad');
 		expect(get(multiview).slots).toHaveLength(4);
 
-		await expect(addFeed(mockChannel('13.1', 'KERA'))).rejects.toThrow(
-			'Maximum of 4 concurrent feeds reached.',
-		);
+		await expect(addFeed(mockChannel('13.1', 'KERA'))).rejects.toThrow('Maximum of 4 concurrent feeds reached.');
 	});
 
 	it('allows tuning a channel that is currently recording even when all tuners are busy (tuner sharing)', async () => {
@@ -395,4 +393,3 @@ describe('multiview store', () => {
 		expect(state.expandedSlotIndex).toBeNull();
 	});
 });
-

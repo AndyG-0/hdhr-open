@@ -102,12 +102,7 @@
 					<PlayerIcon name="syncplay" size={22} />
 					<span>{$_('syncplay.title', { default: 'SyncPlay Watch Party' })}</span>
 				</div>
-				<button
-					type="button"
-					class="close-btn"
-					onclick={onClose}
-					aria-label={$_('player.close', { default: 'Close' })}
-				>
+				<button type="button" class="close-btn" onclick={onClose} aria-label={$_('player.close', { default: 'Close' })}>
 					&times;
 				</button>
 			</div>
@@ -128,7 +123,9 @@
 								<span class="code">{roomCode}</span>
 							</div>
 							<button type="button" class="copy-btn" onclick={copyRoomCode}>
-								{copied ? $_('syncplay.copied', { default: 'Copied!' }) : $_('syncplay.copy_code', { default: 'Copy Code' })}
+								{copied
+									? $_('syncplay.copied', { default: 'Copied!' })
+									: $_('syncplay.copy_code', { default: 'Copy Code' })}
 							</button>
 						</div>
 
@@ -172,7 +169,9 @@
 											<span class="ping-badge">{Math.round(user.ping_ms)}ms</span>
 										{/if}
 										<span class="ready-badge" class:ready={user.is_ready}>
-											{user.is_ready ? $_('syncplay.ready', { default: 'Ready' }) : $_('syncplay.buffering', { default: 'Buffering' })}
+											{user.is_ready
+												? $_('syncplay.ready', { default: 'Ready' })
+												: $_('syncplay.buffering', { default: 'Buffering' })}
 										</span>
 										{#if isHost && !user.is_host && onTransferHost}
 											<button
@@ -200,7 +199,8 @@
 					<div class="join-create-section">
 						<p class="description">
 							{$_('syncplay.description', {
-								default: 'Watch Live TV and DVR recordings in real-time synchronization with family and friends across Web, Apple TV, iOS, and Android.',
+								default:
+									'Watch Live TV and DVR recordings in real-time synchronization with family and friends across Web, Apple TV, iOS, and Android.',
 							})}
 						</p>
 
@@ -223,7 +223,9 @@
 									disabled={inputCode.trim().length < 4 || isJoining}
 									onclick={handleJoin}
 								>
-									{isJoining ? $_('syncplay.joining', { default: 'Joining…' }) : $_('syncplay.join', { default: 'Join' })}
+									{isJoining
+										? $_('syncplay.joining', { default: 'Joining…' })
+										: $_('syncplay.join', { default: 'Join' })}
 								</button>
 							</div>
 						</div>
@@ -233,7 +235,9 @@
 						</div>
 
 						<button type="button" class="create-btn" disabled={isCreating} onclick={handleCreate}>
-							{isCreating ? $_('syncplay.creating', { default: 'Creating…' }) : $_('syncplay.create_new', { default: 'Create New Watch Room' })}
+							{isCreating
+								? $_('syncplay.creating', { default: 'Creating…' })
+								: $_('syncplay.create_new', { default: 'Create New Watch Room' })}
 						</button>
 					</div>
 				{/if}
@@ -271,8 +275,14 @@
 	}
 
 	@keyframes modal-pop {
-		from { opacity: 0; transform: scale(0.95); }
-		to { opacity: 1; transform: scale(1); }
+		from {
+			opacity: 0;
+			transform: scale(0.95);
+		}
+		to {
+			opacity: 1;
+			transform: scale(1);
+		}
 	}
 
 	.modal-header {
@@ -415,7 +425,9 @@
 		padding: 0.6rem;
 		border-radius: 0.4rem;
 		cursor: pointer;
-		transition: background 0.15s ease, border-color 0.15s ease;
+		transition:
+			background 0.15s ease,
+			border-color 0.15s ease;
 	}
 
 	.create-btn:hover:not(:disabled) {

@@ -1,10 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import {
-	buildPopoutUrl,
-	openPopoutPlayer,
-	POPOUT_WINDOW_TARGET,
-	POPOUT_WINDOW_FEATURES,
-} from './popout';
+import { buildPopoutUrl, openPopoutPlayer, POPOUT_WINDOW_TARGET, POPOUT_WINDOW_FEATURES } from './popout';
 
 describe('popout utility', () => {
 	beforeEach(() => {

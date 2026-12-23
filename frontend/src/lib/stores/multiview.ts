@@ -1,11 +1,6 @@
 import { writable, get } from 'svelte/store';
 import { _ } from 'svelte-i18n';
-import {
-	api,
-	type HDHomeRunChannel,
-	type HDHomeRunGuideEntry,
-	type HDHomeRunTuner,
-} from '#lib/api.ts';
+import { api, type HDHomeRunChannel, type HDHomeRunGuideEntry, type HDHomeRunTuner } from '#lib/api.ts';
 import { createWatchSessionHeartbeat } from './watchSessionHeartbeat';
 
 // This store builds user-facing warning/explanation strings outside of any
@@ -193,12 +188,9 @@ export async function evaluateTunerAvailability(
 				if (tuner.channel_number) {
 					sharableSet.add(tuner.channel_number);
 				}
-				if (
-					tuner.client?.is_recording ||
-					tuner.client?.type === 'scheduled_recording' ||
-					tuner.client?.recording_id
-				) {
-					const title = tuner.client?.name || tuner.channel_name || t('multiview.recording_on_channel', { channel: ch });
+				if (tuner.client?.is_recording || tuner.client?.type === 'scheduled_recording' || tuner.client?.recording_id) {
+					const title =
+						tuner.client?.name || tuner.channel_name || t('multiview.recording_on_channel', { channel: ch });
 					activeRecordings.push({ channel: ch, title });
 				} else {
 					const viewer = tuner.client?.name || t('multiview.live_tv_viewer');
@@ -235,15 +227,13 @@ export async function evaluateTunerAvailability(
 	let explanation = t('multiview.tuners_all_in_use', { count: totalTuners });
 	const breakdownParts: string[] = [];
 	if (activeRecordings.length > 0) {
-		const recDesc = activeRecordings
-			.map((r) => `${r.title} (Ch ${r.channel})`)
-			.join(', ');
-		breakdownParts.push(t('multiview.active_recordings_breakdown', { count: activeRecordings.length, details: recDesc }));
+		const recDesc = activeRecordings.map((r) => `${r.title} (Ch ${r.channel})`).join(', ');
+		breakdownParts.push(
+			t('multiview.active_recordings_breakdown', { count: activeRecordings.length, details: recDesc }),
+		);
 	}
 	if (activeStreams.length > 0) {
-		const streamDesc = activeStreams
-			.map((s) => `Ch ${s.channel} (${s.viewer})`)
-			.join(', ');
+		const streamDesc = activeStreams.map((s) => `Ch ${s.channel} (${s.viewer})`).join(', ');
 		breakdownParts.push(t('multiview.active_streams_breakdown', { count: activeStreams.length, details: streamDesc }));
 	}
 
@@ -272,17 +262,17 @@ export async function evaluateTunerAvailability(
 /**
  * Adds a new feed to the multi-view session.
  */
-export async function addFeed(
-	channel: HDHomeRunChannel,
-	airing?: HDHomeRunGuideEntry | null,
-): Promise<string> {
+export async function addFeed(channel: HDHomeRunChannel, airing?: HDHomeRunGuideEntry | null): Promise<string> {
 	const currentState = get(multiview);
 	const maxFeeds = currentState.maxFeeds || 2;
 	if (currentState.slots.length >= maxFeeds) {
 		throw new Error(`Maximum of ${maxFeeds} concurrent feeds reached.`);
 	}
 
-	const slotId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `slot_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+	const slotId =
+		typeof crypto !== 'undefined' && crypto.randomUUID
+			? crypto.randomUUID()
+			: `slot_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 	const isFirstSlot = currentState.slots.length === 0;
 	const isMuted = !isFirstSlot;
 
@@ -300,9 +290,10 @@ export async function addFeed(
 	};
 
 	const newSlotCount = currentState.slots.length + 1;
-	const nextLayout = newSlotCount > maxSlotsForLayout(currentState.layout)
-		? recommendedLayout(newSlotCount, maxFeeds)
-		: currentState.layout;
+	const nextLayout =
+		newSlotCount > maxSlotsForLayout(currentState.layout)
+			? recommendedLayout(newSlotCount, maxFeeds)
+			: currentState.layout;
 
 	multiview.update((state) => ({
 		...state,
@@ -315,7 +306,7 @@ export async function addFeed(
 
 	// Evaluate tuner availability and check for active recording / sharing
 	const tunerAvail = await evaluateTunerAvailability(channel.channel_number, slotId);
-	const tunerWarning = !tunerAvail.available ? tunerAvail.explanation : (await checkTunerCapacity());
+	const tunerWarning = !tunerAvail.available ? tunerAvail.explanation : await checkTunerCapacity();
 
 	if (!tunerAvail.available) {
 		multiview.update((state) => {
@@ -478,7 +469,7 @@ export async function replaceFeed(
 	});
 
 	const tunerAvail = await evaluateTunerAvailability(channel.channel_number, oldSlot.id);
-	const tunerWarning = !tunerAvail.available ? tunerAvail.explanation : (await checkTunerCapacity());
+	const tunerWarning = !tunerAvail.available ? tunerAvail.explanation : await checkTunerCapacity();
 
 	if (!tunerAvail.available) {
 		multiview.update((state) => {

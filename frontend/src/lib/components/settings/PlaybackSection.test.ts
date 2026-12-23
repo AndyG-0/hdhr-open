@@ -40,7 +40,9 @@ describe('PlaybackSection', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'External player only' }));
 
 		expect(
-			screen.getByText('No in-app player — channels only offer a raw stream link to open in an external player like VLC.'),
+			screen.getByText(
+				'No in-app player — channels only offer a raw stream link to open in an external player like VLC.',
+			),
 		).toBeInTheDocument();
 	});
 
