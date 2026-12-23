@@ -79,56 +79,53 @@ def _channel(tmp_db):
     db.upsert_channel("ch_41", "4.1", "KTVK", True)
 
 
-def test_find_next_occurrence_picks_earliest_within_window():
+def test_find_occurrences_lists_airings_in_window_earliest_first():
     watch = _make_watch()
     now = time.time()
     _make_airing(prog_id="prog_far", start_ts=now + 2 * 86400)
     _make_airing(prog_id="prog_near", start_ts=now + 6 * 3600)
 
-    occurrence = hdhomerun_series_watch._find_next_occurrence(watch)
+    occurrences = hdhomerun_series_watch._find_occurrences(watch)
 
-    assert occurrence is not None
-    assert occurrence["id"] == "prog_near"
+    assert [o["id"] for o in occurrences] == ["prog_near", "prog_far"]
 
 
-def test_find_next_occurrence_excludes_too_soon_and_too_far():
+def test_find_occurrences_excludes_too_soon_and_too_far():
     watch = _make_watch()
     now = time.time()
     _make_airing(prog_id="prog_too_soon", start_ts=now + 60)
     _make_airing(prog_id="prog_too_far", start_ts=now + 5 * 86400)
 
-    assert hdhomerun_series_watch._find_next_occurrence(watch) is None
+    assert hdhomerun_series_watch._find_occurrences(watch) == []
 
 
-def test_find_next_occurrence_ignores_other_series_and_providers():
+def test_find_occurrences_ignores_other_series_and_providers():
     watch = _make_watch()
     now = time.time()
     _make_airing(prog_id="prog_other_series", series_id="EP_OTHER", start_ts=now + 6 * 3600)
     _make_airing(prog_id="prog_other_provider", start_ts=now + 6 * 3600, source_provider="xmltv")
 
-    assert hdhomerun_series_watch._find_next_occurrence(watch) is None
+    assert hdhomerun_series_watch._find_occurrences(watch) == []
 
 
-def test_find_next_occurrence_respects_new_only():
+def test_find_occurrences_respects_new_only():
     watch = _make_watch(new_only=True)
     now = time.time()
     _make_airing(prog_id="prog_rerun", start_ts=now + 6 * 3600, is_new=False)
 
-    assert hdhomerun_series_watch._find_next_occurrence(watch) is None
+    assert hdhomerun_series_watch._find_occurrences(watch) == []
 
     _make_airing(prog_id="prog_new", start_ts=now + 12 * 3600, is_new=True)
 
-    occurrence = hdhomerun_series_watch._find_next_occurrence(watch)
-    assert occurrence is not None
-    assert occurrence["id"] == "prog_new"
+    assert [o["id"] for o in hdhomerun_series_watch._find_occurrences(watch)] == ["prog_new"]
 
 
-def test_find_next_occurrence_restricts_to_watch_channel():
+def test_find_occurrences_restricts_to_watch_channel():
     db.upsert_channel("ch_71", "7.1", "WABC", True)
     watch = _make_watch(channel="7.1")
     _make_airing(start_ts=time.time() + 6 * 3600)
 
-    assert hdhomerun_series_watch._find_next_occurrence(watch) is None
+    assert hdhomerun_series_watch._find_occurrences(watch) == []
 
 
 def test_a_watch_can_name_several_channels():
@@ -138,30 +135,30 @@ def test_a_watch_can_name_several_channels():
 
     own_channel = db.list_channels(True)[0]["channel_number"]
     watch = _make_watch(channel=f"99.9|{own_channel}")
-    assert hdhomerun_series_watch._find_next_occurrence(watch) is not None
-    assert hdhomerun_series_watch._find_next_occurrence({**watch, "channel_id": "7.1"}) is None
+    assert hdhomerun_series_watch._find_occurrences(watch) != []
+    assert hdhomerun_series_watch._find_occurrences({**watch, "channel_id": "7.1"}) == []
 
 
 def test_unknown_channel_matches_nothing():
     watch = _make_watch(channel="7.1")  # not a known channel_number
     _make_airing(start_ts=time.time() + 6 * 3600)
 
-    assert hdhomerun_series_watch._find_next_occurrence(watch) is None
+    assert hdhomerun_series_watch._find_occurrences(watch) == []
 
 
-def test_already_scheduled_within_tolerance():
+def test_matching_rule_within_tolerance():
     start_ts = time.time() + 86400
     existing = [{"SeriesID": "EP_JEOP_999", "DateTimeOnly": int(start_ts) + 60}]
-    assert hdhomerun_series_watch._already_scheduled(existing, "EP_JEOP_999", start_ts)
+    assert hdhomerun_series_watch._matching_rule(existing, "EP_JEOP_999", start_ts) is existing[0]
 
 
-def test_already_scheduled_false_for_different_series_or_time():
+def test_matching_rule_none_for_different_series_or_time():
     start_ts = time.time() + 86400
     existing = [{"SeriesID": "EP_OTHER", "DateTimeOnly": int(start_ts)}]
-    assert not hdhomerun_series_watch._already_scheduled(existing, "EP_JEOP_999", start_ts)
+    assert hdhomerun_series_watch._matching_rule(existing, "EP_JEOP_999", start_ts) is None
 
     existing = [{"SeriesID": "EP_JEOP_999", "DateTimeOnly": int(start_ts) + 3600}]
-    assert not hdhomerun_series_watch._already_scheduled(existing, "EP_JEOP_999", start_ts)
+    assert hdhomerun_series_watch._matching_rule(existing, "EP_JEOP_999", start_ts) is None
 
 
 @pytest.mark.asyncio
