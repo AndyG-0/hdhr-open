@@ -84,7 +84,7 @@
 		</button>
 
 		<div class="title-group">
-			<div class="main-title" title={title}>{title}</div>
+			<div class="main-title" {title}>{title}</div>
 			{#if subtitle || channelNumber}
 				<div class="sub-title">
 					{#if channelNumber}
@@ -99,7 +99,6 @@
 	</div>
 
 	<div class="right-section">
-
 		{#if onToggleSyncPlay}
 			<button
 				type="button"
@@ -133,7 +132,7 @@
 
 		{#if channelNumber || title}
 			<CastButton
-				title={title}
+				{title}
 				subtitle={subtitle ?? undefined}
 				buildContentUrl={buildCastContentUrl}
 				onCastingChange={(casting) => onCastingChange?.(casting)}
@@ -247,7 +246,10 @@
 		align-items: center;
 		justify-content: center;
 		position: relative;
-		transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+		transition:
+			background 0.15s ease,
+			color 0.15s ease,
+			transform 0.1s ease;
 	}
 
 	.header-btn:hover {

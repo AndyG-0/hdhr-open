@@ -28,11 +28,7 @@
 		onClose?: () => void;
 	}
 
-	let {
-		channels = [],
-		favoriteChannels = new Set<string>(),
-		onClose = () => closeAll(),
-	}: Props = $props();
+	let { channels = [], favoriteChannels = new Set<string>(), onClose = () => closeAll() }: Props = $props();
 
 	let internalChannels = $state<HDHomeRunChannel[]>([]);
 	let internalFavoriteChannels = $state<Set<string>>(new Set());
@@ -194,7 +190,8 @@
 		initTunerCapacity().catch(() => {});
 
 		if (internalChannels.length === 0) {
-			api.getHDHomeRunChannels()
+			api
+				.getHDHomeRunChannels()
 				.then((res) => {
 					if (Array.isArray(res?.channels) && res.channels.length > 0) {
 						internalChannels = res.channels;
@@ -204,7 +201,8 @@
 		}
 
 		if (internalFavoriteChannels.size === 0) {
-			api.getNetworkIntegration('hdhomerun')
+			api
+				.getNetworkIntegration('hdhomerun')
 				.then((integration) => {
 					if (Array.isArray(integration?.settings?.favorite_channels)) {
 						internalFavoriteChannels = new Set(integration.settings.favorite_channels as string[]);
@@ -250,9 +248,7 @@
 						{$multiview.slots.length} of {$multiview.maxFeeds} Feeds Active
 					</span>
 					{#if $multiview.tunerWarning}
-						<span class="tuner-warning-chip" title={$multiview.tunerWarning}>
-							⚠️ Tuners Busy
-						</span>
+						<span class="tuner-warning-chip" title={$multiview.tunerWarning}> ⚠️ Tuners Busy </span>
 					{/if}
 				</div>
 			</div>
@@ -347,12 +343,7 @@
 			{@const expSlot = $multiview.slots[expIdx]}
 			<div class="expanded-tile-wrapper">
 				<div class="expanded-collapse-bar">
-					<button
-						type="button"
-						class="collapse-btn"
-						onclick={() => expandSlot(null)}
-						aria-label="Collapse to Grid"
-					>
+					<button type="button" class="collapse-btn" onclick={() => expandSlot(null)} aria-label="Collapse to Grid">
 						<PlayerIcon name="fullscreen-exit" size={18} />
 						<span>Collapse to Grid (Esc)</span>
 					</button>
@@ -382,10 +373,7 @@
 				class:layout-quad={$multiview.layout === 'quad'}
 			>
 				{#each $multiview.slots as slot, index (slot.id)}
-					<div
-						class="grid-cell"
-						class:hero-cell={$multiview.layout === 'three_box' && index === 0}
-					>
+					<div class="grid-cell" class:hero-cell={$multiview.layout === 'three_box' && index === 0}>
 						<MultiViewSlotTile
 							{slot}
 							{index}
@@ -407,10 +395,7 @@
 				{#each Array.from(Array(emptySlotsCount).keys()) as emptyIndex (emptyIndex)}
 					{@const targetSlotNum = $multiview.slots.length + emptyIndex}
 					<div class="grid-cell empty-cell">
-						<MultiViewEmptyTile
-							slotIndex={targetSlotNum}
-							onAddFeed={handleOpenAddFeed}
-						/>
+						<MultiViewEmptyTile slotIndex={targetSlotNum} onAddFeed={handleOpenAddFeed} />
 					</div>
 				{/each}
 			</div>
@@ -479,7 +464,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		transition: background 0.15s ease, color 0.15s ease;
+		transition:
+			background 0.15s ease,
+			color 0.15s ease;
 	}
 
 	.toolbar-btn:hover {
@@ -559,7 +546,9 @@
 		font-size: 0.8rem;
 		font-weight: 600;
 		cursor: pointer;
-		transition: background 0.15s ease, color 0.15s ease;
+		transition:
+			background 0.15s ease,
+			color 0.15s ease;
 	}
 
 	.layout-btn:hover {
@@ -596,7 +585,9 @@
 		font-size: 0.85rem;
 		font-weight: 600;
 		cursor: pointer;
-		transition: background 0.15s ease, transform 0.1s ease;
+		transition:
+			background 0.15s ease,
+			transform 0.1s ease;
 	}
 
 	.add-feed-btn:hover {

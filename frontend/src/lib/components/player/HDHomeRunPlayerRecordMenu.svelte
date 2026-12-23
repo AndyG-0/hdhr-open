@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { HDHomeRunGuideEntry, HDHomeRunRecordingRule, RecordingRuleOptions, HDHomeRunChannel } from '#lib/api.ts';
+	import type {
+		HDHomeRunGuideEntry,
+		HDHomeRunRecordingRule,
+		RecordingRuleOptions,
+		HDHomeRunChannel,
+	} from '#lib/api.ts';
 	import { canRecordSeries, recordOneLabel, recordSeriesLabel } from '#lib/recordable.ts';
 	import HDHomeRunRecordingOptionsDialog from '../details/HDHomeRunRecordingOptionsDialog.svelte';
 
@@ -74,11 +79,7 @@
 					{#if isPending}
 						<div class="pending-hint">{$_('player.pending_confirmation')}</div>
 					{/if}
-					<button
-						class="menu-item"
-						disabled={isActionLoading}
-						onclick={() => openOptions()}
-					>
+					<button class="menu-item" disabled={isActionLoading} onclick={() => openOptions()}>
 						⚙️ {$_('player.recording_options')}
 					</button>
 					<button class="menu-item danger" disabled={isActionLoading} onclick={onCancelRecording}>
@@ -98,11 +99,7 @@
 							{$_(recordSeriesLabel(effectiveAiring))}
 						</button>
 					{/if}
-					<button
-						class="menu-item"
-						disabled={isActionLoading}
-						onclick={() => openOptions()}
-					>
+					<button class="menu-item" disabled={isActionLoading} onclick={() => openOptions()}>
 						⚙️ {$_('player.recording_options')}
 					</button>
 				{/if}
