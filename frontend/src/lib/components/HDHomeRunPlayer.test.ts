@@ -1754,10 +1754,14 @@ describe('HDHomeRunPlayer', () => {
 		const updateBtn = screen.getByRole('button', { name: /Update Recording/i });
 		await fireEvent.click(updateBtn);
 
-		expect(onUpdateRule).toHaveBeenCalledWith('rule_abc123', 'series', expect.objectContaining({
-			title: 'Evening News',
-			channel: '4.1',
-		}));
+		expect(onUpdateRule).toHaveBeenCalledWith(
+			'rule_abc123',
+			'series',
+			expect.objectContaining({
+				title: 'Evening News',
+				channel: '4.1',
+			}),
+		);
 	});
 
 	it('opens recording options dialog and confirms custom options', async () => {
@@ -1993,9 +1997,7 @@ describe('HDHomeRunPlayer', () => {
 			// session 404s/401s on the TV's own fetch (confirmed on real
 			// hardware as a "can't play" no-entry icon on the TV).
 			await vi.waitFor(() => expect(createChannelHlsSessionForCast).toHaveBeenCalledWith('4.1'));
-			await vi.waitFor(() =>
-				expect(video.src).toBe('https://example.com/api/hls/sess-4.1/tok/playlist.m3u8'),
-			);
+			await vi.waitFor(() => expect(video.src).toBe('https://example.com/api/hls/sess-4.1/tok/playlist.m3u8'));
 			// The for_cast route's wildcard Access-Control-Allow-Origin is only
 			// legal for a non-credentialed fetch - this page's own <video>
 			// element would otherwise still send the crossorigin="use-credentials"
@@ -2042,9 +2044,7 @@ describe('HDHomeRunPlayer', () => {
 			const availableEvent = new Event('webkitplaybacktargetavailabilitychanged');
 			(availableEvent as unknown as { availability: string }).availability = 'available';
 			await fireEvent(video, availableEvent);
-			await vi.waitFor(() =>
-				expect(video.src).toBe('https://example.com/api/hls/sess-4.1/tok/playlist.m3u8'),
-			);
+			await vi.waitFor(() => expect(video.src).toBe('https://example.com/api/hls/sess-4.1/tok/playlist.m3u8'));
 
 			const unavailableEvent = new Event('webkitplaybacktargetavailabilitychanged');
 			(unavailableEvent as unknown as { availability: string }).availability = 'not-available';
@@ -2243,9 +2243,7 @@ describe('HDHomeRunPlayer', () => {
 			expect(fake.context.getCurrentSession()).not.toBeNull();
 
 			resolveBackendCall();
-			await vi.waitFor(() =>
-				expect(fake.context.getCurrentSession()?.loadMedia).toHaveBeenCalledTimes(1),
-			);
+			await vi.waitFor(() => expect(fake.context.getCurrentSession()?.loadMedia).toHaveBeenCalledTimes(1));
 		});
 
 		it('keeps casting alive across an SPA navigation (component unmount), and lets a freshly-mounted player stop it', async () => {

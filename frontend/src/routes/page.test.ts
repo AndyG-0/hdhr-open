@@ -35,7 +35,9 @@ const {
 	getDvrInfo: vi.fn(),
 	hdhomerunPlaybackUrl: vi.fn((url: string) => `https://example.com/proxy?src=${url}`),
 	hdhomerunPlaylistUrl: vi.fn((ch: string) => `https://example.com/playlist/${ch}`),
-	hdhomerunRecordingCaptionsUrl: vi.fn((opts: { recordingId: string }) => `https://example.com/captions/${opts.recordingId}.vtt`),
+	hdhomerunRecordingCaptionsUrl: vi.fn(
+		(opts: { recordingId: string }) => `https://example.com/captions/${opts.recordingId}.vtt`,
+	),
 	hdhomerunRecordingDetail: vi.fn().mockResolvedValue({
 		is_in_progress: false,
 		duration_seconds: 120,
@@ -44,8 +46,12 @@ const {
 		has_captions: false,
 		transcode: null,
 	}),
-	hdhomerunRecordingThumbnailVttUrl: vi.fn((opts: { recordingId: string }) => `https://example.com/thumbs/${opts.recordingId}.vtt`),
-	hdhomerunRecordingThumbnailSpriteUrl: vi.fn((opts: { recordingId: string }) => `https://example.com/thumbs/${opts.recordingId}.jpg`),
+	hdhomerunRecordingThumbnailVttUrl: vi.fn(
+		(opts: { recordingId: string }) => `https://example.com/thumbs/${opts.recordingId}.vtt`,
+	),
+	hdhomerunRecordingThumbnailSpriteUrl: vi.fn(
+		(opts: { recordingId: string }) => `https://example.com/thumbs/${opts.recordingId}.jpg`,
+	),
 	hdhomerunRecordingStreamUrl: vi.fn((playUrl: string) => `https://example.com/proxy?src=${playUrl}`),
 	startWatch: vi.fn(),
 	stopWatch: vi.fn(),
@@ -495,7 +501,9 @@ describe('home +page.svelte (guide)', () => {
 		await vi.advanceTimersByTimeAsync(500);
 		await fireEvent.click(screen.getByRole('menuitem', { name: 'Record Series' }));
 
-		expect(await screen.findByText(/Scheduled on Built-in DVR: "Evening News" lacks a SiliconDust Series ID/i)).toBeInTheDocument();
+		expect(
+			await screen.findByText(/Scheduled on Built-in DVR: "Evening News" lacks a SiliconDust Series ID/i),
+		).toBeInTheDocument();
 		vi.useRealTimers();
 	});
 
