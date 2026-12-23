@@ -49,9 +49,7 @@
 		<p class="hint">{$_('settings.self_signup.saved')}</p>
 	{/if}
 	<button class="save" disabled={saveState.saving} onclick={save}>
-		{saveState.saving
-			? $_('settings.self_signup.saving')
-			: $_('settings.self_signup.save')}
+		{saveState.saving ? $_('settings.self_signup.saving') : $_('settings.self_signup.save')}
 	</button>
 </section>
 

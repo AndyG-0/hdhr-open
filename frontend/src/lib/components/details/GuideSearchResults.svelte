@@ -47,9 +47,9 @@
 								<span class="result-time">{formatSearchResultTime(item.airing.start, item.airing.end)}</span>
 							{/if}
 							{#if item.isPending}
-								<span class="result-rec-badge result-rec-pending"
-									>{$_('hdhomerun.detail.pending_recording_badge')}</span
-								>
+								<span class="result-rec-badge result-rec-pending">
+									{$_('hdhomerun.detail.pending_recording_badge')}
+								</span>
 							{:else if item.isRecording}
 								<span class="result-rec-badge">{$_('hdhomerun.tile.recording_badge')}</span>
 							{/if}
@@ -69,11 +69,7 @@
 							</button>
 						{/if}
 						{#if item.airing.start != null}
-							<button
-								type="button"
-								class="result-btn jump-btn"
-								onclick={() => onShowInGrid(item.airing, item.channel)}
-							>
+							<button type="button" class="result-btn jump-btn" onclick={() => onShowInGrid(item.airing, item.channel)}>
 								{$_('hdhomerun.detail.search_show_in_grid')}
 							</button>
 						{/if}

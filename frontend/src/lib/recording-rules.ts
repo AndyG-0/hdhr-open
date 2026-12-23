@@ -32,9 +32,9 @@ function keywordMatches(keywordQuery: string | null | undefined, airing: Matchab
 		.filter(Boolean)
 		.map(normalize);
 	if (terms.length === 0) return true;
-	const haystacks = [airing.episode_title, airing.synopsis, airing.category, airing.title].filter(
-		(v): v is string => !!v,
-	).map(normalize);
+	const haystacks = [airing.episode_title, airing.synopsis, airing.category, airing.title]
+		.filter((v): v is string => !!v)
+		.map(normalize);
 	return terms.some((term) => haystacks.some((h) => h.includes(term)));
 }
 
@@ -67,7 +67,11 @@ function passesRecentOnlyFilter(r: HDHomeRunRecordingRule, airing: MatchableAiri
 	return !r.RecentOnly || airing.is_new !== false;
 }
 
-function keywordRuleMatchesAiring(r: HDHomeRunRecordingRule, channelNumber: string | undefined, airing: MatchableAiring | null | undefined): boolean {
+function keywordRuleMatchesAiring(
+	r: HDHomeRunRecordingRule,
+	channelNumber: string | undefined,
+	airing: MatchableAiring | null | undefined,
+): boolean {
 	const channelMatches = !r.ChannelOnly || (channelNumber && r.ChannelOnly.split('|').includes(channelNumber));
 	if (!channelMatches || !airing) return false;
 	const seriesMatches = !!(r.SeriesID && airing.series_id && r.SeriesID === airing.series_id);

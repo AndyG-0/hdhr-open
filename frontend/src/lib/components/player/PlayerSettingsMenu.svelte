@@ -401,7 +401,9 @@
 		font-size: 0.85rem;
 		cursor: pointer;
 		text-align: left;
-		transition: background 0.12s ease, color 0.12s ease;
+		transition:
+			background 0.12s ease,
+			color 0.12s ease;
 	}
 
 	.menu-item:hover {

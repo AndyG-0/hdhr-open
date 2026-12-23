@@ -103,9 +103,7 @@ describe('recording-rule-actions', () => {
 	});
 
 	it('findNewFallbackRule returns newly created fallback rule', () => {
-		const oldRules: HDHomeRunRecordingRule[] = [
-			{ RecordingRuleID: 'r1', SeriesID: 's1', Title: 'Rule 1' },
-		];
+		const oldRules: HDHomeRunRecordingRule[] = [{ RecordingRuleID: 'r1', SeriesID: 's1', Title: 'Rule 1' }];
 		const updatedRules: HDHomeRunRecordingRule[] = [
 			{ RecordingRuleID: 'r1', SeriesID: 's1', Title: 'Rule 1' },
 			{ RecordingRuleID: 'r2', SeriesID: 's2', Title: 'Rule 2', fallback_reason: 'Tuner occupied' },
@@ -116,9 +114,7 @@ describe('recording-rule-actions', () => {
 	});
 
 	it('findNewFallbackRule returns null when no new fallback rule exists', () => {
-		const oldRules: HDHomeRunRecordingRule[] = [
-			{ RecordingRuleID: 'r1', SeriesID: 's1', Title: 'Rule 1' },
-		];
+		const oldRules: HDHomeRunRecordingRule[] = [{ RecordingRuleID: 'r1', SeriesID: 's1', Title: 'Rule 1' }];
 		const updatedRules: HDHomeRunRecordingRule[] = [
 			{ RecordingRuleID: 'r1', SeriesID: 's1', Title: 'Rule 1' },
 			{ RecordingRuleID: 'r2', SeriesID: 's2', Title: 'Rule 2' },

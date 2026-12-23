@@ -126,9 +126,7 @@
 	// lag, large enough to tolerate the ~1-2s polling granularity of duration.
 	const LIVE_EDGE_THRESHOLD_SECONDS = 8;
 
-	const isAtLiveEdge = $derived(
-		!duration || duration - displayedPosition <= LIVE_EDGE_THRESHOLD_SECONDS,
-	);
+	const isAtLiveEdge = $derived(!duration || duration - displayedPosition <= LIVE_EDGE_THRESHOLD_SECONDS);
 
 	// Dynamic "Ends at hh:mm AM/PM" calculation
 	const endsAtText = $derived.by<string>(() => {
@@ -190,7 +188,9 @@
 				class="ctrl-btn play-pause-btn"
 				onclick={onTogglePlay}
 				aria-label={paused ? $_('player.play', { default: 'Play' }) : $_('player.pause', { default: 'Pause' })}
-				title={paused ? $_('player.play', { default: 'Play (Space)' }) : $_('player.pause', { default: 'Pause (Space)' })}
+				title={paused
+					? $_('player.play', { default: 'Play (Space)' })
+					: $_('player.pause', { default: 'Pause (Space)' })}
 			>
 				<PlayerIcon name={paused ? 'play' : 'pause'} size={26} />
 			</button>
@@ -305,12 +305,7 @@
 				</div>
 			{/if}
 
-			<PlayerVolumeControl
-				{volume}
-				{muted}
-				{onVolumeChange}
-				{onMuteToggle}
-			/>
+			<PlayerVolumeControl {volume} {muted} {onVolumeChange} {onMuteToggle} />
 
 			<!-- Settings Gear -->
 			<div class="popover-wrapper">
@@ -480,8 +475,12 @@
 				type="button"
 				class="ctrl-btn fullscreen-btn"
 				onclick={onToggleFullscreen}
-				aria-label={isFullscreen ? $_('player.exit_fullscreen', { default: 'Exit Fullscreen' }) : $_('player.fullscreen', { default: 'Fullscreen' })}
-				title={isFullscreen ? $_('player.exit_fullscreen', { default: 'Exit Fullscreen (F)' }) : $_('player.fullscreen', { default: 'Fullscreen (F)' })}
+				aria-label={isFullscreen
+					? $_('player.exit_fullscreen', { default: 'Exit Fullscreen' })
+					: $_('player.fullscreen', { default: 'Fullscreen' })}
+				title={isFullscreen
+					? $_('player.exit_fullscreen', { default: 'Exit Fullscreen (F)' })
+					: $_('player.fullscreen', { default: 'Fullscreen (F)' })}
 			>
 				<PlayerIcon name={isFullscreen ? 'fullscreen-exit' : 'fullscreen'} size={22} />
 			</button>
@@ -548,7 +547,10 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+		transition:
+			background 0.15s ease,
+			color 0.15s ease,
+			transform 0.1s ease;
 	}
 
 	.ctrl-btn:hover {
@@ -716,7 +718,13 @@
 	}
 
 	@keyframes popover-fade {
-		from { opacity: 0; transform: translateY(6px); }
-		to { opacity: 1; transform: translateY(0); }
+		from {
+			opacity: 0;
+			transform: translateY(6px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
 	}
 </style>

@@ -248,7 +248,8 @@
 					<div
 						class="commercial-band"
 						style:left="{(Math.max(0, segment.start_seconds) / duration) * 100}%"
-						style:width="{((Math.min(duration, segment.end_seconds) - Math.max(0, segment.start_seconds)) / duration) * 100}%"
+						style:width="{((Math.min(duration, segment.end_seconds) - Math.max(0, segment.start_seconds)) / duration) *
+							100}%"
 					></div>
 				{/each}
 			{/if}
@@ -316,7 +317,9 @@
 		cursor: pointer;
 		padding: 0.2rem 0.35rem;
 		border-radius: 0.25rem;
-		transition: background 0.15s ease, color 0.15s ease;
+		transition:
+			background 0.15s ease,
+			color 0.15s ease;
 	}
 
 	.btn-toggle:hover {
@@ -378,7 +381,10 @@
 		background: #38bdf8;
 		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 		transform: translate(-50%, -50%);
-		transition: transform 0.1s ease, width 0.1s ease, height 0.1s ease;
+		transition:
+			transform 0.1s ease,
+			width 0.1s ease,
+			height 0.1s ease;
 	}
 
 	.scrub-bar:hover .scrub-thumb,

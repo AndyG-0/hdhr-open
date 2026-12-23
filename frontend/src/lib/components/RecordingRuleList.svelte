@@ -58,10 +58,7 @@
 						</span>
 					{/if}
 					{#if rule.fallback_reason || rule.FallbackReason}
-						<span
-							class="rule-badge fallback"
-							title={$_(fallbackTooltipKey(rule))}
-						>
+						<span class="rule-badge fallback" title={$_(fallbackTooltipKey(rule))}>
 							{$_('hdhomerun.detail.fallback_badge')}
 						</span>
 					{/if}
@@ -99,11 +96,7 @@
 					{/if}
 				</div>
 				<div class="rule-card-actions">
-					<button
-						class="edit-rule-btn"
-						disabled={loadingRuleId === rule.RecordingRuleID}
-						onclick={() => onEdit(rule)}
-					>
+					<button class="edit-rule-btn" disabled={loadingRuleId === rule.RecordingRuleID} onclick={() => onEdit(rule)}>
 						⚙️ {$_('hdhomerun.detail.recording_options')}
 					</button>
 					<button

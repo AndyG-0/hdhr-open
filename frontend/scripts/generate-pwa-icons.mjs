@@ -20,10 +20,12 @@ const inner = faviconSvg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
 
 function wrapperSvg({ scale = 1 } = {}) {
 	const translate = ((1 - scale) * VIEWBOX_SIZE) / 2;
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${VIEWBOX_SIZE}" height="${VIEWBOX_SIZE}" viewBox="0 0 ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}">` +
+	return (
+		`<svg xmlns="http://www.w3.org/2000/svg" width="${VIEWBOX_SIZE}" height="${VIEWBOX_SIZE}" viewBox="0 0 ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}">` +
 		`<rect width="${VIEWBOX_SIZE}" height="${VIEWBOX_SIZE}" fill="${BG}"/>` +
 		`<g transform="translate(${translate} ${translate}) scale(${scale})">${inner}</g>` +
-		`</svg>`;
+		`</svg>`
+	);
 }
 
 async function render(svg, size, outPath, { flatten = false } = {}) {

@@ -61,11 +61,7 @@
 		<p class="hint error">{saveState.error}</p>
 	{/if}
 
-	<ConnectionTest
-		service="thesportsdb"
-		{version}
-		payload={() => (keyInput.trim() ? { api_key: keyInput.trim() } : {})}
-	>
+	<ConnectionTest service="thesportsdb" {version} payload={() => (keyInput.trim() ? { api_key: keyInput.trim() } : {})}>
 		<button class="save" disabled={saveState.saving || !keyInput.trim()} onclick={() => saveKey(keyInput.trim())}>
 			{saveState.saving ? $_('common.saving') : $_('common.save')}
 		</button>

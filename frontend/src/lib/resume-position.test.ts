@@ -1,10 +1,5 @@
 import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest';
-import {
-	clearResumePosition,
-	getResumePosition,
-	resumeKeyFor,
-	saveResumePosition,
-} from './resume-position';
+import { clearResumePosition, getResumePosition, resumeKeyFor, saveResumePosition } from './resume-position';
 
 describe('resume-position', () => {
 	beforeEach(() => {

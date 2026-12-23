@@ -38,7 +38,9 @@
 		border: 2px dashed rgba(255, 255, 255, 0.2);
 		border-radius: 1rem;
 		overflow: hidden;
-		transition: border-color 0.2s ease, background-color 0.2s ease;
+		transition:
+			border-color 0.2s ease,
+			background-color 0.2s ease;
 	}
 
 	.empty-tile:hover {
@@ -60,7 +62,9 @@
 		width: 100%;
 		height: 100%;
 		border-radius: 1rem;
-		transition: transform 0.15s ease, color 0.15s ease;
+		transition:
+			transform 0.15s ease,
+			color 0.15s ease;
 	}
 
 	.add-feed-button:hover {

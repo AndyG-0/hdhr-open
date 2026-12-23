@@ -41,8 +41,10 @@
 								<span class="tuner-channel">
 									{#if tuner.channel_number}<span class="tuner-ch-num">{tuner.channel_number}</span>{/if}
 									{#if tuner.channel_name}<span class="tuner-ch-name">{tuner.channel_name}</span>{:else}<span
-											class="tuner-in-use-tag">{$_('hdhomerun.detail.tuner_in_use')}</span
-										>{/if}
+											class="tuner-in-use-tag"
+										>
+											{$_('hdhomerun.detail.tuner_in_use')}
+										</span>{/if}
 								</span>
 								{#if tuner.client}
 									<span
