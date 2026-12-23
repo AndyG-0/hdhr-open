@@ -165,23 +165,6 @@ export function updateContext(partial: Partial<PlaybackContext>): void {
 	});
 }
 
-/**
- * Synchronizes page-owned playback context to the global playback store if
- * the current originPath matches the specified pathname.
- */
-export function syncOwnedPlaybackContext(
-	pathname: string | (() => string),
-	buildContext: () => PlaybackContext,
-): boolean {
-	const current = get(playback);
-	const targetPath = typeof pathname === 'function' ? pathname() : pathname;
-	if (current.media && current.originPath === targetPath) {
-		updateContext(buildContext());
-		return true;
-	}
-	return false;
-}
-
 export { useOwnedPlaybackContext } from './use-owned-playback-context.svelte';
 
 export function stopPlayback(): void {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAirDate, isMovieProgram, airDateYear } from './air-date.ts';
+import { formatAirDate, isMovieProgram } from './air-date.ts';
 
 describe('formatAirDate', () => {
 	it('reads HDHomeRun epoch values as UTC midnight, not the day before', () => {
@@ -23,15 +23,6 @@ describe('formatAirDate', () => {
 		expect(formatAirDate(null, false)).toBeNull();
 		expect(formatAirDate('', false)).toBeNull();
 		expect(formatAirDate('not a date', false)).toBeNull();
-	});
-});
-
-describe('airDateYear', () => {
-	it('reads the year from each format', () => {
-		expect(airDateYear(1420070400)).toBe(2015);
-		expect(airDateYear('2001-03-04')).toBe(2001);
-		expect(airDateYear('1991')).toBe(1991);
-		expect(airDateYear(null)).toBeNull();
 	});
 });
 

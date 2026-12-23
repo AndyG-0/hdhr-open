@@ -5,10 +5,6 @@ import { writable } from 'svelte/store';
 // button) open the same drawer instance instead of each owning its own.
 export const aiDrawerOpen = writable(false);
 
-export function openAIDrawer() {
-	aiDrawerOpen.set(true);
-}
-
 export function closeAIDrawer() {
 	aiDrawerOpen.set(false);
 }
