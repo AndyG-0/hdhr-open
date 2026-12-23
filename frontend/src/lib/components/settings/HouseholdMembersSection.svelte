@@ -31,10 +31,7 @@
 	let editLoading = $state(false);
 	let editError = $state<string | null>(null);
 
-	loadOnceWhen(
-		() => $user?.role === 'admin',
-		loadHouseholdUsers,
-	);
+	loadOnceWhen(() => $user?.role === 'admin', loadHouseholdUsers);
 
 	async function loadHouseholdUsers() {
 		householdLoading = true;
@@ -114,8 +111,7 @@
 			householdUsers = [...householdUsers, created];
 			cancelAdd();
 		} catch (err) {
-			addError =
-				err instanceof Error && err.message ? err.message : get(_)('settings.household_members.create_error');
+			addError = err instanceof Error && err.message ? err.message : get(_)('settings.household_members.create_error');
 		} finally {
 			addLoading = false;
 		}
@@ -195,13 +191,14 @@
 			householdUsers = householdUsers.map((existing) => (existing.id === member.id ? updated : existing));
 
 			if ($user && member.id === $user.id) {
-				user.update((u) => (u ? { ...u, name: updated.name, avatar: updated.avatar, role: updated.role, has_pin: updated.has_pin } : null));
+				user.update((u) =>
+					u ? { ...u, name: updated.name, avatar: updated.avatar, role: updated.role, has_pin: updated.has_pin } : null,
+				);
 			}
 
 			cancelEditing();
 		} catch (err) {
-			editError =
-				err instanceof Error && err.message ? err.message : get(_)('settings.household_members.save_error');
+			editError = err instanceof Error && err.message ? err.message : get(_)('settings.household_members.save_error');
 		} finally {
 			editLoading = false;
 		}
@@ -285,11 +282,7 @@
 							{#if $user && member.id === $user.id}
 								<span class="hint">(you)</span>
 							{:else}
-								<button
-									class="clear"
-									onclick={() => toggleRole(member)}
-									disabled={updatingRoleId === member.id}
-								>
+								<button class="clear" onclick={() => toggleRole(member)} disabled={updatingRoleId === member.id}>
 									{member.role === 'admin'
 										? $_('settings.household_members.demote')
 										: $_('settings.household_members.promote')}
@@ -312,11 +305,7 @@
 										>
 											{$_('settings.household_members.cancel')}
 										</button>
-										<button
-											class="danger"
-											onclick={() => removeMember(member.id)}
-											disabled={removingId === member.id}
-										>
+										<button class="danger" onclick={() => removeMember(member.id)} disabled={removingId === member.id}>
 											{removingId === member.id
 												? $_('settings.household_members.removing')
 												: $_('settings.household_members.remove')}
@@ -346,8 +335,7 @@
 								{$_('settings.household_members.role_label')}
 								<select
 									bind:value={editRole}
-									disabled={member.role === 'admin' &&
-										householdUsers.filter((u) => u.role === 'admin').length <= 1}
+									disabled={member.role === 'admin' && householdUsers.filter((u) => u.role === 'admin').length <= 1}
 								>
 									<option value="member">{$_('settings.household_members.role_member')}</option>
 									<option value="admin">{$_('settings.household_members.role_admin')}</option>
@@ -394,11 +382,7 @@
 								<button class="cancel" onclick={cancelEditing} disabled={editLoading}>
 									{$_('settings.household_members.cancel')}
 								</button>
-								<button
-									class="save"
-									onclick={() => handleSaveEdit(member)}
-									disabled={editLoading || !editName.trim()}
-								>
+								<button class="save" onclick={() => handleSaveEdit(member)} disabled={editLoading || !editName.trim()}>
 									{editLoading ? $_('settings.household_members.saving') : $_('settings.household_members.save')}
 								</button>
 							</div>

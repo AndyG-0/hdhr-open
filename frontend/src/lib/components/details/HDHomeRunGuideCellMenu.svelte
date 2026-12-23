@@ -138,7 +138,12 @@
 
 <svelte:window onpointerdown={handleWindowPointerDown} onkeydown={handleWindowKeydown} />
 
-<div class="menu-backdrop" onclick={onClose} onkeydown={(e) => e.key === 'Escape' && onClose()} role="presentation"></div>
+<div
+	class="menu-backdrop"
+	onclick={onClose}
+	onkeydown={(e) => e.key === 'Escape' && onClose()}
+	role="presentation"
+></div>
 <div class="cell-menu" bind:this={menuEl} {style} role="menu">
 	<div class="menu-header">
 		<div class="channel-chip">
@@ -191,16 +196,37 @@
 
 	<div class="menu-actions">
 		{#if isLive && onWatch}
-			<button class="menu-item watch" onclick={() => { onWatch?.(); onClose(); }} role="menuitem">
+			<button
+				class="menu-item watch"
+				onclick={() => {
+					onWatch?.();
+					onClose();
+				}}
+				role="menuitem"
+			>
 				▶ {$_('hdhomerun.detail.watch_button')}
 			</button>
 			{#if onAddToMultiView}
-				<button class="menu-item multiview" onclick={() => { onAddToMultiView?.(); onClose(); }} role="menuitem">
+				<button
+					class="menu-item multiview"
+					onclick={() => {
+						onAddToMultiView?.();
+						onClose();
+					}}
+					role="menuitem"
+				>
 					⊞ {$_('multiview.add_to_multiview', { default: 'Add to Multi-View' })}
 				</button>
 			{/if}
 			{#if onPopout}
-				<button class="menu-item popout" onclick={() => { onPopout?.(); onClose(); }} role="menuitem">
+				<button
+					class="menu-item popout"
+					onclick={() => {
+						onPopout?.();
+						onClose();
+					}}
+					role="menuitem"
+				>
 					{$_('hdhomerun.detail.popout_button', { default: '↗ Popout' })}
 				</button>
 			{/if}

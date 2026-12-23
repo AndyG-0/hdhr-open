@@ -29,9 +29,7 @@ describe('SportsDataSection', () => {
 		await waitFor(() => expect(testServiceConnection).toHaveBeenLastCalledWith('espn', {}));
 		await fireEvent.input(screen.getByLabelText(LABEL), { target: { value: ' abc ' } });
 		await fireEvent.click(thesportsdb);
-		await waitFor(() =>
-			expect(testServiceConnection).toHaveBeenLastCalledWith('thesportsdb', { api_key: 'abc' }),
-		);
+		await waitFor(() => expect(testServiceConnection).toHaveBeenLastCalledWith('thesportsdb', { api_key: 'abc' }));
 	});
 
 	it('saves a key and can go back to the free one', async () => {

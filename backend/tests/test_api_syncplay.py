@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from app import config
 from app.api import syncplay
 from app.api.syncplay import hub
 from app.main import app
@@ -79,6 +80,22 @@ def test_syncplay_websocket_rejects_unauthenticated(tmp_db):
             with client.websocket_connect(f"/api/syncplay/ws/{room_code}"):
                 pass
         assert exc_info.value.code == 4401
+
+
+def test_syncplay_websocket_reads_a_custom_session_cookie_name(tmp_db, monkeypatch):
+    monkeypatch.setattr(config.settings, "session_cookie_name", "hdhropen_session_pr42")
+    hub.rooms.clear()
+    with TestClient(app) as client:
+        _login(client, "Alice")
+        assert "hdhropen_session_pr42" in client.cookies
+        res = client.post(
+            "/api/syncplay/rooms",
+            json={"content": {"type": "channel", "id": "5.1", "title": "NBC News"}},
+        )
+        room_code = res.json()["room_code"]
+
+        with client.websocket_connect(f"/api/syncplay/ws/{room_code}") as ws:
+            assert ws.receive_json()["type"] == "room_state"
 
 
 def test_syncplay_websocket_flow(tmp_db):

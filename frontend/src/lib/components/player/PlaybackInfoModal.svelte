@@ -63,7 +63,10 @@
 					<span class="label">{$_('player.transcoding', { default: 'Transcoding' })}:</span>
 					<span class="value">
 						{#if transcodeInfo.transcoding}
-							{$_('player.transcoding_via', { values: { preset: transcodeInfo.preset_label }, default: `Transcoding (${transcodeInfo.preset_label})` })}
+							{$_('player.transcoding_via', {
+								values: { preset: transcodeInfo.preset_label },
+								default: `Transcoding (${transcodeInfo.preset_label})`,
+							})}
 							{#if transcodeInfo.hardware}<span class="hw-badge">HW</span>{/if}
 						{:else}
 							{$_('player.direct_passthrough', { default: 'Direct Passthrough' })}
@@ -76,7 +79,10 @@
 					<span class="label">{$_('player.quality', { default: 'Quality' })}:</span>
 					<span class="value uppercase">
 						{#if quality === 'auto'}
-							{$_('player.quality_auto_at', { values: { tier: autoEffectiveTier }, default: `Auto (${autoEffectiveTier})` })}
+							{$_('player.quality_auto_at', {
+								values: { tier: autoEffectiveTier },
+								default: `Auto (${autoEffectiveTier})`,
+							})}
 						{:else}
 							{quality}
 						{/if}
@@ -88,12 +94,22 @@
 						<span class="value">
 							{#if lastQualityAdjustment.direction === 'down'}
 								{lastQualityAdjustment.reason === 'stalling'
-									? $_('player.quality_reason_stalling', { values: { tier: lastQualityAdjustment.tier }, default: `Reduced to ${lastQualityAdjustment.tier} after repeated stalls` })
-									: $_('player.quality_reason_throughput', { values: { tier: lastQualityAdjustment.tier }, default: `Reduced to ${lastQualityAdjustment.tier} - network throughput too low` })}
+									? $_('player.quality_reason_stalling', {
+											values: { tier: lastQualityAdjustment.tier },
+											default: `Reduced to ${lastQualityAdjustment.tier} after repeated stalls`,
+										})
+									: $_('player.quality_reason_throughput', {
+											values: { tier: lastQualityAdjustment.tier },
+											default: `Reduced to ${lastQualityAdjustment.tier} - network throughput too low`,
+										})}
 							{:else}
-								{$_('player.quality_reason_recovered', { values: { tier: lastQualityAdjustment.tier }, default: `Increased to ${lastQualityAdjustment.tier} - network improved` })}
+								{$_('player.quality_reason_recovered', {
+									values: { tier: lastQualityAdjustment.tier },
+									default: `Increased to ${lastQualityAdjustment.tier} - network improved`,
+								})}
 							{/if}
-							· {formatAgo((Date.now() - lastQualityAdjustment.at) / 1000)} {$_('player.ago', { default: 'ago' })}
+							· {formatAgo((Date.now() - lastQualityAdjustment.at) / 1000)}
+							{$_('player.ago', { default: 'ago' })}
 						</span>
 					</div>
 				{/if}
@@ -164,13 +180,17 @@
 				{#each audioTracks as track (track.index)}
 					<div class="info-row">
 						<span class="label">Track {track.index + 1}:</span>
-						<span class="value uppercase">{track.codec ?? $_('common.unknown', { default: 'Unknown' })} · {track.channels ?? '?'}ch</span>
+						<span class="value uppercase">
+							{track.codec ?? $_('common.unknown', { default: 'Unknown' })} · {track.channels ?? '?'}ch
+						</span>
 					</div>
 				{/each}
 			{/if}
 			<div class="info-row">
 				<span class="label">{$_('player.duration', { default: 'Duration' })}:</span>
-				<span class="value">{duration !== null ? formatTime(duration) : $_('common.unknown', { default: 'Live / Unknown' })}</span>
+				<span class="value">
+					{duration !== null ? formatTime(duration) : $_('common.unknown', { default: 'Live / Unknown' })}
+				</span>
 			</div>
 		</div>
 	</div>

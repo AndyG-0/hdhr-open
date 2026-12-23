@@ -70,7 +70,9 @@ describe('ProgramArtwork', () => {
 	it('tries the pictures of another program', async () => {
 		const { container, rerender } = render(ProgramArtwork, { program: game });
 		await fireEvent.error(container.querySelector('img')!);
-		await rerender({ program: { ...game, matchup_logos: [IOWA, 'https://a.espncdn.com/i/teamlogos/ncaa/500/84.png'] } });
+		await rerender({
+			program: { ...game, matchup_logos: [IOWA, 'https://a.espncdn.com/i/teamlogos/ncaa/500/84.png'] },
+		});
 		expect(container.querySelectorAll('img')).toHaveLength(2);
 	});
 

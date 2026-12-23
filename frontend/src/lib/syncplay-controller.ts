@@ -250,9 +250,7 @@ export function createSyncPlayController(callbacks: SyncPlayControllerCallbacks)
 			case 'participant_updated': {
 				if (room) {
 					const updated = data.participant as SyncPlayParticipant;
-					room.participants = room.participants.map((p) =>
-						p.session_id === updated.session_id ? updated : p,
-					);
+					room.participants = room.participants.map((p) => (p.session_id === updated.session_id ? updated : p));
 					callbacks.onRoomStateChange?.(room);
 				}
 				break;

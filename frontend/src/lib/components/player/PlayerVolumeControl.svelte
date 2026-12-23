@@ -14,9 +14,7 @@
 	let sliderEl = $state<HTMLDivElement | null>(null);
 	let isDragging = $state(false);
 
-	const iconName = $derived.by<
-		'volume-muted' | 'volume-low' | 'volume-medium' | 'volume-high'
-	>(() => {
+	const iconName = $derived.by<'volume-muted' | 'volume-low' | 'volume-medium' | 'volume-high'>(() => {
 		if (muted || volume === 0) return 'volume-muted';
 		if (volume < 0.33) return 'volume-low';
 		if (volume < 0.67) return 'volume-medium';
@@ -113,7 +111,10 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+		transition:
+			background 0.15s ease,
+			color 0.15s ease,
+			transform 0.1s ease;
 	}
 
 	.player-btn:hover {

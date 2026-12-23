@@ -46,9 +46,7 @@ describe('XmltvFeedSection', () => {
 		});
 
 		await waitFor(() =>
-			expect(screen.getByPlaceholderText('http://example.com/guide.xml')).toHaveValue(
-				'http://example.com/guide.xml',
-			),
+			expect(screen.getByPlaceholderText('http://example.com/guide.xml')).toHaveValue('http://example.com/guide.xml'),
 		);
 		expect(await screen.findByText('1,200')).toBeInTheDocument();
 	});
@@ -61,9 +59,9 @@ describe('XmltvFeedSection', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
 		await waitFor(() => expect(updateNetworkIntegration).toHaveBeenCalledWith('xmltv', { url: '' }));
-		await waitFor(() => expect(onFeedChannelsChanged).toHaveBeenCalledWith([
-			{ xmltv_channel_id: 'ch1', display_names: ['Channel 1'] },
-		]));
+		await waitFor(() =>
+			expect(onFeedChannelsChanged).toHaveBeenCalledWith([{ xmltv_channel_id: 'ch1', display_names: ['Channel 1'] }]),
+		);
 	});
 
 	it('shows an error message when saving fails', async () => {
@@ -92,7 +90,9 @@ describe('XmltvFeedSection', () => {
 			},
 		});
 		render(XmltvFeedSection, { initialUrl: 'http://example.com/guide.xml', onFeedChannelsChanged });
-		await waitFor(() => expect(screen.getByPlaceholderText('http://example.com/guide.xml')).toHaveValue('http://example.com/guide.xml'));
+		await waitFor(() =>
+			expect(screen.getByPlaceholderText('http://example.com/guide.xml')).toHaveValue('http://example.com/guide.xml'),
+		);
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Reload Feed' }));
 

@@ -639,19 +639,6 @@ export interface AIListModelsResult {
 	error: string | null;
 }
 
-// AI assistant settings — stored as the "ai" network integration (see
-// backend/app/api/network_settings.py's KNOWN_INTEGRATION_TYPES). api_key is
-// write-only (never read back); has_api_key reflects whether one is saved.
-export interface AISettings {
-	provider: string;
-	base_url: string;
-	model: string;
-	system_prompt_custom: string;
-	temperature: number;
-	enable_recording_tools: boolean;
-	has_api_key: boolean;
-}
-
 export interface AIChatContext {
 	now?: string;
 	timezone?: string;

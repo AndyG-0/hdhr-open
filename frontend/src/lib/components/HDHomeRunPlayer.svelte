@@ -75,11 +75,7 @@
 			channelNumber?: string | null,
 			options?: RecordingRuleOptions,
 		) => Promise<void> | void;
-		onUpdateRule?: (
-			ruleId: string,
-			mode: 'episode' | 'series',
-			options: RecordingRuleOptions,
-		) => Promise<void> | void;
+		onUpdateRule?: (ruleId: string, mode: 'episode' | 'series', options: RecordingRuleOptions) => Promise<void> | void;
 		onCancelRule?: (ruleId: string) => Promise<void> | void;
 		onToggleFavorite?: (channelNumber: string) => Promise<void> | void;
 		onChannelChange?: (channel: HDHomeRunChannel) => void;
@@ -313,9 +309,7 @@
 
 	const currentRule = $derived(findMatchingRecordingRule(recordingRules, channelNumber, effectiveAiring));
 
-	const isPending = $derived(
-		currentRule !== null && pendingRuleIds.has(currentRule.RecordingRuleID),
-	);
+	const isPending = $derived(currentRule !== null && pendingRuleIds.has(currentRule.RecordingRuleID));
 
 	const canRecord = $derived(
 		(!seekable || isWatchSession) && (channel !== null || airing !== null || Boolean(channelNumber)),
@@ -348,9 +342,7 @@
 
 	const channelSwitcherAvailable = $derived(isLive && channels.length > 0);
 
-	const isFavorited = $derived(
-		Boolean(channelNumber && favoriteChannels.has(channelNumber)),
-	);
+	const isFavorited = $derived(Boolean(channelNumber && favoriteChannels.has(channelNumber)));
 
 	const isActionLoading = $derived(
 		internalRecordingLoading ||
@@ -359,12 +351,12 @@
 					? recordingLoading === currentRule.RecordingRuleID
 					: Boolean(
 							recordingLoading &&
-								(recordingLoading === effectiveAiring?.series_id ||
-									recordingLoading === channelNumber ||
-									recordingLoading === effectiveAiring?.title ||
-									recordingLoading === 'now' ||
-									recordingLoading === 'series' ||
-									recordingLoading === 'auto'),
+							(recordingLoading === effectiveAiring?.series_id ||
+								recordingLoading === channelNumber ||
+								recordingLoading === effectiveAiring?.title ||
+								recordingLoading === 'now' ||
+								recordingLoading === 'series' ||
+								recordingLoading === 'auto'),
 						))),
 	);
 
@@ -1091,7 +1083,8 @@
 		translate: (key) => get(_)(key),
 	});
 
-	const handleRecordEpisode = (options?: RecordingRuleOptions) => recordingActionsController.handleRecordEpisode(options);
+	const handleRecordEpisode = (options?: RecordingRuleOptions) =>
+		recordingActionsController.handleRecordEpisode(options);
 	const handleRecordSeries = (options?: RecordingRuleOptions) => recordingActionsController.handleRecordSeries(options);
 	const handleCancelRecording = () => recordingActionsController.handleCancelRecording();
 	const handleConfirmOptions = (mode: 'episode' | 'series', options: RecordingRuleOptions) =>
@@ -1131,7 +1124,9 @@
 		node.playbackRate = playbackRate;
 		isVideoLoading = true;
 
-		const handleLoadStart = () => { isVideoLoading = true; };
+		const handleLoadStart = () => {
+			isVideoLoading = true;
+		};
 		const handleWaiting = () => {
 			isVideoLoading = true;
 			// Only counts as a stall worth reacting to once playback has
@@ -1140,10 +1135,19 @@
 			// causes (both already handled by isVideoLoading above).
 			if (node.currentTime > 0) qualityController.recordStallAndMaybeDowngrade();
 		};
-		const handleSeeking = () => { isVideoLoading = true; };
-		const handlePlaying = () => { isVideoLoading = false; videoPaused = false; };
-		const handleCanPlay = () => { isVideoLoading = false; };
-		const handleLoadedData = () => { isVideoLoading = false; };
+		const handleSeeking = () => {
+			isVideoLoading = true;
+		};
+		const handlePlaying = () => {
+			isVideoLoading = false;
+			videoPaused = false;
+		};
+		const handleCanPlay = () => {
+			isVideoLoading = false;
+		};
+		const handleLoadedData = () => {
+			isVideoLoading = false;
+		};
 		const handleTimeUpdate = () => {
 			if (isVideoLoading && node.currentTime > 0) isVideoLoading = false;
 			if (activeResumeKey && !isVideoLoading && Date.now() - lastResumeSaveAt >= RESUME_SAVE_INTERVAL_MS) {
@@ -1242,9 +1246,7 @@
 				if (resumeAt !== null) {
 					showStartOverHint();
 					const time = formatTime(resumeAt);
-					showPlaybackNotice(
-						get(_)('player.resumed_at', { values: { time }, default: `Resumed at ${time}` }),
-					);
+					showPlaybackNotice(get(_)('player.resumed_at', { values: { time }, default: `Resumed at ${time}` }));
 				}
 				loadThumbnails();
 				captionController.loadCaptions();
@@ -1362,8 +1364,7 @@
 
 	// AirPlay Controller
 	const airplayController = createAirPlayController({
-		getVideoElement: () =>
-			videoElement as (HTMLVideoElement & { webkitShowPlaybackTargetPicker?: () => void }) | null,
+		getVideoElement: () => videoElement as (HTMLVideoElement & { webkitShowPlaybackTargetPicker?: () => void }) | null,
 		getDestroyed: () => destroyed,
 		getSeekable: () => seekable,
 		getBaseOffsetSeconds: () => baseOffsetSeconds,
@@ -1416,52 +1417,52 @@
 	use:portal
 >
 	{#if displayMode === 'full'}
-	<!-- Top Header -->
-	<div class="header-wrap" class:visible={showControls || videoPaused}>
-		<PlayerHeader
-			{title}
-			subtitle={episodeSubtitle}
-			{channelNumber}
-			{channelName}
-			{canRecord}
-			{currentRule}
-			{isPending}
-			{isActionLoading}
-			{channels}
-			{effectiveAiring}
-			{officialDvrActive}
-			{airplayAvailable}
-			syncPlayActive={Boolean(syncPlayRoom)}
-			syncPlayParticipantsCount={syncPlayRoom?.participants?.length ?? 0}
-			onToggleSyncPlay={() => (showSyncPlayModal = !showSyncPlayModal)}
-			bind:showRecordMenu
-			bind:showOptionsDialog
-			{showAirPlayPicker}
-			{buildCastContentUrl}
-			onCastingChange={(casting) => {
-				if (videoElement) {
-					if (casting) videoElement.pause();
-					else safePlay();
-				}
-			}}
-			onRecordEpisode={handleRecordEpisode}
-			onRecordSeries={handleRecordSeries}
-			onCancelRecording={handleCancelRecording}
-			onConfirmOptions={handleConfirmOptions}
-			{onToggleMultiView}
-			onPopout={allowPopout ? (onPopout ?? handlePopout) : undefined}
-			{onClose}
-		/>
-	</div>
+		<!-- Top Header -->
+		<div class="header-wrap" class:visible={showControls || videoPaused}>
+			<PlayerHeader
+				{title}
+				subtitle={episodeSubtitle}
+				{channelNumber}
+				{channelName}
+				{canRecord}
+				{currentRule}
+				{isPending}
+				{isActionLoading}
+				{channels}
+				{effectiveAiring}
+				{officialDvrActive}
+				{airplayAvailable}
+				syncPlayActive={Boolean(syncPlayRoom)}
+				syncPlayParticipantsCount={syncPlayRoom?.participants?.length ?? 0}
+				onToggleSyncPlay={() => (showSyncPlayModal = !showSyncPlayModal)}
+				bind:showRecordMenu
+				bind:showOptionsDialog
+				{showAirPlayPicker}
+				{buildCastContentUrl}
+				onCastingChange={(casting) => {
+					if (videoElement) {
+						if (casting) videoElement.pause();
+						else safePlay();
+					}
+				}}
+				onRecordEpisode={handleRecordEpisode}
+				onRecordSeries={handleRecordSeries}
+				onCancelRecording={handleCancelRecording}
+				onConfirmOptions={handleConfirmOptions}
+				{onToggleMultiView}
+				onPopout={allowPopout ? (onPopout ?? handlePopout) : undefined}
+				{onClose}
+			/>
+		</div>
 
-	{#if errorMessage}
-		<p class="error">
-			{errorMessage}
-			{#if errorDetail}
-				<span class="error-detail">{errorDetail}</span>
-			{/if}
-		</p>
-	{/if}
+		{#if errorMessage}
+			<p class="error">
+				{errorMessage}
+				{#if errorDetail}
+					<span class="error-detail">{errorDetail}</span>
+				{/if}
+			</p>
+		{/if}
 	{/if}
 
 	<!-- Video Area -->
@@ -1538,14 +1539,24 @@
 			<!-- "You're watching live - want the beginning instead?" quick switch -->
 			{#if showStartOver}
 				<div class="start-over-overlay" aria-hidden={!showStartOver}>
-					<button type="button" class="start-over-btn" onclick={(e) => { e.stopPropagation(); startOver(); }}>
+					<button
+						type="button"
+						class="start-over-btn"
+						onclick={(e) => {
+							e.stopPropagation();
+							startOver();
+						}}
+					>
 						{$_('player.start_from_beginning', { default: '⏮ Start from Beginning' })}
 					</button>
 					<button
 						type="button"
 						class="start-over-dismiss"
 						aria-label={$_('common.dismiss', { default: 'Dismiss' })}
-						onclick={(e) => { e.stopPropagation(); dismissStartOverHint(); }}
+						onclick={(e) => {
+							e.stopPropagation();
+							dismissStartOverHint();
+						}}
 					>
 						✕
 					</button>
@@ -1583,136 +1594,136 @@
 	{/if}
 
 	{#if displayMode === 'full'}
-	<!-- Bottom Footer -->
-	<div class="footer-wrap" class:visible={showControls || videoPaused}>
-		<PlayerFooter
-			{displayedPosition}
-			{duration}
-			{isInProgress}
-			{seekable}
-			{thumbnailsAvailable}
-			{thumbSpriteUrl}
-			{thumbnailCues}
-			{commercialSegments}
-			paused={videoPaused}
-			{volume}
-			{muted}
-			{isFavorited}
-			{channelNumber}
-			{pipSupported}
-			{isPipActive}
-			{isFullscreen}
-			{captionsEnabled}
-			{hasCaptions}
-			{audioTracks}
-			{currentAudioIndex}
-			{currentCaptionTrack}
-			{secondaryCaptions}
-			scheduledEndTime={effectiveAiring?.end ?? recordEndTimestamp}
-			{isLive}
-			{playbackRate}
-			{aspectRatio}
-			{quality}
-			bind:showAudioMenu
-			bind:showSettingsMenu
-			onSeek={seekTo}
-			onGoLive={goLive}
-			onTogglePlay={togglePlay}
-			onRewind={rewind}
-			onFastForward={fastForward}
-			onVolumeChange={handleVolumeChange}
-			onMuteToggle={handleMuteToggle}
-			onToggleFavorite={handleToggleFavorite}
-			onTogglePip={togglePip}
-			onToggleFullscreen={toggleFullscreen}
-			onToggleCaptions={toggleCaptions}
-			onSelectAudioTrack={selectAudioTrack}
-			onSelectCaptionTrack={selectCaptionTrack}
-			onPlaybackRateChange={handlePlaybackRateChange}
-			onAspectRatioChange={handleAspectRatioChange}
-			onQualityChange={handleQualityChange}
-			syncPlayActive={Boolean(syncPlayRoom)}
-			syncPlayParticipantsCount={syncPlayRoom?.participants?.length ?? 0}
-			onToggleSyncPlay={() => (showSyncPlayModal = !showSyncPlayModal)}
-			onTrim={canTrim
-				? () => {
-						showTrim = true;
-						trimOpened = true;
-					}
-				: undefined}
-			onTogglePlaybackInfo={() => (showPlaybackInfo = !showPlaybackInfo)}
-			onToggleInsights={toggleInsights}
-			{channelSwitcherAvailable}
-			onToggleChannelDrawer={() => (showChannelDrawer = !showChannelDrawer)}
-		/>
-	</div>
+		<!-- Bottom Footer -->
+		<div class="footer-wrap" class:visible={showControls || videoPaused}>
+			<PlayerFooter
+				{displayedPosition}
+				{duration}
+				{isInProgress}
+				{seekable}
+				{thumbnailsAvailable}
+				{thumbSpriteUrl}
+				{thumbnailCues}
+				{commercialSegments}
+				paused={videoPaused}
+				{volume}
+				{muted}
+				{isFavorited}
+				{channelNumber}
+				{pipSupported}
+				{isPipActive}
+				{isFullscreen}
+				{captionsEnabled}
+				{hasCaptions}
+				{audioTracks}
+				{currentAudioIndex}
+				{currentCaptionTrack}
+				{secondaryCaptions}
+				scheduledEndTime={effectiveAiring?.end ?? recordEndTimestamp}
+				{isLive}
+				{playbackRate}
+				{aspectRatio}
+				{quality}
+				bind:showAudioMenu
+				bind:showSettingsMenu
+				onSeek={seekTo}
+				onGoLive={goLive}
+				onTogglePlay={togglePlay}
+				onRewind={rewind}
+				onFastForward={fastForward}
+				onVolumeChange={handleVolumeChange}
+				onMuteToggle={handleMuteToggle}
+				onToggleFavorite={handleToggleFavorite}
+				onTogglePip={togglePip}
+				onToggleFullscreen={toggleFullscreen}
+				onToggleCaptions={toggleCaptions}
+				onSelectAudioTrack={selectAudioTrack}
+				onSelectCaptionTrack={selectCaptionTrack}
+				onPlaybackRateChange={handlePlaybackRateChange}
+				onAspectRatioChange={handleAspectRatioChange}
+				onQualityChange={handleQualityChange}
+				syncPlayActive={Boolean(syncPlayRoom)}
+				syncPlayParticipantsCount={syncPlayRoom?.participants?.length ?? 0}
+				onToggleSyncPlay={() => (showSyncPlayModal = !showSyncPlayModal)}
+				onTrim={canTrim
+					? () => {
+							showTrim = true;
+							trimOpened = true;
+						}
+					: undefined}
+				onTogglePlaybackInfo={() => (showPlaybackInfo = !showPlaybackInfo)}
+				onToggleInsights={toggleInsights}
+				{channelSwitcherAvailable}
+				onToggleChannelDrawer={() => (showChannelDrawer = !showChannelDrawer)}
+			/>
+		</div>
 
-	<!-- Playback Info Modal (Stats for Nerds) -->
-	{#if showPlaybackInfo}
-		<PlaybackInfoModal
-			{transcodeInfo}
-			{seekable}
-			{quality}
-			{autoEffectiveTier}
-			{lastQualityAdjustment}
-			{measuredSpeedMbps}
-			{isInProgress}
-			{videoInfo}
-			{audioTracks}
-			{actualMediaInfo}
-			{decodedFrames}
-			{droppedFrames}
-			{duration}
-			onClose={() => (showPlaybackInfo = false)}
-		/>
-	{/if}
+		<!-- Playback Info Modal (Stats for Nerds) -->
+		{#if showPlaybackInfo}
+			<PlaybackInfoModal
+				{transcodeInfo}
+				{seekable}
+				{quality}
+				{autoEffectiveTier}
+				{lastQualityAdjustment}
+				{measuredSpeedMbps}
+				{isInProgress}
+				{videoInfo}
+				{audioTracks}
+				{actualMediaInfo}
+				{decodedFrames}
+				{droppedFrames}
+				{duration}
+				onClose={() => (showPlaybackInfo = false)}
+			/>
+		{/if}
 
-	<!-- SyncPlay Watch Party Modal -->
-	{#if showSyncPlayModal}
-		<SyncPlayModal
-			show={showSyncPlayModal}
-			room={syncPlayRoom}
-			roomCode={syncPlayRoom?.room_code ?? null}
-			participants={syncPlayRoom?.participants ?? []}
-			isHost={syncPlayController.getIsHost()}
-			pingMs={syncPlayPingMs}
-			status={syncPlayStatus}
-			currentContent={currentSyncContent}
-			onJoinRoom={(code) => syncPlayController.joinRoom(code)}
-			onCreateRoom={async () => {
-				await syncPlayController.createRoom(currentSyncContent);
-			}}
-			onLeaveRoom={() => syncPlayController.leaveRoom()}
-			onTransferHost={(targetId) => syncPlayController.transferHost(targetId)}
-			onClose={() => {
-				showSyncPlayModal = false;
-			}}
-		/>
-	{/if}
+		<!-- SyncPlay Watch Party Modal -->
+		{#if showSyncPlayModal}
+			<SyncPlayModal
+				show={showSyncPlayModal}
+				room={syncPlayRoom}
+				roomCode={syncPlayRoom?.room_code ?? null}
+				participants={syncPlayRoom?.participants ?? []}
+				isHost={syncPlayController.getIsHost()}
+				pingMs={syncPlayPingMs}
+				status={syncPlayStatus}
+				currentContent={currentSyncContent}
+				onJoinRoom={(code) => syncPlayController.joinRoom(code)}
+				onCreateRoom={async () => {
+					await syncPlayController.createRoom(currentSyncContent);
+				}}
+				onLeaveRoom={() => syncPlayController.leaveRoom()}
+				onTransferHost={(targetId) => syncPlayController.transferHost(targetId)}
+				onClose={() => {
+					showSyncPlayModal = false;
+				}}
+			/>
+		{/if}
 
-	<!-- Insights -->
-	{#if showInsights}
-		<InsightsModal
-			show={showInsights}
-			data={insightsData}
-			loading={insightsLoading}
-			error={insightsError}
-			onClose={() => {
-				showInsights = false;
-			}}
-		/>
-	{/if}
+		<!-- Insights -->
+		{#if showInsights}
+			<InsightsModal
+				show={showInsights}
+				data={insightsData}
+				loading={insightsLoading}
+				error={insightsError}
+				onClose={() => {
+					showInsights = false;
+				}}
+			/>
+		{/if}
 
-	<!-- Quick Channel Switcher -->
-	{#if showChannelDrawer}
-		<PlayerChannelDrawer
-			{channels}
-			{favoriteChannels}
-			currentChannelNumber={channelNumber}
-			onSelect={selectDrawerChannel}
-			onClose={() => (showChannelDrawer = false)}
-		/>
-	{/if}
+		<!-- Quick Channel Switcher -->
+		{#if showChannelDrawer}
+			<PlayerChannelDrawer
+				{channels}
+				{favoriteChannels}
+				currentChannelNumber={channelNumber}
+				onSelect={selectDrawerChannel}
+				onClose={() => (showChannelDrawer = false)}
+			/>
+		{/if}
 	{/if}
 </div>
 

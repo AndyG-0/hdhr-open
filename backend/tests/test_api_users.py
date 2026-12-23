@@ -3,10 +3,14 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
+from app import config
 from app.api import users as users_api
-from app.auth import SESSION_COOKIE_NAME
 from app.storage import db
+
+# The default name; it must not change, or an upgrade logs everyone out.
+SESSION_COOKIE_NAME = "hdhropen_session"
 
 
 @pytest.fixture
@@ -127,6 +131,54 @@ def test_logout_without_a_session_still_succeeds(client, open_signup):
     response = client.post("/api/users/logout")
 
     assert response.status_code == 200
+
+
+PREVIEW_COOKIE_NAME = "hdhropen_session_pr42"
+
+
+@pytest.fixture
+def custom_cookie_name(monkeypatch):
+    monkeypatch.setattr(config.settings, "session_cookie_name", PREVIEW_COOKIE_NAME)
+
+
+def test_a_custom_session_cookie_name_is_set_read_and_cleared(client, open_signup, custom_cookie_name):
+    profile = client.post("/api/users", json={"name": "Alice"}).json()
+    client.post("/api/users/logout")
+
+    login = client.post(f"/api/users/{profile['id']}/login", json={})
+    assert PREVIEW_COOKIE_NAME in login.cookies
+    assert SESSION_COOKIE_NAME not in login.cookies
+    assert client.get("/api/users/me").json()["name"] == "Alice"
+
+    session_id = client.cookies[PREVIEW_COOKIE_NAME]
+    logout = client.post("/api/users/logout")
+    assert f'{PREVIEW_COOKIE_NAME}=""' in logout.headers["set-cookie"]
+    assert db.get_session(session_id) is None
+    assert client.get("/api/users/me").status_code == 401
+
+
+def test_the_default_cookie_is_ignored_when_a_custom_name_is_set(client, open_signup):
+    client.post("/api/users", json={"name": "Alice"})
+    assert client.get("/api/users/me").status_code == 200  # logged in under the default name
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(config.settings, "session_cookie_name", PREVIEW_COOKIE_NAME)
+        assert client.get("/api/users/me").status_code == 401
+        # Logging out of this copy must not end the other copy's session.
+        client.post("/api/users/logout")
+
+    assert client.get("/api/users/me").status_code == 200
+
+
+def test_session_cookie_name_rejects_characters_a_cookie_name_cannot_hold(monkeypatch):
+    monkeypatch.setenv("SESSION_COOKIE_NAME", "bad name;")
+    with pytest.raises(ValidationError):
+        config.Settings()
+
+
+def test_session_cookie_name_reads_from_the_environment(monkeypatch):
+    monkeypatch.setenv("SESSION_COOKIE_NAME", PREVIEW_COOKIE_NAME)
+    assert config.Settings().session_cookie_name == PREVIEW_COOKIE_NAME
 
 
 def test_me_requires_a_session(client, open_signup):

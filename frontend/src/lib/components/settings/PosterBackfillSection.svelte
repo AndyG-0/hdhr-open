@@ -33,8 +33,7 @@
 	<label>
 		<span class="checkbox-row">
 			<input type="checkbox" bind:checked={enabled} />
-			Look up missing show/movie/sports artwork from TMDb and TheSportsDB when the guide refreshes
-			or Discovery loads
+			Look up missing show/movie/sports artwork from TMDb and TheSportsDB when the guide refreshes or Discovery loads
 		</span>
 	</label>
 

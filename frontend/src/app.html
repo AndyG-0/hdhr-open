@@ -13,11 +13,7 @@
 			(function () {
 				var pref = localStorage.getItem('dashboard-theme') || 'system';
 				var resolved =
-					pref === 'system'
-						? window.matchMedia('(prefers-color-scheme: dark)').matches
-							? 'dark'
-							: 'light'
-						: pref;
+					pref === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : pref;
 				document.documentElement.setAttribute('data-theme', resolved);
 			})();
 		</script>
