@@ -7,8 +7,7 @@ export interface PopoutPlayerOptions {
 }
 
 export const POPOUT_WINDOW_TARGET = 'hdhr_popout_player';
-export const POPOUT_WINDOW_FEATURES =
-	'width=960,height=540,menubar=no,toolbar=no,location=no,status=no,resizable=yes';
+export const POPOUT_WINDOW_FEATURES = 'width=960,height=540,menubar=no,toolbar=no,location=no,status=no,resizable=yes';
 
 export function buildPopoutUrl(options: PopoutPlayerOptions): string {
 	const params = new URLSearchParams();

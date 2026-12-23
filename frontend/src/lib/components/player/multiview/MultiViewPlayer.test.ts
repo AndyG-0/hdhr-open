@@ -28,7 +28,9 @@ const {
 	getTunerStatus: vi.fn().mockResolvedValue([]),
 	getTunerInfo: vi.fn().mockResolvedValue({ friendly_name: 'HDHomeRun CONNECT', tuner_count: 2 }),
 	hdhomerunPlaybackUrl: vi.fn((url: string) => `http://localhost:8000${url}`),
-	hdhomerunRecordingStreamUrl: vi.fn((url: string) => `http://localhost:8000/api/dvr/recording-stream?url=${encodeURIComponent(url)}`),
+	hdhomerunRecordingStreamUrl: vi.fn(
+		(url: string) => `http://localhost:8000/api/dvr/recording-stream?url=${encodeURIComponent(url)}`,
+	),
 	getHDHomeRunChannels: vi.fn().mockResolvedValue({ channels: [] }),
 	getNetworkIntegration: vi.fn().mockResolvedValue({ settings: { favorite_channels: [] } }),
 }));
@@ -139,4 +141,3 @@ describe('MultiViewPlayer', () => {
 		expect(screen.getAllByText('Add Feed').length).toBeGreaterThan(0);
 	});
 });
-

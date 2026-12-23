@@ -35,20 +35,10 @@
 			{/if}
 		</div>
 		<div class="tuner-modal-actions">
-			<button
-				type="button"
-				class="button-secondary"
-				disabled={terminating}
-				onclick={onClose}
-			>
+			<button type="button" class="button-secondary" disabled={terminating} onclick={onClose}>
 				{$_('hdhomerun.detail.tuner_terminate_modal_cancel')}
 			</button>
-			<button
-				type="button"
-				class="button-danger"
-				disabled={terminating}
-				onclick={onConfirm}
-			>
+			<button type="button" class="button-danger" disabled={terminating} onclick={onConfirm}>
 				{#if terminating}
 					{$_('hdhomerun.detail.tuner_terminating')}
 				{:else}

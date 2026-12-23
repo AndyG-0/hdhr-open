@@ -12,7 +12,7 @@ vi.mock('#lib/api.ts', () => ({
 	api: { streamAIChat, confirmAIAction, cancelAIAction },
 }));
 
-import { aiDrawerOpen, openAIDrawer } from '#lib/stores/ai-drawer.ts';
+import { aiDrawerOpen } from '#lib/stores/ai-drawer.ts';
 import { get } from 'svelte/store';
 import AIAssistantDrawer from './AIAssistantDrawer.svelte';
 
@@ -28,7 +28,7 @@ function scriptStream(...steps: ((cb: AIStreamCallbacks) => void)[]) {
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	openAIDrawer();
+	aiDrawerOpen.set(true);
 	confirmAIAction.mockResolvedValue({ result: {} });
 	cancelAIAction.mockResolvedValue({ ok: true });
 });

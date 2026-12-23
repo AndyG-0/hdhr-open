@@ -63,7 +63,10 @@
 				const res = await api.updateNetworkIntegration('schedules_direct', payload);
 				sdHasPassword = Boolean(res.settings.has_password);
 				sdPasswordInput = '';
-				api.getSchedulesDirectStations().then(onStationsChanged).catch(() => {});
+				api
+					.getSchedulesDirectStations()
+					.then(onStationsChanged)
+					.catch(() => {});
 			},
 			get(_)('network_settings.save_error'),
 			{ setSaved: false },
@@ -91,7 +94,10 @@
 				const lineups = await api.getSchedulesDirectLineups();
 				sdTestResult.detail.lineups = lineups;
 			}
-			api.getSchedulesDirectStations().then(onStationsChanged).catch(() => {});
+			api
+				.getSchedulesDirectStations()
+				.then(onStationsChanged)
+				.catch(() => {});
 		} catch {
 			sdState.error = get(_)('network_settings.save_error');
 		} finally {
@@ -107,7 +113,10 @@
 				const lineups = await api.getSchedulesDirectLineups();
 				sdTestResult.detail.lineups = lineups;
 			}
-			api.getSchedulesDirectStations().then(onStationsChanged).catch(() => {});
+			api
+				.getSchedulesDirectStations()
+				.then(onStationsChanged)
+				.catch(() => {});
 		} catch {
 			sdState.error = get(_)('network_settings.save_error');
 		} finally {
@@ -136,7 +145,15 @@
 		{#if sdTestResult}
 			{#if sdTestResult.ok}
 				<span class="test-result ok">
-					{$_('network_settings.test_ok', { values: { detail: sdTestResult.detail?.expires ? $_('network_settings.sd_account_expires', { values: { expires: new Date(sdTestResult.detail.expires).toLocaleDateString() } }) : 'OK' } })}
+					{$_('network_settings.test_ok', {
+						values: {
+							detail: sdTestResult.detail?.expires
+								? $_('network_settings.sd_account_expires', {
+										values: { expires: new Date(sdTestResult.detail.expires).toLocaleDateString() },
+									})
+								: 'OK',
+						},
+					})}
 				</span>
 			{:else}
 				<span class="test-result fail">

@@ -474,7 +474,9 @@
 	});
 
 	let menuState = $state<{ airing: HDHomeRunGuideEntry; channel: HDHomeRunChannel; x: number; y: number } | null>(null);
-	let optionsDialogState = $state<{ airing: HDHomeRunGuideEntry; channel: HDHomeRunChannel; team?: string } | null>(null);
+	let optionsDialogState = $state<{ airing: HDHomeRunGuideEntry; channel: HDHomeRunChannel; team?: string } | null>(
+		null,
+	);
 	let fallbackConfirmTarget = $state<{
 		mode: 'episode' | 'series';
 		airing: HDHomeRunGuideEntry;
@@ -715,10 +717,7 @@
 							{:else if existingRule}
 								<span class="cell-live-badge">{$_('hdhomerun.tile.recording_badge')}</span>
 								{#if existingRule.fallback_reason || existingRule.FallbackReason}
-									<span
-										class="cell-live-badge cell-fallback-badge"
-										title={$_(fallbackTooltipKey(existingRule))}
-									>
+									<span class="cell-live-badge cell-fallback-badge" title={$_(fallbackTooltipKey(existingRule))}>
 										{$_('hdhomerun.detail.fallback_badge')}
 									</span>
 								{/if}
@@ -854,20 +853,12 @@
 		}}
 		onConfirm={(mode, options) => {
 			if (!optionsDialogState) return;
-			const targetChannel = options?.channel !== undefined ? options.channel : optionsDialogState.channel.channel_number;
+			const targetChannel =
+				options?.channel !== undefined ? options.channel : optionsDialogState.channel.channel_number;
 			if (mode === 'episode') {
-				onRecordEpisode(
-					optionsDialogState.airing.series_id,
-					targetChannel,
-					optionsDialogState.airing.start,
-					options,
-				);
+				onRecordEpisode(optionsDialogState.airing.series_id, targetChannel, optionsDialogState.airing.start, options);
 			} else {
-				onRecordSeries(
-					optionsDialogState.airing.series_id || 'auto',
-					targetChannel,
-					options,
-				);
+				onRecordSeries(optionsDialogState.airing.series_id || 'auto', targetChannel, options);
 			}
 			optionsDialogState = null;
 		}}
@@ -876,20 +867,12 @@
 			if (onUpdateRule) {
 				onUpdateRule(ruleId, mode, options);
 			} else {
-				const targetChannel = options?.channel !== undefined ? options.channel : optionsDialogState.channel.channel_number;
+				const targetChannel =
+					options?.channel !== undefined ? options.channel : optionsDialogState.channel.channel_number;
 				if (mode === 'episode') {
-					onRecordEpisode(
-						optionsDialogState.airing.series_id,
-						targetChannel,
-						optionsDialogState.airing.start,
-						options,
-					);
+					onRecordEpisode(optionsDialogState.airing.series_id, targetChannel, optionsDialogState.airing.start, options);
 				} else {
-					onRecordSeries(
-						optionsDialogState.airing.series_id || 'auto',
-						targetChannel,
-						options,
-					);
+					onRecordSeries(optionsDialogState.airing.series_id || 'auto', targetChannel, options);
 				}
 			}
 			optionsDialogState = null;

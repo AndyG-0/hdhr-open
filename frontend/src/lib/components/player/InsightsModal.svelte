@@ -35,12 +35,7 @@
 					<PlayerIcon name="insights" size={22} />
 					<span>{$_('insights.title', { default: 'Insights' })}</span>
 				</div>
-				<button
-					type="button"
-					class="close-btn"
-					onclick={onClose}
-					aria-label={$_('player.close', { default: 'Close' })}
-				>
+				<button type="button" class="close-btn" onclick={onClose} aria-label={$_('player.close', { default: 'Close' })}>
 					&times;
 				</button>
 			</div>
@@ -76,7 +71,11 @@
 								</div>
 							</div>
 							{#if sports.status === 'live' && sports.home_score === null && sports.away_score === null}
-								<p class="live-score-note">{$_('insights.live_score_unavailable', { default: 'Live score not available - showing game details only.' })}</p>
+								<p class="live-score-note">
+									{$_('insights.live_score_unavailable', {
+										default: 'Live score not available - showing game details only.',
+									})}
+								</p>
 							{/if}
 							<div class="meta-row">
 								{#if sports.league}
@@ -94,7 +93,9 @@
 							</div>
 						</div>
 					{:else}
-						<div class="empty-state">{$_('insights.event_not_found', { default: "Couldn't find live details for this game." })}</div>
+						<div class="empty-state">
+							{$_('insights.event_not_found', { default: "Couldn't find live details for this game." })}
+						</div>
 					{/if}
 				{:else if data?.tmdb}
 					{@const tmdb = data.tmdb}
@@ -119,9 +120,19 @@
 										<span class="meta-item">{(tmdb.release_date ?? tmdb.first_air_date ?? '').slice(0, 4)}</span>
 									{/if}
 									{#if tmdb.runtime_minutes}
-										<span class="meta-item">{$_('insights.runtime', { values: { minutes: tmdb.runtime_minutes }, default: `${tmdb.runtime_minutes} min` })}</span>
+										<span class="meta-item">
+											{$_('insights.runtime', {
+												values: { minutes: tmdb.runtime_minutes },
+												default: `${tmdb.runtime_minutes} min`,
+											})}
+										</span>
 									{:else if tmdb.number_of_seasons}
-										<span class="meta-item">{$_('insights.seasons', { values: { count: tmdb.number_of_seasons }, default: `${tmdb.number_of_seasons} seasons` })}</span>
+										<span class="meta-item">
+											{$_('insights.seasons', {
+												values: { count: tmdb.number_of_seasons },
+												default: `${tmdb.number_of_seasons} seasons`,
+											})}
+										</span>
 									{/if}
 								</div>
 								{#if tmdb.genres.length > 0}
@@ -146,7 +157,10 @@
 								<div class="episode-text">
 									<h4 class="section-heading">
 										{#if tmdb.episode_number}
-											{$_('insights.episode_heading', { values: { number: tmdb.episode_number }, default: `Episode ${tmdb.episode_number}` })}
+											{$_('insights.episode_heading', {
+												values: { number: tmdb.episode_number },
+												default: `Episode ${tmdb.episode_number}`,
+											})}
 										{:else}
 											{$_('insights.episode', { default: 'Episode' })}
 										{/if}
@@ -186,7 +200,11 @@
 						{/if}
 					</div>
 				{:else if data && !data.tmdb_configured}
-					<div class="empty-state">{$_('insights.tmdb_not_configured', { default: 'Add a TMDB API key in Settings → Integrations to see show/movie details.' })}</div>
+					<div class="empty-state">
+						{$_('insights.tmdb_not_configured', {
+							default: 'Add a TMDB API key in Settings → Integrations to see show/movie details.',
+						})}
+					</div>
 				{:else}
 					<div class="empty-state">{$_('insights.no_match', { default: 'No match found on TMDB.' })}</div>
 				{/if}
@@ -225,8 +243,14 @@
 	}
 
 	@keyframes modal-pop {
-		from { opacity: 0; transform: scale(0.95); }
-		to { opacity: 1; transform: scale(1); }
+		from {
+			opacity: 0;
+			transform: scale(0.95);
+		}
+		to {
+			opacity: 1;
+			transform: scale(1);
+		}
 	}
 
 	.modal-header {

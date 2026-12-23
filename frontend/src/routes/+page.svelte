@@ -289,7 +289,7 @@
 			channel,
 			airing: currentAiring,
 		};
-			startPlayback(media, page.url.pathname, buildPlaybackContext());
+		startPlayback(media, page.url.pathname, buildPlaybackContext());
 	}
 
 	function popoutChannel(channel: HDHomeRunChannel) {
@@ -370,11 +370,7 @@
 		}
 	}
 
-	async function updateRecordingRule(
-		ruleId: string,
-		mode: 'episode' | 'series',
-		options: RecordingRuleOptions,
-	) {
+	async function updateRecordingRule(ruleId: string, mode: 'episode' | 'series', options: RecordingRuleOptions) {
 		error = null;
 		recordingLoading = ruleId;
 		try {
@@ -446,7 +442,7 @@
 			{favoriteChannels}
 			{savingFavorite}
 			{recordingLoading}
-			officialDvrActive={officialDvrActive}
+			{officialDvrActive}
 			onWatch={watchChannel}
 			onAddToMultiView={addToMultiView}
 			onPopout={popoutChannel}

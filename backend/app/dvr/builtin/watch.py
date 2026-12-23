@@ -96,11 +96,6 @@ async def get_watch_session(session_id: str) -> _WatchSession | None:
         return _sessions.get(session_id)
 
 
-async def get_all_watch_sessions() -> list[_WatchSession]:
-    async with _lock:
-        return list(_sessions.values())
-
-
 async def _build_capture_for_channel(
     channel_number: str, settings: dict[str, Any], now: float, quality: str | None = None
 ) -> ActiveCapture | None:

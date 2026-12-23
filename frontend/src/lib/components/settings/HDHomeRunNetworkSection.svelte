@@ -172,13 +172,13 @@
 		</button>
 		{#if hdhomerunTunerTestResult}
 			{#if hdhomerunTunerTestResult.ok}
-				<span class="test-result ok"
-					>{$_('network_settings.test_ok', { values: { detail: hdhomerunTunerTestResult.detail } })}</span
-				>
+				<span class="test-result ok">
+					{$_('network_settings.test_ok', { values: { detail: hdhomerunTunerTestResult.detail } })}
+				</span>
 			{:else}
-				<span class="test-result fail"
-					>{$_('network_settings.test_fail', { values: { error: hdhomerunTunerTestResult.error } })}</span
-				>
+				<span class="test-result fail">
+					{$_('network_settings.test_fail', { values: { error: hdhomerunTunerTestResult.error } })}
+				</span>
 			{/if}
 		{/if}
 	</div>
@@ -196,11 +196,7 @@
 	</label>
 	<label>
 		{$_('hdhomerun.detail.recordings_path_label')}
-		<input
-			type="text"
-			bind:value={hdhomerunRecordingsPathInput}
-			placeholder="/mnt/hdhomerun-recordings"
-		/>
+		<input type="text" bind:value={hdhomerunRecordingsPathInput} placeholder="/mnt/hdhomerun-recordings" />
 	</label>
 	<p class="hint">{$_('hdhomerun.detail.recordings_path_hint')}</p>
 	<div class="test-row">
@@ -209,13 +205,13 @@
 		</button>
 		{#if hdhomerunMountTestResult}
 			{#if hdhomerunMountTestResult.ok}
-				<span class="test-result ok"
-					>{$_('network_settings.test_ok', { values: { detail: hdhomerunMountTestResult.detail } })}</span
-				>
+				<span class="test-result ok">
+					{$_('network_settings.test_ok', { values: { detail: hdhomerunMountTestResult.detail } })}
+				</span>
 			{:else}
-				<span class="test-result fail"
-					>{$_('network_settings.test_fail', { values: { error: hdhomerunMountTestResult.error } })}</span
-				>
+				<span class="test-result fail">
+					{$_('network_settings.test_fail', { values: { error: hdhomerunMountTestResult.error } })}
+				</span>
 			{/if}
 		{/if}
 	</div>
@@ -225,13 +221,13 @@
 		</button>
 		{#if hdhomerunDvrTestResult}
 			{#if hdhomerunDvrTestResult.ok}
-				<span class="test-result ok"
-					>{$_('network_settings.test_ok', { values: { detail: hdhomerunDvrTestResult.detail } })}</span
-				>
+				<span class="test-result ok">
+					{$_('network_settings.test_ok', { values: { detail: hdhomerunDvrTestResult.detail } })}
+				</span>
 			{:else}
-				<span class="test-result fail"
-					>{$_('network_settings.test_fail', { values: { error: hdhomerunDvrTestResult.error } })}</span
-				>
+				<span class="test-result fail">
+					{$_('network_settings.test_fail', { values: { error: hdhomerunDvrTestResult.error } })}
+				</span>
 			{/if}
 		{/if}
 	</div>
@@ -275,13 +271,13 @@
 			</button>
 			{#if hdhomerunSshTestResult}
 				{#if hdhomerunSshTestResult.ok}
-					<span class="test-result ok"
-						>{$_('network_settings.test_ok', { values: { detail: hdhomerunSshTestResult.detail } })}</span
-					>
+					<span class="test-result ok">
+						{$_('network_settings.test_ok', { values: { detail: hdhomerunSshTestResult.detail } })}
+					</span>
 				{:else}
-					<span class="test-result fail"
-						>{$_('network_settings.test_fail', { values: { error: hdhomerunSshTestResult.error } })}</span
-					>
+					<span class="test-result fail">
+						{$_('network_settings.test_fail', { values: { error: hdhomerunSshTestResult.error } })}
+					</span>
 				{/if}
 			{/if}
 		</div>

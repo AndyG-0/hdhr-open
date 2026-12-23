@@ -287,8 +287,7 @@
 							<span class="status" class:ok={probe.ok}>{probe.ok ? '✓' : '✗'}</span>
 							<code>{presetId}</code>
 							{#if !probe.ok}
-								<pre class="diagnostics-output">{probe.output ||
-										$_('hdhomerun.detail.diagnostics_no_output')}</pre>
+								<pre class="diagnostics-output">{probe.output || $_('hdhomerun.detail.diagnostics_no_output')}</pre>
 							{/if}
 						</li>
 					{/each}

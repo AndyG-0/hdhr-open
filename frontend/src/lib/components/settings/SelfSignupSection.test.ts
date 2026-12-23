@@ -33,9 +33,7 @@ describe('SelfSignupSection', () => {
 		await fireEvent.click(screen.getByLabelText(LABEL));
 		await fireEvent.click(screen.getByRole('button', { name: 'Save self-signup' }));
 
-		await waitFor(() =>
-			expect(updateSettings).toHaveBeenCalledWith({ allow_self_signup: true }),
-		);
+		await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ allow_self_signup: true }));
 		expect(await screen.findByText('Saved.')).toBeInTheDocument();
 	});
 });

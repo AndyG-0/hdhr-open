@@ -64,11 +64,21 @@
 		node.muted = !isAudioActive;
 		isVideoLoading = true;
 
-		const handleLoadStart = () => { isVideoLoading = true; };
-		const handleWaiting = () => { isVideoLoading = true; };
-		const handlePlaying = () => { isVideoLoading = false; };
-		const handleCanPlay = () => { isVideoLoading = false; };
-		const handleLoadedData = () => { isVideoLoading = false; };
+		const handleLoadStart = () => {
+			isVideoLoading = true;
+		};
+		const handleWaiting = () => {
+			isVideoLoading = true;
+		};
+		const handlePlaying = () => {
+			isVideoLoading = false;
+		};
+		const handleCanPlay = () => {
+			isVideoLoading = false;
+		};
+		const handleLoadedData = () => {
+			isVideoLoading = false;
+		};
 
 		node.addEventListener('loadstart', handleLoadStart);
 		node.addEventListener('waiting', handleWaiting);
@@ -134,13 +144,7 @@
 	<!-- Video Surface -->
 	<div class="video-container" onclick={onSelectAudio} role="presentation">
 		<!-- svelte-ignore a11y_media_has_caption -->
-		<video
-			autoplay
-			playsinline
-			controls={false}
-			class="tile-video"
-			use:attachTilePlayer
-			crossorigin="use-credentials"
+		<video autoplay playsinline controls={false} class="tile-video" use:attachTilePlayer crossorigin="use-credentials"
 		></video>
 
 		<!-- Loading spinner -->
@@ -290,7 +294,10 @@
 		overflow: hidden;
 		box-sizing: border-box;
 		border: 2px solid rgba(255, 255, 255, 0.15);
-		transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+		transition:
+			border-color 0.2s ease,
+			box-shadow 0.2s ease,
+			transform 0.15s ease;
 		display: flex;
 		flex-direction: column;
 	}
@@ -492,7 +499,10 @@
 		font-size: 0.75rem;
 		font-weight: 600;
 		cursor: pointer;
-		transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+		transition:
+			background 0.15s ease,
+			color 0.15s ease,
+			border-color 0.15s ease;
 	}
 
 	.audio-indicator-btn.active {
@@ -561,7 +571,10 @@
 		align-items: center;
 		justify-content: center;
 		cursor: pointer;
-		transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+		transition:
+			background 0.15s ease,
+			color 0.15s ease,
+			transform 0.1s ease;
 	}
 
 	.tile-action-btn:hover {

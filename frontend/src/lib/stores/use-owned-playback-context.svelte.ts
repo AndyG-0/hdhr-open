@@ -6,10 +6,7 @@ import { playback, updateContext, type PlaybackContext } from './playback';
  * in `buildContext` changes, but only while the current page is the one that
  * started playback (`originPath === pathname`).
  */
-export function useOwnedPlaybackContext(
-	pathname: string | (() => string),
-	buildContext: () => PlaybackContext,
-): void {
+export function useOwnedPlaybackContext(pathname: string | (() => string), buildContext: () => PlaybackContext): void {
 	$effect(() => {
 		const context = buildContext();
 		const current = get(playback);

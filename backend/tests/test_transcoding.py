@@ -155,19 +155,6 @@ def test_build_ffmpeg_args_custom_with_unbalanced_quote_raises():
         transcoding.build_ffmpeg_args({"hwaccel": "custom", "custom_ffmpeg_args": '-c:v "libx264'}, "url")
 
 
-def test_command_preview_degrades_gracefully_for_unparseable_custom_args():
-    preview = transcoding.command_preview({"hwaccel": "custom", "custom_ffmpeg_args": '-c:v "libx264'})
-
-    assert "invalid custom ffmpeg arguments" in preview.lower()
-
-
-def test_command_preview_uses_placeholder_and_ffmpeg_prefix():
-    preview = transcoding.command_preview({"hwaccel": "software"})
-
-    assert preview.startswith("ffmpeg ")
-    assert "<channel stream>" in preview
-
-
 def test_all_presets_produce_valid_arg_lists():
     for preset_id in transcoding.TRANSCODE_PRESETS:
         args = transcoding.build_ffmpeg_args({"hwaccel": preset_id}, "url")

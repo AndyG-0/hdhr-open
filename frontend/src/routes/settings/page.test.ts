@@ -46,7 +46,9 @@ const {
 	getXmltvStats: vi.fn().mockResolvedValue(null),
 	reloadXmltvGuide: vi.fn(),
 	refreshGuide: vi.fn().mockResolvedValue({ status: 'ok', message: 'Started' }),
-	testSchedulesDirectConnection: vi.fn().mockResolvedValue({ ok: true, detail: { expires: '2027-01-01T00:00:00Z', lineups: [] }, error: null }),
+	testSchedulesDirectConnection: vi
+		.fn()
+		.mockResolvedValue({ ok: true, detail: { expires: '2027-01-01T00:00:00Z', lineups: [] }, error: null }),
 	getSchedulesDirectLineups: vi.fn().mockResolvedValue([]),
 	getSchedulesDirectHeadends: vi.fn().mockResolvedValue([]),
 	addSchedulesDirectLineup: vi.fn().mockResolvedValue({}),
@@ -82,7 +84,6 @@ vi.mock('#lib/api.ts', () => ({
 		getSchedulesDirectStations,
 	},
 }));
-
 
 import Page from './+page.svelte';
 import { user } from '#lib/stores/user.ts';
@@ -309,9 +310,12 @@ describe('settings +page.svelte — admin sections', () => {
 		await fireEvent.click(channelSaveButton);
 
 		await waitFor(() =>
-			expect(updateChannelSetting).toHaveBeenCalledWith('ch1', expect.objectContaining({
-				xmltv_channel_id: 'I4.1.wnbc.com',
-			})),
+			expect(updateChannelSetting).toHaveBeenCalledWith(
+				'ch1',
+				expect.objectContaining({
+					xmltv_channel_id: 'I4.1.wnbc.com',
+				}),
+			),
 		);
 	});
 
@@ -460,14 +464,16 @@ describe('settings +page.svelte — admin sections', () => {
 		await fireEvent.click(channelSaveButton);
 
 		await waitFor(() =>
-			expect(updateChannelSetting).toHaveBeenCalledWith('ch2', expect.objectContaining({
-				guide_provider: 'schedules_direct',
-				sd_station_id: '1001',
-			})),
+			expect(updateChannelSetting).toHaveBeenCalledWith(
+				'ch2',
+				expect.objectContaining({
+					guide_provider: 'schedules_direct',
+					sd_station_id: '1001',
+				}),
+			),
 		);
 	});
 });
-
 
 describe('settings +page.svelte — profile', () => {
 	it('lets a member save their profile name', async () => {
@@ -547,11 +553,11 @@ describe('settings +page.svelte — tab ordering', () => {
 		await selectTab('Guide');
 
 		const xmltvHeading = await screen.findByRole('heading', { name: 'XMLTV Guide' });
-		const channelLineupHeading = await screen.findByRole('heading', { level: 3, name: 'Channel Lineup & Guide Mapping' });
+		const channelLineupHeading = await screen.findByRole('heading', {
+			level: 3,
+			name: 'Channel Lineup & Guide Mapping',
+		});
 
-		expect(
-			xmltvHeading.compareDocumentPosition(channelLineupHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
-		).toBeTruthy();
+		expect(xmltvHeading.compareDocumentPosition(channelLineupHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 });
-

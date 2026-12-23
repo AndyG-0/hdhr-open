@@ -60,7 +60,10 @@ describe('airplay-controller', () => {
 			}),
 			getCurrentAudioIndex: () => 1,
 			getSrc: () => 'http://api.test/live.ts',
-			buildStreamUrl: vi.fn((resumeAt: number, audioIndex?: number | null) => `http://api.test/stream?start=${resumeAt}&audio=${audioIndex}`),
+			buildStreamUrl: vi.fn(
+				(resumeAt: number, audioIndex?: number | null) =>
+					`http://api.test/stream?start=${resumeAt}&audio=${audioIndex}`,
+			),
 			buildCastContentUrl: vi.fn().mockResolvedValue({ url: 'http://api.test/hls/cast.m3u8', sessionId: 'hls-sess-1' }),
 			onAvailabilityChange: vi.fn(),
 			teardownMpegtsPlayer: vi.fn(),
@@ -113,10 +116,7 @@ describe('airplay-controller', () => {
 		expect(options.safePlay).toHaveBeenCalledTimes(1);
 
 		detach();
-		expect(mockVideo.removeEventListener).toHaveBeenCalledWith(
-			'webkitplaybacktargetavailabilitychanged',
-			listener,
-		);
+		expect(mockVideo.removeEventListener).toHaveBeenCalledWith('webkitplaybacktargetavailabilitychanged', listener);
 	});
 
 	it('restores crossorigin and restarts MSE player at resumed offset when route disconnects', async () => {
@@ -152,10 +152,7 @@ describe('airplay-controller', () => {
 		expect(options.setBaseOffsetSeconds).toHaveBeenCalledWith(130);
 		expect(options.setVideoCurrentTime).toHaveBeenCalledWith(0);
 		expect(options.refreshCaptions).toHaveBeenCalledTimes(1);
-		expect(options.createMpegtsPlayerAt).toHaveBeenCalledWith(
-			mockVideo,
-			'http://api.test/stream?start=130&audio=1',
-		);
+		expect(options.createMpegtsPlayerAt).toHaveBeenCalledWith(mockVideo, 'http://api.test/stream?start=130&audio=1');
 	});
 
 	it('cleans up active HLS session on destroy()', async () => {

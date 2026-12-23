@@ -573,18 +573,3 @@ def build_ffmpeg_args(
         *output_args,
         *output_framing,
     ]
-
-
-def command_preview(settings: dict[str, Any], stream_placeholder: str = "<channel stream>") -> str:
-    """The exact command `/stream` will run, for display in the UI.
-
-    Degrades to an inline error message instead of raising when
-    custom_ffmpeg_args is unparseable — this is called unconditionally while
-    rendering the HDHomeRun settings, so raising here would take down the
-    whole settings page over a typo the user hasn't gotten to fix yet.
-    """
-    try:
-        args = build_ffmpeg_args(settings, stream_placeholder)
-    except InvalidCustomFfmpegArgsError as exc:
-        return f"<invalid custom ffmpeg arguments: {exc}>"
-    return shlex.join(["ffmpeg", *args])

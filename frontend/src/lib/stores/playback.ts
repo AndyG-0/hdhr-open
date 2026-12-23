@@ -7,14 +7,8 @@ import {
 	type RecordingRuleOptions,
 } from '#lib/api.ts';
 import { getActiveCastSessionId, endCastSession, setActiveCastSessionId } from '#lib/cast/cast-loader.ts';
-import {
-	isKeepPlayingOnNavigateEnabled,
-	setKeepPlayingOnNavigateEnabled,
-} from '#lib/keep-playing-preference.ts';
-import {
-	isAutoSkipCommercialsEnabled,
-	setAutoSkipCommercialsEnabled,
-} from '#lib/auto-skip-commercials-preference.ts';
+import { isKeepPlayingOnNavigateEnabled, setKeepPlayingOnNavigateEnabled } from '#lib/keep-playing-preference.ts';
+import { isAutoSkipCommercialsEnabled, setAutoSkipCommercialsEnabled } from '#lib/auto-skip-commercials-preference.ts';
 import { createWatchSessionHeartbeat } from './watchSessionHeartbeat';
 
 export interface PlaybackMedia {
@@ -52,11 +46,7 @@ export interface PlaybackContext {
 		channelNumber?: string | null,
 		options?: RecordingRuleOptions,
 	) => Promise<void> | void;
-	onUpdateRule?: (
-		ruleId: string,
-		mode: 'episode' | 'series',
-		options: RecordingRuleOptions,
-	) => Promise<void> | void;
+	onUpdateRule?: (ruleId: string, mode: 'episode' | 'series', options: RecordingRuleOptions) => Promise<void> | void;
 	onCancelRule?: (ruleId: string) => Promise<void> | void;
 	onToggleFavorite?: (channelNumber: string) => Promise<void> | void;
 	onChannelChange?: (channel: HDHomeRunChannel) => void;
@@ -163,23 +153,6 @@ export function updateContext(partial: Partial<PlaybackContext>): void {
 		if (!state.context) return state;
 		return { ...state, context: { ...state.context, ...partial } };
 	});
-}
-
-/**
- * Synchronizes page-owned playback context to the global playback store if
- * the current originPath matches the specified pathname.
- */
-export function syncOwnedPlaybackContext(
-	pathname: string | (() => string),
-	buildContext: () => PlaybackContext,
-): boolean {
-	const current = get(playback);
-	const targetPath = typeof pathname === 'function' ? pathname() : pathname;
-	if (current.media && current.originPath === targetPath) {
-		updateContext(buildContext());
-		return true;
-	}
-	return false;
 }
 
 export { useOwnedPlaybackContext } from './use-owned-playback-context.svelte';

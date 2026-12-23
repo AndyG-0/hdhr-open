@@ -126,11 +126,7 @@
 		// Re-run whenever the route changes; stop playback on navigate-away
 		// unless the user has opted to keep it going.
 		void page.url.pathname;
-		if (
-			$playback.media &&
-			$playback.originPath !== page.url.pathname &&
-			!$keepPlayingOnNavigate
-		) {
+		if ($playback.media && $playback.originPath !== page.url.pathname && !$keepPlayingOnNavigate) {
 			stopPlayback();
 		}
 	});
@@ -205,7 +201,7 @@
 					onChannelChange={$playback.context?.onChannelChange}
 					onToggleMultiView={$playback.context?.onToggleMultiView}
 					allowPopout={displayMode === 'full'}
-					displayMode={displayMode}
+					{displayMode}
 					onExpand={() => goto($playback.originPath ?? '/')}
 					onClose={stopPlayback}
 				/>
@@ -235,8 +231,7 @@
 		display: flex;
 		flex-direction: column;
 		height: 100dvh;
-		padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-			env(safe-area-inset-left);
+		padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 	}
 
 	.app-content {

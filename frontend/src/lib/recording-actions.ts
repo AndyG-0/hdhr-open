@@ -1,9 +1,4 @@
-import {
-	api,
-	type HDHomeRunGuideEntry,
-	type HDHomeRunRecordingRule,
-	type RecordingRuleOptions,
-} from '#lib/api.ts';
+import { api, type HDHomeRunGuideEntry, type HDHomeRunRecordingRule, type RecordingRuleOptions } from '#lib/api.ts';
 import {
 	buildEpisodeRulePayload,
 	buildSeriesRulePayload,
@@ -32,20 +27,11 @@ export interface RecordingActionsControllerOptions {
 		  ) => Promise<void> | void)
 		| undefined;
 	getOnRecordSeries?: () =>
-		| ((
-				seriesId: string,
-				channelNumber?: string | null,
-				options?: RecordingRuleOptions,
-		  ) => Promise<void> | void)
+		| ((seriesId: string, channelNumber?: string | null, options?: RecordingRuleOptions) => Promise<void> | void)
 		| undefined;
 	getOnCancelRule?: () => ((ruleId: string) => Promise<void> | void) | undefined;
 	getOnUpdateRule?: () =>
-		| ((
-				ruleId: string,
-				mode: 'episode' | 'series',
-				options: RecordingRuleOptions,
-		  ) => Promise<void> | void)
-		| undefined;
+		((ruleId: string, mode: 'episode' | 'series', options: RecordingRuleOptions) => Promise<void> | void) | undefined;
 	onRecordEpisode?: (
 		seriesId?: string | null,
 		channelNumber?: string | null,
@@ -58,11 +44,7 @@ export interface RecordingActionsControllerOptions {
 		options?: RecordingRuleOptions,
 	) => Promise<void> | void;
 	onCancelRule?: (ruleId: string) => Promise<void> | void;
-	onUpdateRule?: (
-		ruleId: string,
-		mode: 'episode' | 'series',
-		options: RecordingRuleOptions,
-	) => Promise<void> | void;
+	onUpdateRule?: (ruleId: string, mode: 'episode' | 'series', options: RecordingRuleOptions) => Promise<void> | void;
 	translate?: (key: string) => string;
 }
 
@@ -102,22 +84,14 @@ export function createRecordingActionsController(
 				await api.promoteWatch(options.getWatchSessionId()!, {
 					title: effectiveAiring?.title ?? channelName,
 					episode_title: effectiveAiring?.episode_title ?? undefined,
-					end_ts:
-						effectiveAiring?.end != null
-							? effectiveAiring.end + (effectiveOptions.endPadding ?? 0)
-							: undefined,
+					end_ts: effectiveAiring?.end != null ? effectiveAiring.end + (effectiveOptions.endPadding ?? 0) : undefined,
 				});
 				return;
 			}
 
 			const onRecordEpisode = options.getOnRecordEpisode ? options.getOnRecordEpisode() : options.onRecordEpisode;
 			if (onRecordEpisode) {
-				await onRecordEpisode(
-					effectiveAiring?.series_id,
-					targetChannel,
-					effectiveAiring?.start,
-					effectiveOptions,
-				);
+				await onRecordEpisode(effectiveAiring?.series_id, targetChannel, effectiveAiring?.start, effectiveOptions);
 			} else {
 				const payload = buildEpisodeRulePayload({
 					seriesId: effectiveAiring?.series_id,
@@ -158,10 +132,7 @@ export function createRecordingActionsController(
 				await api.promoteWatch(options.getWatchSessionId()!, {
 					title: effectiveAiring?.title ?? channelName,
 					episode_title: effectiveAiring?.episode_title ?? undefined,
-					end_ts:
-						effectiveAiring?.end != null
-							? effectiveAiring.end + (effectiveOptions.endPadding ?? 0)
-							: undefined,
+					end_ts: effectiveAiring?.end != null ? effectiveAiring.end + (effectiveOptions.endPadding ?? 0) : undefined,
 				});
 			}
 
