@@ -12,6 +12,7 @@ from xml.etree import ElementTree
 
 import pytest
 
+from app.auth import verify_pin
 from app.guide import xmltv as xmltv_guide
 from app.integrations import hdhomerun_client
 from app.integrations.hdhomerun.base import HDHomeRunError
@@ -83,6 +84,20 @@ def stand_in(monkeypatch):
     server.server_close()
 
 
+LIVE_PIN = "975310"
+
+
+def _live_pin(secrets_dir: Path, pin: str = LIVE_PIN) -> None:
+    (secrets_dir / seed.PIN_SECRET).write_text(pin + "\n")
+
+
+def _pins_of_the_admin() -> tuple[bool, bool]:
+    """Whether the seed's admin accepts (the public PIN, LIVE_PIN)."""
+    (admin,) = [u for u in db.list_users() if u["name"] == seed.ADMIN_NAME]
+    salted = (admin["pin_hash"], admin["pin_salt"], admin["pin_iterations"])
+    return verify_pin(seed.ADMIN_PIN, *salted), verify_pin(LIVE_PIN, *salted)
+
+
 async def test_demo_seed_sets_up_admin_tuner_channels_and_guide(tmp_db, stand_in, tmp_path):
     done = await seed.seed("demo", tmp_path)
 
@@ -108,14 +123,78 @@ async def test_demo_ignores_secrets_even_if_present(tmp_db, stand_in, tmp_path):
     assert db.get_network_integration("tmdb") is None
 
 
+async def test_demo_keeps_the_public_pin_even_with_a_pin_secret(tmp_db, stand_in, tmp_path):
+    _live_pin(tmp_path)
+    await seed.seed("demo", tmp_path)
+    assert _pins_of_the_admin() == (True, False)
+
+
+async def test_live_without_a_pin_secret_loads_no_credentials(tmp_db, stand_in, tmp_path, monkeypatch):
+    monkeypatch.setattr(xmltv_guide, "resolve_poster_backfill_enabled", lambda: False)
+    for name in ("AI_API_KEY", "SD_USERNAME", "SD_PASSWORD", "TMDB_API_KEY", "THESPORTSDB_API_KEY"):
+        (tmp_path / name).write_text(f"{name.lower()}-value")
+    (tmp_path / "HDHR_DVR_HOST").write_text("192.0.2.30")
+    done = await seed.seed("live", tmp_path)
+
+    assert _pins_of_the_admin() == (True, False)  # still signs in, with the public PIN
+    for kind in ("ai", "schedules_direct", "tmdb", "thesportsdb"):
+        assert db.get_network_integration(kind) is None, kind
+    assert db.get_network_integration("hdhomerun")["settings"]["dvr_host"] == "192.0.2.30"  # not a credential
+    assert any(line.startswith("credentials not loaded (AI_API_KEY, SD_PASSWORD") for line in done), done
+
+
+async def test_live_moves_an_existing_admin_off_the_public_pin(tmp_db, stand_in, tmp_path, monkeypatch):
+    monkeypatch.setattr(xmltv_guide, "resolve_poster_backfill_enabled", lambda: False)
+    (tmp_path / "AI_API_KEY").write_text("ai-key")
+    await seed.seed("live", tmp_path)  # made before the PIN secret existed
+    (admin,) = db.list_users()
+    db.create_session("signed-in-with-1234", admin["id"], "2026-01-01T00:00:00+00:00", "2099-01-01T00:00:00+00:00")
+    assert db.get_network_integration("ai") is None
+
+    _live_pin(tmp_path)
+    await seed.seed("live", tmp_path)
+
+    assert _pins_of_the_admin() == (False, True)
+    assert db.get_session("signed-in-with-1234") is None  # signed out
+    assert db.get_network_integration("ai")["settings"]["api_key"] == "ai-key"
+
+
+async def test_live_loads_no_credentials_while_another_admin_has_the_public_pin(
+    tmp_db, stand_in, tmp_path, monkeypatch
+):
+    from app.auth import hash_pin
+
+    monkeypatch.setattr(xmltv_guide, "resolve_poster_backfill_enabled", lambda: False)
+    _live_pin(tmp_path)
+    (tmp_path / "AI_API_KEY").write_text("ai-key")
+    pin_hash, salt, iterations = hash_pin(seed.ADMIN_PIN)
+    db.create_first_admin("someone", "Someone", None, pin_hash, salt, iterations, "2026-01-01T00:00:00+00:00")
+    await seed.seed("live", tmp_path)
+    assert db.get_network_integration("ai") is None
+
+
+async def test_live_ignores_a_pin_secret_that_is_not_a_pin(tmp_db, stand_in, tmp_path, monkeypatch):
+    monkeypatch.setattr(xmltv_guide, "resolve_poster_backfill_enabled", lambda: False)
+    _live_pin(tmp_path, "12")
+    (tmp_path / "AI_API_KEY").write_text("ai-key")
+    done = await seed.seed("live", tmp_path)
+    assert "PREVIEW_ADMIN_PIN: not 4-8 digits, ignored" in done
+    assert _pins_of_the_admin()[0] is True
+    assert db.get_network_integration("ai") is None
+
+
 async def test_live_without_a_tuner_uses_the_stand_in_and_sets_keys(tmp_db, stand_in, tmp_path, monkeypatch):
     # live keeps poster lookups on (they'd use the real TMDB key on the server); not here
     monkeypatch.setattr(xmltv_guide, "resolve_poster_backfill_enabled", lambda: False)
+    _live_pin(tmp_path)
     (tmp_path / "TMDB_API_KEY").write_text("tmdb-key\n")
     (tmp_path / "AI_API_KEY").write_text("ai-key")
     (tmp_path / "AI_PROVIDER").write_text("anthropic")
     done = await seed.seed("live", tmp_path)
 
+    assert _pins_of_the_admin() == (False, True)
+    assert "admin: created (Preview Admin, PIN from PREVIEW_ADMIN_PIN)" in done
+    assert not any(LIVE_PIN in line for line in done)
     assert db.get_network_integration("tmdb")["settings"]["api_key"] == "tmdb-key"
     ai = db.get_network_integration("ai")["settings"]
     assert (ai["api_key"], ai["provider"], ai["enable_recording_tools"]) == ("ai-key", "anthropic", False)
@@ -151,6 +230,7 @@ async def test_rerun_keeps_settings_changed_in_the_app_and_applies_rotated_keys(
     tmp_db, stand_in, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(xmltv_guide, "resolve_poster_backfill_enabled", lambda: False)
+    _live_pin(tmp_path)
     (tmp_path / "TMDB_API_KEY").write_text("key-one")
     (tmp_path / "AI_API_KEY").write_text("ai-one")
     await seed.seed("live", tmp_path)
@@ -240,6 +320,7 @@ def test_profile_settings_merge_and_format():
 
 async def test_more_server_keys_and_discovery_on(tmp_db, stand_in, tmp_path, monkeypatch):
     monkeypatch.setattr(xmltv_guide, "resolve_poster_backfill_enabled", lambda: False)
+    _live_pin(tmp_path)
     for name, value in {
         "HDHR_DVR_HOST": "192.0.2.30",
         "THESPORTSDB_API_KEY": "sportsdb-key-x",
