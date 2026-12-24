@@ -16,6 +16,7 @@ from app.api import dvr as dvr_api
 from app.api import dvr_streaming
 from app.api._errors import install_error_handlers
 from app.auth import get_current_user
+from app.dvr import recordings as dvr_recordings
 from app.dvr import rule_engine
 from app.integrations import hdhomerun_client
 from app.storage import db
@@ -2740,6 +2741,7 @@ def test_bulk_delete_leaves_protected_recordings(client, tmp_db):
 def test_duplicate_official_recordings_get_their_sizes_from_the_dvr(client, tmp_db, monkeypatch):
     settings = {"dvr_host": "192.168.1.9", "dvr_port": 50000}
     monkeypatch.setattr(dvr_api, "get_hdhomerun_settings_or_empty", AsyncMock(return_value=settings))
+    monkeypatch.setattr(dvr_recordings, "get_hdhomerun_settings_or_empty", AsyncMock(return_value=settings))
     respx.get("http://192.168.1.9:50000/discover.json").respond(
         json={"StorageURL": "http://192.168.1.9:50000/recorded_files.json"}
     )

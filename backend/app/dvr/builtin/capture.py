@@ -41,7 +41,7 @@ _FILENAME_SAFE_RE = re.compile(r"[^\w]+")
 _poster_backfills: set[str] = set()
 
 
-async def _backfill_poster(
+async def backfill_poster(
     recording_id: str,
     title: str,
     episode_title: str | None,
@@ -547,7 +547,7 @@ class CapturePipeline:
 
         if final_status == "completed" and not capture.image_url:
             run_in_background(
-                _backfill_poster(
+                backfill_poster(
                     recording_id,
                     capture.title,
                     capture.episode_title,
