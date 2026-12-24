@@ -98,6 +98,56 @@ def test_syncplay_websocket_reads_a_custom_session_cookie_name(tmp_db, monkeypat
             assert ws.receive_json()["type"] == "room_state"
 
 
+def test_syncplay_websocket_rejects_an_expired_session_cookie(tmp_db):
+    hub.rooms.clear()
+    with TestClient(app) as client:
+        _login(client, "Alice")
+        room_code = _create_room(client)
+
+        # Expired rows stay in the table until the next login sweeps them.
+        db.create_session("stale-cookie", "alice", "2020-01-01T00:00:00+00:00", "2020-04-01T00:00:00+00:00")
+        client.cookies.clear()
+        client.cookies.set(config.settings.session_cookie_name, "stale-cookie")
+
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with client.websocket_connect(f"/api/syncplay/ws/{room_code}"):
+                pass
+        assert exc_info.value.code == 4401
+
+
+def test_syncplay_websocket_rejects_a_foreign_origin(tmp_db, monkeypatch):
+    monkeypatch.setattr(config.settings, "cors_origin", "http://tv.local:3000")
+    hub.rooms.clear()
+    with TestClient(app) as client:
+        _login(client, "Alice")
+        room_code = _create_room(client)
+
+        # Same host, other port: SameSite=Lax still sends the cookie, so Origin is the guard.
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with client.websocket_connect(f"/api/syncplay/ws/{room_code}", headers={"Origin": "http://tv.local:8080"}):
+                pass
+        assert exc_info.value.code == 4403
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Origin": "http://tv.local:3000"},  # configured frontend origin (CORS_ORIGIN)
+        {"Origin": "http://testserver"},  # the backend's own origin
+        {},  # native client: no Origin at all
+    ],
+)
+def test_syncplay_websocket_accepts_allowed_origins(tmp_db, monkeypatch, headers):
+    monkeypatch.setattr(config.settings, "cors_origin", "http://tv.local:3000/")
+    hub.rooms.clear()
+    with TestClient(app) as client:
+        _login(client, "Alice")
+        room_code = _create_room(client)
+
+        with client.websocket_connect(f"/api/syncplay/ws/{room_code}", headers=headers) as ws:
+            assert ws.receive_json()["type"] == "room_state"
+
+
 def test_syncplay_websocket_flow(tmp_db):
     hub.rooms.clear()
     with TestClient(app) as client:

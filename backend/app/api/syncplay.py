@@ -13,7 +13,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
 from pydantic import BaseModel, Field, ValidationError
 
 from app.async_utils import run_in_background
-from app.auth import get_auth_token_by_hash, get_current_user, get_session, get_user, hash_token, session_cookie
+from app.auth import get_auth_token_by_hash, get_current_user, get_live_session, get_user, hash_token
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -360,16 +361,33 @@ async def _resolve_ws_identity(websocket: WebSocket, token: str | None = None) -
             if user:
                 return user["id"], user.get("name", "Viewer"), user.get("avatar")
 
-    # 3. Session cookie
-    session_id = session_cookie(websocket)
-    if session_id:
-        session = await asyncio.to_thread(get_session, session_id)
-        if session:
-            user = await asyncio.to_thread(get_user, session["user_id"])
-            if user:
-                return user["id"], user.get("name", "Viewer"), user.get("avatar")
+    # 3. Session cookie (expired sessions are rejected, same as get_current_session)
+    session = await get_live_session(websocket)
+    if session:
+        user = await asyncio.to_thread(get_user, session["user_id"])
+        if user:
+            return user["id"], user.get("name", "Viewer"), user.get("avatar")
 
     return None
+
+
+def _origin_allowed(websocket: WebSocket) -> bool:
+    """CORS doesn't cover WebSockets, and the session cookie is SameSite=Lax, which
+    ignores the port - so a page on another port of the same host would otherwise ride
+    the user's cookie into a room. Browsers always send Origin on a WebSocket handshake;
+    native clients send none and authenticate with a bearer token, so a missing Origin
+    is allowed. A present one must be a configured frontend origin (CORS_ORIGIN) or the
+    backend's own origin (frontend served from the same host and port)."""
+    origin = websocket.headers.get("origin")
+    if origin is None:
+        return True
+    if origin in (allowed.rstrip("/") for allowed in settings.cors_origins):
+        return True
+    host = websocket.headers.get("host")
+    if not host:
+        return False
+    scheme = "https" if websocket.url.scheme == "wss" else "http"
+    return origin == f"{scheme}://{host}"
 
 
 @router.post("/rooms", response_model=CreateRoomResponse, dependencies=[Depends(get_current_user)])
@@ -406,6 +424,11 @@ async def syncplay_websocket_endpoint(
     user_name: str | None = Query(default=None),
 ):
     """WebSocket endpoint for real-time SyncPlay synchronization."""
+    if not _origin_allowed(websocket):
+        # 4403: custom close code for "Forbidden", same family as 4401/4004 below.
+        await websocket.close(code=4403, reason="Origin not allowed")
+        return
+
     identity = await _resolve_ws_identity(websocket, token=token)
     if identity is None:
         # 4401: custom close code for "Unauthorized" (mirrors the 4004 "Watch room not
