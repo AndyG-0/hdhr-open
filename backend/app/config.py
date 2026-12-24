@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import os
 import tomllib
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.app_settings import APP_SETTINGS, resolve_bool, resolve_int, resolve_priority, resolve_str
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 # Overridable via env so a Docker deployment can point it at a volume-mounted
@@ -50,6 +53,9 @@ LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 
 class Settings(BaseSettings):
+    # The runtime-editable fields among these (APP_SETTINGS_KEYS below) are
+    # declared, with their kind and validation, in app.app_settings; their
+    # defaults here must match that table (tests/test_app_settings.py).
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # Whether anyone who can reach the login page may create a (member)
@@ -171,39 +177,12 @@ class Settings(BaseSettings):
 settings = Settings()
 
 # Global settings a user can edit at runtime from the UI, keyed the same as
-# the `Settings` fields above.
-APP_SETTINGS_KEYS = (
-    "timezone",
-    "allow_self_signup",
-    "guide_provider_priority",
-    "dvr_server_priority",
-    "sports_extension_enabled",
-    "sports_extension_max_minutes",
-    "comskip_mode",
-    "commercial_cut_mode",
-    "commercial_cut_risk_acknowledged",
-    "recording_original_retention_days",
-    "discovery_enabled",
-    "poster_backfill_enabled",
-    "sports_autorecord_enabled",
-    "sports_autorecord_top25_enabled",
-    "hdhomerun_free_series_workaround_enabled",
-    "default_start_padding_seconds",
-    "default_end_padding_seconds",
-)
+# the `Settings` fields above. Declared in app.app_settings.APP_SETTINGS.
+APP_SETTINGS_KEYS = tuple(setting.key for setting in APP_SETTINGS)
 
 # The subset of APP_SETTINGS_KEYS that are on/off switches. Stored as
 # "true"/"false", and JSON booleans in the settings API.
-BOOLEAN_APP_SETTINGS_KEYS = (
-    "allow_self_signup",
-    "commercial_cut_risk_acknowledged",
-    "sports_extension_enabled",
-    "discovery_enabled",
-    "poster_backfill_enabled",
-    "sports_autorecord_enabled",
-    "sports_autorecord_top25_enabled",
-    "hdhomerun_free_series_workaround_enabled",
-)
+BOOLEAN_APP_SETTINGS_KEYS = tuple(setting.key for setting in APP_SETTINGS if setting.kind == "bool")
 
 # The subset of APP_SETTINGS_KEYS that hold credentials/tokens rather than
 # plain preferences — encrypted at rest by app.storage.db (see app.crypto)
@@ -221,11 +200,6 @@ def effective_settings() -> dict[str, Any]:
     return {**base, **get_app_settings()}
 
 
-def is_on(value: Any) -> bool:
-    """Whether a switch's value, as stored or as set in the environment, means on."""
-    return str(value).strip().lower() in ("true", "1", "yes", "on")
-
-
 def resolve_timezone(timezone_name: str) -> ZoneInfo:
     """A `ZoneInfo` for `timezone_name`, falling back to UTC if unrecognized."""
     try:
@@ -234,121 +208,82 @@ def resolve_timezone(timezone_name: str) -> ZoneInfo:
         return ZoneInfo("UTC")
 
 
+# Each resolver below reads the current value (or `raw_value`, when given) as
+# declared in app.app_settings: unusable values fall back to the default,
+# numbers are clamped, and priority lists are completed.
+
+
 def resolve_guide_provider_priority(raw_priority: str | None = None) -> tuple[str, ...]:
-    """Parse comma-separated guide provider priority into a validated tuple of provider names."""
-    valid_providers = ("xmltv", "schedules_direct", "hdhomerun_cloud")
-    if raw_priority is None:
-        raw_priority = effective_settings().get("guide_provider_priority", "xmltv,schedules_direct,hdhomerun_cloud")
-    items = [p.strip() for p in raw_priority.split(",") if p.strip() in valid_providers]
-    for p in valid_providers:
-        if p not in items:
-            items.append(p)
-    return tuple(items)
+    return resolve_priority("guide_provider_priority", raw_priority)
 
 
 def resolve_dvr_server_priority(raw_priority: str | None = None) -> tuple[str, ...]:
-    """Parse comma-separated DVR server priority into a validated tuple of server names."""
-    valid_servers = ("builtin", "hdhomerun")
-    if raw_priority is None:
-        raw_priority = effective_settings().get("dvr_server_priority", "builtin,hdhomerun")
-    items = [p.strip() for p in raw_priority.split(",") if p.strip() in valid_servers]
-    for p in valid_servers:
-        if p not in items:
-            items.append(p)
-    return tuple(items)
+    return resolve_priority("dvr_server_priority", raw_priority)
 
 
 def resolve_allow_self_signup() -> bool:
-    return is_on(effective_settings().get("allow_self_signup", "false"))
+    return resolve_bool("allow_self_signup")
 
 
 def resolve_sports_extension_enabled(raw_value: str | None = None) -> bool:
-    if raw_value is None:
-        raw_value = effective_settings().get("sports_extension_enabled", "false")
-    return is_on(raw_value)
+    return resolve_bool("sports_extension_enabled", raw_value)
 
 
 def resolve_sports_extension_max_minutes(raw_value: str | None = None) -> int:
-    if raw_value is None:
-        raw_value = effective_settings().get("sports_extension_max_minutes", "240")
-    try:
-        return max(0, int(str(raw_value).strip()))
-    except ValueError:
-        return 240
+    return resolve_int("sports_extension_max_minutes", raw_value)
 
 
 def resolve_comskip_mode(raw_value: str | None = None) -> str:
-    if raw_value is None:
-        raw_value = effective_settings().get("comskip_mode", "all")
-    value = str(raw_value).strip().lower()
-    return value if value in ("all", "none", "per_rule") else "all"
+    return resolve_str("comskip_mode", raw_value)
 
 
-COMMERCIAL_CUT_MODES = ("none", "all", "per_rule")
+def commercial_cut_mode_in(current: Mapping[str, Any]) -> str:
+    """The automatic commercial removal policy in `current` (effective
+    settings); "none" unless the risk was acknowledged."""
+    if not resolve_bool("commercial_cut_risk_acknowledged", current["commercial_cut_risk_acknowledged"]):
+        return "none"
+    return resolve_str("commercial_cut_mode", current["commercial_cut_mode"])
 
 
 def resolve_commercial_cut_mode(raw_value: str | None = None) -> str:
     """The automatic commercial removal policy; "none" unless the risk was acknowledged."""
     current = effective_settings()
-    if raw_value is None:
-        raw_value = current.get("commercial_cut_mode", "none")
-    value = str(raw_value).strip().lower()
-    if value not in COMMERCIAL_CUT_MODES or not is_on(current.get("commercial_cut_risk_acknowledged", "false")):
-        return "none"
-    return value
+    if raw_value is not None:
+        current["commercial_cut_mode"] = raw_value
+    return commercial_cut_mode_in(current)
 
 
 def resolve_original_retention_days(raw_value: str | None = None) -> int:
-    if raw_value is None:
-        raw_value = effective_settings().get("recording_original_retention_days", "0")
-    try:
-        return max(0, int(str(raw_value).strip()))
-    except ValueError:
-        return 0
+    return resolve_int("recording_original_retention_days", raw_value)
 
 
 def resolve_default_padding_seconds() -> tuple[int, int]:
-    """The household's default (start, end) padding in seconds, each clamped
-    to 0..6h; an unparseable value counts as 0."""
+    """The household's default (start, end) padding in seconds."""
     current = effective_settings()
-
-    def parse(key: str) -> int:
-        try:
-            return min(max(0, int(str(current.get(key, "0")).strip())), 6 * 60 * 60)
-        except ValueError:
-            return 0
-
-    return parse("default_start_padding_seconds"), parse("default_end_padding_seconds")
+    return (
+        resolve_int("default_start_padding_seconds", current["default_start_padding_seconds"]),
+        resolve_int("default_end_padding_seconds", current["default_end_padding_seconds"]),
+    )
 
 
 def resolve_discovery_enabled(raw_value: str | None = None) -> bool:
-    if raw_value is None:
-        raw_value = effective_settings().get("discovery_enabled", "false")
-    return is_on(raw_value)
+    return resolve_bool("discovery_enabled", raw_value)
 
 
 def resolve_poster_backfill_enabled(raw_value: str | None = None) -> bool:
-    if raw_value is None:
-        raw_value = effective_settings().get("poster_backfill_enabled", "true")
-    return is_on(raw_value)
+    return resolve_bool("poster_backfill_enabled", raw_value)
 
 
 def resolve_sports_autorecord_enabled(raw_value: str | None = None) -> bool:
-    if raw_value is None:
-        raw_value = effective_settings().get("sports_autorecord_enabled", "false")
-    return is_on(raw_value)
+    return resolve_bool("sports_autorecord_enabled", raw_value)
 
 
 def resolve_sports_autorecord_top25_enabled(raw_value: str | None = None) -> bool:
-    if raw_value is None:
-        raw_value = effective_settings().get("sports_autorecord_top25_enabled", "false")
-    return is_on(raw_value)
+    return resolve_bool("sports_autorecord_top25_enabled", raw_value)
 
 
 def resolve_hdhomerun_free_series_workaround_enabled(raw_value: str | None = None) -> bool:
-    if raw_value is None:
-        raw_value = effective_settings().get("hdhomerun_free_series_workaround_enabled", "false")
-    return is_on(raw_value)
+    return resolve_bool("hdhomerun_free_series_workaround_enabled", raw_value)
 
 
 def _read_app_version() -> str:
