@@ -233,7 +233,7 @@ def test_ssh_test_to_another_host_does_not_send_the_saved_credentials(client, ss
 
 
 def test_ssh_test_to_the_saved_host_uses_the_saved_credentials(client, ssh_tests):
-    db.save_network_integration("hdhomerun", "hdhomerun", "HDHomeRun", SSH_SAVED)
+    db.save_network_integration("hdhomerun", "hdhomerun", "HDHomeRun", {**SSH_SAVED, "dvr_ssh_port": "22"})
     form = {"dvr_ssh_enabled": True, "dvr_ssh_host": "dvr.lan", "dvr_ssh_port": None, "dvr_ssh_username": "other"}
     client.post("/api/network-settings/hdhomerun/test-ssh-connection", json=form)
     assert (ssh_tests[0]["dvr_ssh_password"], ssh_tests[0]["dvr_ssh_key"]) == ("saved-password", "saved-private-key")

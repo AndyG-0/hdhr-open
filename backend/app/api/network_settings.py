@@ -199,9 +199,9 @@ def without_stale_secrets(type_: str, saved: dict[str, Any], changes: dict[str, 
     endpoint_fields, secrets = _SECRET_ENDPOINTS.get(type_, ((), ()))
     defaults = KNOWN_INTEGRATION_TYPES[type_]["defaults"]
 
-    def value(settings: dict[str, Any], field: str) -> Any:
+    def value(settings: dict[str, Any], field: str) -> str:
         found = settings.get(field)
-        return defaults.get(field) if found in (None, "") else found
+        return str(defaults.get(field) if found in (None, "") else found).strip()
 
     if all(value({**saved, **changes}, f) == value(saved, f) for f in endpoint_fields):
         return changes
