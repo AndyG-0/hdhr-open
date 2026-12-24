@@ -1681,7 +1681,7 @@ async def test_recording_stream_spawn_failure_502s_stops_pump_and_skips_hwaccel_
     """
     from fastapi import HTTPException
 
-    from app import hwaccel
+    from app import hwaccel, subprocess_streaming
     from app.dvr.builtin.capture import ActiveCapture, capture_pipeline
 
     db.save_network_integration("hdhomerun", "hdhomerun", "HDHomeRun", {"tuner_host": "hdhomerun.local"})
@@ -1723,7 +1723,7 @@ async def test_recording_stream_spawn_failure_502s_stops_pump_and_skips_hwaccel_
     async def fake_pump_tail_follow(file_path, writer, stop_event, is_alive, *, start_offset_bytes=None):
         await stop_event.wait()
 
-    monkeypatch.setattr(dvr_streaming, "pump_tail_follow", fake_pump_tail_follow)
+    monkeypatch.setattr(subprocess_streaming, "pump_tail_follow", fake_pump_tail_follow)
 
     background_tasks: list[asyncio.Task] = []
 
@@ -1732,7 +1732,7 @@ async def test_recording_stream_spawn_failure_502s_stops_pump_and_skips_hwaccel_
         background_tasks.append(task)
         return task
 
-    monkeypatch.setattr(dvr_streaming, "run_in_background", tracking_run_in_background)
+    monkeypatch.setattr(subprocess_streaming, "run_in_background", tracking_run_in_background)
 
     mock_probe = AsyncMock()
     monkeypatch.setattr(hwaccel, "probe_transcode", mock_probe)
@@ -1754,6 +1754,82 @@ async def test_recording_stream_spawn_failure_502s_stops_pump_and_skips_hwaccel_
         mock_probe.assert_not_awaited()
     finally:
         capture_pipeline._active_captures.pop("rec_spawn_fail", None)
+
+
+async def _wait_until(condition, *, timeout: float = 2.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        await asyncio.sleep(0.01)
+    return condition()
+
+
+@pytest.mark.asyncio
+async def test_recording_stream_terminates_stalled_ffmpeg_when_viewer_disconnects(tmp_db, tmp_path):
+    """A viewer that drops off an in-progress recording must not leave its
+    transcode ffmpeg (and the tail-follow pump on the shared capture) running.
+    The fake ffmpeg writes one chunk and then stalls, as a transcoder waiting
+    on more live input does, so a blocking stdout read would never return:
+    the stream has to notice the disconnect on its own and tear down."""
+    from app.dvr.builtin.capture import ActiveCapture, capture_pipeline
+
+    db.save_network_integration("hdhomerun", "hdhomerun", "HDHomeRun", {"tuner_host": "hdhomerun.local"})
+
+    video_file = tmp_path / "live_disconnect.ts"
+    video_file.write_bytes(b"x" * (dvr_streaming._LIVE_CAPTURE_READY_MIN_BYTES + 1))
+
+    now = time.time()
+    capture_pipeline._active_captures["rec_disconnect"] = ActiveCapture(
+        recording_id="rec_disconnect",
+        scheduled_id=None,
+        rule_id=None,
+        channel_number="4.1",
+        channel_name="WNBC",
+        title="Live Show",
+        episode_title=None,
+        season_number=None,
+        episode_number=None,
+        start_ts=now - 60,
+        end_ts=now + 600,
+        file_path=video_file,
+        image_url=None,
+        process=None,
+    )
+
+    stalled = asyncio.Event()
+
+    async def stdout_read(_n):
+        if not stalled.is_set():
+            stalled.set()
+            return b"first"
+        await asyncio.Event().wait()  # ffmpeg waiting on more input, forever
+
+    proc = _fake_transcode_process()
+    proc.stdout.read = AsyncMock(side_effect=stdout_read)
+
+    def _terminate():
+        proc.returncode = -15
+
+    proc.terminate = MagicMock(side_effect=_terminate)
+
+    request = SimpleNamespace(
+        url="/api/dvr/recording-stream?url=x&recording_id=rec_disconnect",
+        is_disconnected=AsyncMock(return_value=True),
+    )
+    try:
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(asyncio, "create_subprocess_exec", AsyncMock(return_value=proc))
+            response = await dvr_streaming.stream_recording(request, url=str(video_file), recording_id="rec_disconnect")
+        body = response.body_iterator
+        assert await asyncio.wait_for(anext(body), timeout=2) == b"first"
+        with pytest.raises(StopAsyncIteration):
+            await asyncio.wait_for(anext(body), timeout=5)
+
+        assert await _wait_until(lambda: proc.terminate.called), "ffmpeg was left running after the disconnect"
+        assert await _wait_until(lambda: proc.stdin.close.called), "the tail-follow pump was left running"
+    finally:
+        capture_pipeline._active_captures.pop("rec_disconnect", None)
 
 
 def test_recording_stream_502s_without_spawning_ffmpeg_when_capture_stays_empty(client, tmp_db, tmp_path, monkeypatch):
