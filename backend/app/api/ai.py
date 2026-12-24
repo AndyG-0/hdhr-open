@@ -35,7 +35,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.ai.tools import registry
-from app.api.network_settings import AIUpdate
+from app.api.network_settings import AIUpdate, without_stale_secrets
 from app.auth import get_current_admin, get_current_user
 from app.integrations.ai import (
     ChatMessage,
@@ -121,8 +121,12 @@ _BASELINE_SYSTEM_PROMPT = (
 
 
 async def _get_ai_settings(candidate_payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The saved settings with the form's unsaved edits on top. If the edits
+    change the provider or base URL, the saved key is left out: it is only
+    ever sent where it was saved for."""
     existing = await asyncio.to_thread(get_network_integration, "ai")
-    return {**(existing["settings"] if existing else {}), **(candidate_payload or {})}
+    saved = existing["settings"] if existing else {}
+    return {**saved, **without_stale_secrets("ai", saved, candidate_payload or {})}
 
 
 def _build_system_prompt(*, custom: str, context: dict[str, Any]) -> str:

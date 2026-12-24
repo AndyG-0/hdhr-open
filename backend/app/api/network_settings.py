@@ -183,6 +183,31 @@ _MEMBER_FIELDS: dict[str, frozenset[str]] = {
 }
 
 
+# Secrets that are sent to the endpoint the other fields name: (endpoint
+# fields, secrets). A change to the endpoint must come with the secret again.
+_SECRET_ENDPOINTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "ai": (("provider", "base_url"), ("api_key",)),
+    "hdhomerun": (("dvr_ssh_host", "dvr_ssh_port"), ("dvr_ssh_password", "dvr_ssh_key")),
+}
+
+
+def without_stale_secrets(type_: str, saved: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
+    """`changes`, plus a blank for each saved secret it leaves out when it
+    points that secret at another endpoint. Without this, an edit of only the
+    AI base URL or the SSH host would send the stored key or password to a
+    host of the editor's choosing, although secrets are write-only."""
+    endpoint_fields, secrets = _SECRET_ENDPOINTS.get(type_, ((), ()))
+    defaults = KNOWN_INTEGRATION_TYPES[type_]["defaults"]
+
+    def value(settings: dict[str, Any], field: str) -> Any:
+        found = settings.get(field)
+        return defaults.get(field) if found in (None, "") else found
+
+    if all(value({**saved, **changes}, f) == value(saved, f) for f in endpoint_fields):
+        return changes
+    return {**{s: "" for s in secrets if s not in changes}, **changes}
+
+
 def _visible(type_: str, settings: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
     masked = _mask(settings)
     if user["role"] == "admin":
@@ -243,15 +268,19 @@ async def update_network_settings(
         # submitted values: some of them are credentials.
         errors = exc.errors(include_input=False, include_url=False, include_context=False)
         raise RequestValidationError([{**error, "loc": ("body", *error["loc"])} for error in errors]) from exc
+    existing = await asyncio.to_thread(get_network_integration, type)
+    changes = without_stale_secrets(type, existing["settings"] if existing else {}, changes)
     merged = await asyncio.to_thread(update_network_integration, type, info["name"], changes, defaults=info["defaults"])
     health.forget(type)
     return {"id": type, "type": type, "name": info["name"], "settings": _mask(merged)}
 
 
 async def _hdhomerun_candidate(payload: HDHomeRunUpdate) -> dict[str, Any]:
-    """The saved settings with the form's unsaved edits on top."""
+    """The saved settings with the form's unsaved edits on top (without the
+    saved SSH credentials if the edits point them at another host)."""
     existing = await asyncio.to_thread(get_network_integration, "hdhomerun")
-    return {**(existing["settings"] if existing else {}), **payload.model_dump(exclude_unset=True)}
+    saved = existing["settings"] if existing else {}
+    return {**saved, **without_stale_secrets("hdhomerun", saved, payload.model_dump(exclude_unset=True))}
 
 
 @router.post("/hdhomerun/test-tuner-connection")
