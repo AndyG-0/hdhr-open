@@ -30,13 +30,13 @@ from fastapi.responses import StreamingResponse
 
 from app import hls_streaming, hwaccel, transcoding
 from app.api._hdhomerun_settings import get_hdhomerun_settings
-from app.api.dvr import _format_builtin_recording
 from app.api.dvr_streaming import _LIVE_CAPTURE_READY_TIMEOUT_SECONDS, _wait_for_live_capture_data
 from app.async_utils import drain_stderr_tail, run_in_background, terminate_process
 from app.auth import get_current_admin, get_current_user
 from app.dvr.builtin import watch
 from app.dvr.builtin.capture import ActiveCapture, capture_pipeline
 from app.dvr.builtin.tail_follow import pump_tail_follow
+from app.dvr.recordings import format_builtin_recording
 from app.integrations import hdhomerun_client
 from app.storage import db
 from app.subprocess_streaming import (
@@ -598,7 +598,7 @@ async def stream_channel_hls(
             # The client never learns this session's id, so end it here.
             await hls_streaming.teardown_session(session.session_id)
             raise HTTPException(status_code=404, detail="Recording not found")
-        body = _format_builtin_recording(rec)
+        body = format_builtin_recording(rec)
     else:
         # No capture backs this stream (the raw-URL safety net) - clients
         # still decode this response as recording metadata, so `title` (the
