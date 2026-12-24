@@ -41,32 +41,26 @@ from app.integrations import hdhomerun_client
 from app.storage import db
 from app.subprocess_streaming import (
     DETAIL_REASON_CHARS,
+    DISCONNECT_POLL_INTERVAL_SECONDS,
     FFMPEG_NOT_FOUND_DETAIL,
     FFMPEG_STARTUP_TIMEOUT_SECONDS,
+    FFMPEG_TERMINATE_TIMEOUT_SECONDS,
     STDERR_FLUSH_TIMEOUT_SECONDS,
     STDERR_TAIL_BYTES,
     STREAM_CHUNK_BYTES,
     build_ffmpeg_failure_detail,
     describe_ffmpeg_startup_failure,
+    describe_mid_stream_exit,
     get_recent_stream_failure,
     record_stream_failure,
+    stall_watchdog,
 )
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/streaming", tags=["streaming"], dependencies=[Depends(get_current_user)])
 
-_FFMPEG_TERMINATE_TIMEOUT_SECONDS = 5
-_DISCONNECT_POLL_INTERVAL_SECONDS = 1
 _FAILURE_PROBE_TIMEOUT_SECONDS = 15
-# Backstop for a connection that never delivers a clean close/reset (e.g. a
-# mobile client suspended without tearing down its socket): if the response
-# generator hasn't made forward progress in this long, assume the peer is
-# gone and release the tuner ourselves rather than waiting on it forever.
-# Matches WATCH_HEARTBEAT_TIMEOUT_SECONDS/DVREngine.tick's cadence so this
-# path degrades the same way the watch-session path does.
-_STALL_TIMEOUT_SECONDS = 60
-_STALL_CHECK_INTERVAL_SECONDS = 10
 
 
 @router.get("/transcode-presets")
@@ -85,56 +79,6 @@ async def transcode_presets():
         }
         for preset_id, preset in transcoding.TRANSCODE_PRESETS.items()
     ]
-
-
-async def _describe_mid_stream_exit(
-    process: asyncio.subprocess.Process,
-    stderr_tail: bytearray,
-    drain_done: asyncio.Event,
-    channel_number: str,
-) -> None:
-    """Log a stream that started successfully and then died on its own."""
-    with contextlib.suppress(TimeoutError):
-        await asyncio.wait_for(process.wait(), timeout=STDERR_FLUSH_TIMEOUT_SECONDS)
-    if process.returncode in (None, 0):
-        return
-    with contextlib.suppress(TimeoutError):
-        await asyncio.wait_for(drain_done.wait(), timeout=STDERR_FLUSH_TIMEOUT_SECONDS)
-    logger.warning(
-        "Channel %s: ffmpeg exited with code %s mid-stream\nffmpeg output:\n%s",
-        channel_number,
-        process.returncode,
-        bytes(stderr_tail).decode(errors="replace").strip() or "(none)",
-    )
-
-
-async def _stall_watchdog(
-    process: asyncio.subprocess.Process,
-    last_activity: list[float],
-    channel_number: str,
-) -> None:
-    """Kill `process` if `body()`'s loop stops making progress for too long.
-
-    `request.is_disconnected()` depends on the ASGI server actually noticing
-    the socket is gone, which requires a clean close/reset - a connection
-    that's silently gone (app suspended without tearing down its socket, a
-    send that blocks forever on a dead peer) can otherwise hold the tuner
-    indefinitely. This runs as an independent task specifically because a
-    stalled `yield` inside `body()` would block that generator itself from
-    ever reaching its own disconnect check again.
-    """
-    while True:
-        await asyncio.sleep(_STALL_CHECK_INTERVAL_SECONDS)
-        if process.returncode is not None:
-            return
-        if time.monotonic() - last_activity[0] > _STALL_TIMEOUT_SECONDS:
-            logger.warning(
-                "Channel %s: stream stalled (no activity for %ss); releasing tuner",
-                channel_number,
-                _STALL_TIMEOUT_SECONDS,
-            )
-            await terminate_process(process, timeout=_FFMPEG_TERMINATE_TIMEOUT_SECONDS)
-            return
 
 
 _DIRECT_CONNECT_TIMEOUT_SECONDS = 10
@@ -196,7 +140,7 @@ async def _proxy_raw_stream(raw_url: str, channel_number: str, request: Request)
                 if await request.is_disconnected():
                     break
                 try:
-                    chunk = await asyncio.wait_for(chunks.__anext__(), timeout=_DISCONNECT_POLL_INTERVAL_SECONDS)
+                    chunk = await asyncio.wait_for(chunks.__anext__(), timeout=DISCONNECT_POLL_INTERVAL_SECONDS)
                 except TimeoutError:
                     continue
                 except StopAsyncIteration:
@@ -403,7 +347,7 @@ async def stream_channel(
             startup_timeout=FFMPEG_STARTUP_TIMEOUT_SECONDS,
             flush_timeout=STDERR_FLUSH_TIMEOUT_SECONDS,
         )
-        run_in_background(terminate_process(process, timeout=_FFMPEG_TERMINATE_TIMEOUT_SECONDS))
+        run_in_background(terminate_process(process, timeout=FFMPEG_TERMINATE_TIMEOUT_SECONDS))
         run_in_background(release_capture())
         logger.error(
             "Channel %s: %s (preset=%s, device=%s)\ncommand: %s\nffmpeg output:\n%s",
@@ -431,7 +375,7 @@ async def stream_channel(
         raise HTTPException(status_code=502, detail=detail)
 
     last_activity = [time.monotonic()]
-    watchdog_task = asyncio.create_task(_stall_watchdog(process, last_activity, channel_number))
+    watchdog_task = asyncio.create_task(stall_watchdog(process, last_activity, f"Channel {channel_number}"))
 
     async def body():
         try:
@@ -450,7 +394,7 @@ async def stream_channel(
                     break
                 try:
                     chunk = await asyncio.wait_for(
-                        process.stdout.read(STREAM_CHUNK_BYTES), timeout=_DISCONNECT_POLL_INTERVAL_SECONDS
+                        process.stdout.read(STREAM_CHUNK_BYTES), timeout=DISCONNECT_POLL_INTERVAL_SECONDS
                     )
                 except TimeoutError:
                     continue
@@ -458,7 +402,7 @@ async def stream_channel(
                     # EOF on stdout: ffmpeg is done. A clean exit is just the
                     # tuner-side stream ending, but a non-zero code here is a
                     # stream that started fine and then broke.
-                    await _describe_mid_stream_exit(process, stderr_tail, drain_done, channel_number)
+                    await describe_mid_stream_exit(process, stderr_tail, drain_done, f"Channel {channel_number}")
                     break
                 yield chunk
         finally:
@@ -468,7 +412,7 @@ async def stream_channel(
             # cancelled (the client-disconnect case), awaiting anything
             # directly here would be cancelled too, before ffmpeg is
             # actually reaped and the tuner released.
-            run_in_background(terminate_process(process, timeout=_FFMPEG_TERMINATE_TIMEOUT_SECONDS))
+            run_in_background(terminate_process(process, timeout=FFMPEG_TERMINATE_TIMEOUT_SECONDS))
             run_in_background(release_capture())
 
     return StreamingResponse(body(), media_type="video/mp2t")
