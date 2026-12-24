@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app import async_utils
-from app.api import dvr as dvr_api
+from app.dvr import recordings as dvr_recordings
 from app.dvr.builtin import poster_lookup
 from app.integrations import espn, league_logos, thesportsdb
 from app.storage import db
@@ -167,9 +167,9 @@ async def test_a_saved_league_logo_is_offered(find_logo):
 @pytest.mark.asyncio
 async def test_recordings_of_both_engines_show_both_teams(find_logo, monkeypatch):
     official = {"recording_id": "o1", "start": 2.0, **_game()}
-    monkeypatch.setattr(dvr_api, "get_hdhomerun_settings_or_empty", AsyncMock(return_value={}))
-    monkeypatch.setattr(dvr_api.hdhomerun_client, "is_dvr_configured", lambda settings: True)
-    monkeypatch.setattr(dvr_api.hdhomerun_client, "fetch_dvr_recordings", AsyncMock(return_value=[official]))
+    monkeypatch.setattr(dvr_recordings, "get_hdhomerun_settings_or_empty", AsyncMock(return_value={}))
+    monkeypatch.setattr(dvr_recordings.hdhomerun_client, "is_dvr_configured", lambda settings: True)
+    monkeypatch.setattr(dvr_recordings.hdhomerun_client, "fetch_dvr_recordings", AsyncMock(return_value=[official]))
     db.create_recording(
         {
             "id": "b1",
@@ -184,9 +184,9 @@ async def test_recordings_of_both_engines_show_both_teams(find_logo, monkeypatch
             "image_url": "https://img.example.com/poster.jpg",
         }
     )
-    await dvr_api._gather_recordings(search=None, limit=None, offset=0)
+    await dvr_recordings.gather_recordings(search=None, limit=None, offset=0)
     await _settle()
-    recordings = await dvr_api._gather_recordings(search=None, limit=None, offset=0)
+    recordings = await dvr_recordings.gather_recordings(search=None, limit=None, offset=0)
     assert [r["recording_id"] for r in recordings] == ["o1", "b1"]
     assert all(len(r["matchup_logos"]) == 2 for r in recordings)
     assert "matchup_logos" not in official
