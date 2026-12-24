@@ -216,10 +216,20 @@ def clear_session_cookie(response: Response) -> None:
     )
 
 
-async def get_current_session(request: Request) -> dict[str, Any]:
-    session_id = session_cookie(request)
+async def get_live_session(conn: HTTPConnection) -> dict[str, Any] | None:
+    """The unexpired session row for the session cookie on a request or
+    WebSocket, or None. Expired rows stay in the table until the next login
+    sweeps them, so every cookie check must go through here."""
+    session_id = session_cookie(conn)
     session = await asyncio.to_thread(get_session, session_id) if session_id else None
     if session is None or session["expires_at"] < datetime.now(UTC).isoformat():
+        return None
+    return session
+
+
+async def get_current_session(request: Request) -> dict[str, Any]:
+    session = await get_live_session(request)
+    if session is None:
         raise HTTPException(status_code=401, detail="Not logged in")
     return session
 
