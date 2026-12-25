@@ -192,6 +192,47 @@ def test_test_connection_uses_payload_override_onto_saved_settings(admin_client,
     assert captured["model"] == "new-model"
 
 
+@pytest.mark.parametrize("path", ["/api/ai/test-connection", "/api/ai/list-models"])
+@pytest.mark.parametrize(
+    "change", [{"base_url": "https://attacker.example/v1"}, {"provider": "custom"}], ids=["base_url", "provider"]
+)
+def test_saved_key_is_not_sent_to_another_endpoint(admin_client, tmp_db, monkeypatch, path, change):
+    _save_ai_settings()
+    calls: list[dict[str, object]] = []
+
+    def fake_get_ai_client(provider, **kwargs):
+        calls.append(kwargs)
+        return _FakeClient(ok=True, detail="ok")
+
+    monkeypatch.setattr(ai_api, "get_ai_client", fake_get_ai_client)
+
+    response = admin_client.post(path, json={"provider": "openai", "base_url": "", "model": "gpt-4o-mini", **change})
+
+    assert response.json()["error"] == "API key is required"
+    assert calls == []
+
+    # with the key typed again it goes ahead, with that key
+    response = admin_client.post(path, json={"model": "gpt-4o-mini", "api_key": "typed-key", **change})
+    assert response.json()["ok"] is True
+    assert calls[0]["api_key"] == "typed-key"
+
+
+def test_saved_key_is_used_when_the_endpoint_is_unchanged(admin_client, tmp_db, monkeypatch):
+    _save_ai_settings()
+    seen: list[str] = []
+
+    def fake_get_ai_client(provider, *, api_key, **kwargs):
+        seen.append(api_key)
+        return _FakeClient(ok=True, detail="ok")
+
+    monkeypatch.setattr(ai_api, "get_ai_client", fake_get_ai_client)
+
+    # the whole form as the Settings page sends it, key left blank
+    form = {"provider": "openai", "base_url": "", "model": "gpt-4o", "temperature": 0.2}
+    assert admin_client.post("/api/ai/test-connection", json=form).json()["ok"] is True
+    assert seen == ["test-key"]
+
+
 # --- /list-models --------------------------------------------------------------
 
 
