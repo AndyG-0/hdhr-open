@@ -17,6 +17,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       android: ${{ steps.filter.outputs.android }}
       apple: ${{ steps.filter.outputs.apple }}
+      e2e: ${{ steps.filter.outputs.e2e }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
@@ -33,6 +34,10 @@ jobs:
               - 'android/**'
             apple:
               - 'apple/**'
+            e2e:
+              - 'backend/**'
+              - 'frontend/**'
+              - 'e2e/**'
 
   backend:
     needs: changes
@@ -74,6 +79,75 @@ jobs:
       - run: npm run build
       - name: Run frontend SCA gate
         run: npm run sca
+
+  # The browser smoke tests (e2e/) against a demo copy with the stand-in tuner, as a preview runs them, but without the
+  # images: building ccextractor and comskip takes far longer than the tests, which need neither.
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true' || needs.changes.outputs.workflow == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PREVIEW_PROFILE: demo
+      FAKE_HDHOMERUN_HOST: localhost
+      CORS_ORIGIN: http://localhost:3000
+      TIMEZONE: America/Phoenix
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
+      - name: Install ffmpeg (sample recordings and streams)
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
+      - name: Install the backend
+        working-directory: backend
+        run: uv sync --no-dev
+      - name: Build the frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Install Playwright and its Chromium
+        working-directory: e2e
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Start the demo copy
+        run: |
+          data="$RUNNER_TEMP/data" logs="$RUNNER_TEMP/logs"
+          mkdir -p "$data" "$logs"
+          {
+            echo "DB_PATH=$data/storage.db"
+            echo "SECRET_KEY_PATH=$data/secret.key"
+            echo "HDHOMERUN_MEDIA_CACHE_DIR=$data/media"
+            echo "RECORDINGS_DIR=$data/recordings"
+            echo "LOG_DIR=$data/logs"
+          } > "$RUNNER_TEMP/demo.env"
+          cat "$RUNNER_TEMP/demo.env" >> "$GITHUB_ENV"  # for the seed step
+          set -a; . "$RUNNER_TEMP/demo.env"; set +a
+          cd backend
+          nohup uv run --no-sync python -m app.preview.fake_hdhomerun > "$logs/tuner.log" 2>&1 &
+          nohup uv run --no-sync uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$logs/backend.log" 2>&1 &
+          cd ../frontend
+          PORT=3000 PUBLIC_API_BASE_URL=http://localhost:8000 nohup node build/index.js > "$logs/frontend.log" 2>&1 &
+          for url in http://localhost:8080/discover.json http://localhost:8000/api/health http://localhost:3000/; do
+            curl -fsS -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors "$url"
+          done
+      - name: Seed it
+        working-directory: backend
+        run: uv run --no-sync python -m app.preview.seed
+      - name: Run the smoke tests
+        working-directory: e2e
+        env:
+          BASE_URL: http://localhost:3000
+          API_URL: http://localhost:8000
+        run: npx playwright test
+      - name: Show the logs
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP"/logs/*.log
 
   android:
     needs: changes
