@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app import config
 from app.api import settings as settings_api
 from app.auth import get_current_admin
+from app.storage import db
 
 
 @pytest.fixture
@@ -197,6 +198,62 @@ def test_patch_settings_rejects_invalid_default_padding(client, tmp_db, value):
     response = client.patch("/api/settings", json={"default_start_padding_seconds": value})
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        ("comskip_mode", "sometimes"),
+        ("comskip_mode", 1),
+        ("sports_extension_max_minutes", "soon"),
+        ("sports_extension_max_minutes", -5),
+        ("sports_extension_max_minutes", True),
+        ("guide_provider_priority", "xmltv,tvguide"),
+        ("guide_provider_priority", "xmltv,xmltv"),
+        ("dvr_server_priority", "builtin,plex"),
+        ("timezone", 5),
+    ],
+)
+def test_patch_settings_rejects_values_the_app_would_ignore(client, tmp_db, key, value):
+    assert client.patch("/api/settings", json={key: value}).status_code == 422
+    assert key not in db.get_app_settings()
+
+
+@pytest.mark.parametrize(
+    "key, value, shown",
+    [
+        ("comskip_mode", "PER_RULE", "per_rule"),
+        ("sports_extension_max_minutes", 90, "90"),
+        ("sports_extension_max_minutes", " 30 ", "30"),
+        ("guide_provider_priority", "schedules_direct", "schedules_direct,xmltv,hdhomerun_cloud"),
+        ("dvr_server_priority", " hdhomerun ", "hdhomerun,builtin"),
+    ],
+)
+def test_patch_settings_stores_the_normalized_value(client, tmp_db, key, value, shown):
+    response = client.patch("/api/settings", json={key: value})
+
+    assert response.status_code == 200
+    assert response.json()[key] == shown
+    assert db.get_app_settings()[key] == shown
+
+
+def test_get_settings_shows_the_value_in_effect_not_an_unusable_stored_one(client, tmp_db):
+    # Stored before PATCH validated these, or set by hand in the database.
+    db.save_app_settings(
+        {
+            "comskip_mode": "comskip",
+            "sports_extension_max_minutes": "soon",
+            "guide_provider_priority": "tvguide,hdhomerun_cloud",
+            "recording_original_retention_days": "-3",
+        }
+    )
+
+    shape = client.get("/api/settings").json()
+
+    assert shape["comskip_mode"] == "all"
+    assert shape["sports_extension_max_minutes"] == "240"
+    assert shape["guide_provider_priority"] == "hdhomerun_cloud,xmltv,schedules_direct"
+    assert shape["recording_original_retention_days"] == "0"
 
 
 def test_patch_settings_empty_default_padding_resets_to_zero(client, tmp_db):
