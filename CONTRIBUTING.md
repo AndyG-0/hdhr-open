@@ -85,7 +85,8 @@ setting, a new first-run step), update the seed too, so previews keep opening re
 ### Browser smoke tests (`e2e/`)
 
 After the seed, the maintainer's runner runs `e2e/` (Playwright, Chromium) against **demo** previews only, and shows
-the result on the PR as the `claude-queue/preview-e2e` check. A failure on a bot PR starts a fix-up run.
+the result on the PR as the `claude-queue/preview-e2e` check. A failure on a bot PR starts a fix-up run. CI's `e2e` job
+runs the same tests on every PR that touches `backend/`, `frontend/` or `e2e/`, on a demo copy it starts itself.
 
 - **What they cover:** logging in as Preview Admin, the guide's stand-in channels, the sample recordings and their
   stream, and Discovery.
