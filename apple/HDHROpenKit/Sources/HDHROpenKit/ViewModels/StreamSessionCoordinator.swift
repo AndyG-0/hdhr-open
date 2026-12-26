@@ -59,6 +59,43 @@ public final class StreamSessionCoordinator: ObservableObject {
         let myGeneration = negotiationGeneration + 1
         negotiationGeneration = myGeneration
 
+        // Broadcaster-DRM channels never enter the backend's ffmpeg/HLS
+        // pipeline (nor a DVR watch session): the server has no CDM and cannot
+        // decrypt protected tuner bytes. Hand the encrypted stream straight to
+        // AVPlayer with a FairPlay content key session instead.
+        if channel.isDRM {
+            let baseURL = await apiClient.baseURL
+            guard negotiationGeneration == myGeneration else { return }
+            switch DrmPlaybackResolver.resolve(channel: channel) {
+            case let .play(url, config):
+                activeHLSSessionId = nil
+                watchSessionId = nil
+                isWatchSession = false
+                activeRecording = nil
+                playbackMode = .drmDirect
+                // Only send the backend bearer token to our own backend, never
+                // to an external manifest/CDN host advertised by the tuner.
+                let headers: [String: String] = if StreamURLBuilder.isSameOrigin(url, as: baseURL) {
+                    await hlsAuthHeaders()
+                } else {
+                    [:]
+                }
+                guard negotiationGeneration == myGeneration else { return }
+                engine.loadMedia(
+                    url: url,
+                    isLive: true,
+                    isSeekable: false,
+                    headers: headers,
+                    autoplay: autoplay,
+                    drm: config
+                )
+            case let .unsupported(reason):
+                playbackMode = nil
+                engine.setFailed(reason)
+            }
+            return
+        }
+
         let result: StreamNegotiationResult
         do {
             result = try await negotiator.negotiate(.channel(channel), quality: quality)

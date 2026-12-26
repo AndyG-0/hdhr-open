@@ -15,11 +15,20 @@ directly:
 | Android | MediaDrm via Media3 ExoPlayer | Widevine, PlayReady, ClearKey | `MediaItem.DrmConfiguration` (DASH / HLS) |
 | Chrome / Edge / Firefox | EME | Widevine (Edge also PlayReady), ClearKey | Shaka Player (DASH / fMP4 HLS) |
 | Safari | EME | FairPlay | Shaka Player (fMP4 HLS) |
+| iOS / tvOS | FairPlay Streaming via `AVContentKeySession` | FairPlay | AVPlayer (HLS) |
 
 On Android, a DRM channel plays in `PlaybackMode.DrmDirect`: quality and
 audio-track switching (which need a server HLS session) are disabled, and
 casting a DRM channel is refused because the Cast receiver has no license
 configuration.
+
+On iOS and tvOS, a DRM channel plays in `PlaybackMode.drmDirect`, with a
+FairPlay `AVContentKeySession` attached to the asset before loading, in both
+the single player and multi-view. The quality picker is hidden and audio-track
+switching is disabled, because both need a server HLS session. AirPlay still
+works, because AVFoundation sends FairPlay content to the receiver itself.
+The backend bearer token is only sent when the manifest is on the backend's
+own origin (scheme, host, and port).
 
 In the web player, a DRM channel is played by Shaka Player (loaded on demand)
 instead of mpegts.js, without starting a backend watch session. The quality
@@ -79,12 +88,13 @@ CDM.
 - The descriptor fields are what newer firmware is expected to advertise;
   tuners that report `DRM: 1` without a descriptor show a "no DRM details"
   error instead of attempting playback.
-- FairPlay is not available on Android or in non-Safari browsers, and Safari
-  can't play Widevine/PlayReady descriptors; such channels are reported as
-  unsupported on that client. Firefox only plays Widevine where its CDM
+- FairPlay is not available on Android or in non-Safari browsers, and Apple
+  devices (Safari, iOS, tvOS) can't play Widevine/PlayReady descriptors; such
+  channels are reported as unsupported on that client. Firefox only plays Widevine where its CDM
   plugin is enabled.
-- In a browser, FairPlay also needs a `certificate` or `certificate_url`; a
-  FairPlay descriptor without either is reported as unplayable.
+- FairPlay (in Safari and on iOS/tvOS) also needs a `certificate` or
+  `certificate_url`; a FairPlay descriptor without either is reported as
+  unplayable.
 - Because the server cannot decrypt DRM, server-side features (transcoding,
   HLS packaging, built-in DVR recording, thumbnails, captions) do not apply to
   DRM channels.

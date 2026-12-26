@@ -67,6 +67,11 @@ public final class PlayerEngine: NSObject, ObservableObject {
 
     public private(set) var avPlayer: AVPlayer?
 
+    /// FairPlay key session and delegate for the current DRM channel. Retained
+    /// for the lifetime of the current `AVPlayerItem` and expired on `reset()`.
+    private var fairPlayKeySession: AVContentKeySession?
+    private var fairPlayKeyDelegate: FairPlayContentKeyDelegate?
+
     #if os(iOS)
         private var pictureInPictureController: AVPictureInPictureController?
     #endif
@@ -163,7 +168,8 @@ public final class PlayerEngine: NSObject, ObservableObject {
         initialDuration: Double? = nil,
         initialTimeOffset: Double = 0.0,
         headers: [String: String] = [:],
-        autoplay: Bool = true
+        autoplay: Bool = true,
+        drm: DrmPlaybackConfig? = nil
     ) {
         reset()
         self.isLive = isLive
@@ -187,6 +193,10 @@ public final class PlayerEngine: NSObject, ObservableObject {
             // playlist/segment requests, which never go through APIClient.
             AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
         }
+        if let drm, drm.scheme == .fairPlay {
+            setupFairPlay(for: asset, config: drm)
+        }
+
         let playerItem = AVPlayerItem(asset: asset)
         playerItem.preferredPeakBitRate = preferredPeakBitRate
 
@@ -400,6 +410,11 @@ public final class PlayerEngine: NSObject, ObservableObject {
 
         avPlayer?.pause()
         avPlayer?.replaceCurrentItem(with: nil)
+        // Expire the previous FairPlay session before its recipient asset is
+        // released, so AVFoundation records a normal (not abnormal) expiry.
+        fairPlayKeySession?.expire()
+        fairPlayKeySession = nil
+        fairPlayKeyDelegate = nil
 
         state = .idle
         currentTime = 0.0
@@ -466,6 +481,21 @@ public final class PlayerEngine: NSObject, ObservableObject {
             }
         }
     #endif
+
+    /// Creates an `AVContentKeySession` for FairPlay Streaming and attaches
+    /// `asset` as a recipient *before* the player starts loading media (required
+    /// by AVFoundation - adding a recipient after key loading starts throws).
+    private func setupFairPlay(for asset: AVURLAsset, config: DrmPlaybackConfig) {
+        let delegate = FairPlayContentKeyDelegate(config: config) { [weak self] message in
+            self?.state = .failed(message)
+        }
+        let keySession = AVContentKeySession(keySystem: .fairPlayStreaming)
+        keySession.setDelegate(delegate, queue: DispatchQueue.global())
+        keySession.addContentKeyRecipient(asset)
+        fairPlayKeyDelegate = delegate
+        fairPlayKeySession = keySession
+        Log.player.info("Attached FairPlay content key session")
+    }
 
     private func setupTimeObserver() {
         let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
