@@ -258,10 +258,14 @@
 			play_url?: string | null;
 			start?: number | null;
 		} | null = null;
-		try {
-			watchRecording = await api.startWatch(channel.channel_number);
-		} catch {
-			// Fall back to plain live playback below.
+		// DRM channels are decrypted in the browser's CDM: a backend capture
+		// would only hold a tuner recording bytes the server can't decrypt.
+		if (!channel.is_drm) {
+			try {
+				watchRecording = await api.startWatch(channel.channel_number);
+			} catch {
+				// Fall back to plain live playback below.
+			}
 		}
 
 		if (watchRecording?.recording_id && watchRecording.session_id) {
