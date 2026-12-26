@@ -96,8 +96,9 @@ def _airing_to_row(channel_id: str, airing: dict[str, Any]) -> dict[str, Any] | 
 
 def sync_channel_from_lineup_entry(entry: dict[str, Any]) -> str | None:
     """Get-or-create the channel row for one `fetch_lineup()` entry and
-    refresh its tuner-sourced fields, including `is_drm` (which in turn
-    drives auto-hiding broadcaster-restricted channels from the guide, see
+    refresh its tuner-sourced fields, including `is_drm` and whether the
+    tuner advertises a DRM stream for it (which together drive auto-hiding
+    unplayable broadcaster-restricted channels from the guide, see
     `db.upsert_channel`). Returns the channel id, or None if the entry has
     no channel number."""
     number = entry.get("channel_number")
@@ -112,6 +113,7 @@ def sync_channel_from_lineup_entry(entry: dict[str, Any]) -> str | None:
         entry.get("is_hd", False),
         affiliate=entry.get("affiliate"),
         is_drm=entry.get("is_drm", False),
+        has_drm_stream=bool((entry.get("drm") or {}).get("manifest_url")),
     )
     return channel_id
 

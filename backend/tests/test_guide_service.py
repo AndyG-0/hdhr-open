@@ -210,6 +210,33 @@ def test_sync_channels_and_guide_persists_is_drm_and_auto_hides(tmp_db):
     assert channel["hidden"] == 1
 
 
+def test_drm_channel_with_advertised_stream_is_shown_and_unhidden_on_firmware_upgrade(tmp_db):
+    now = time.time()
+    drm_only = [{**LINEUP[0], "is_drm": True, "stream_url": ""}]
+    guide_service._sync_channels_and_guide(drm_only, _guide(now, now + 1800), now)
+    assert db.get_channel_by_number("4.1")["hidden"] == 1
+
+    with_stream = [{**drm_only[0], "drm": {"manifest_url": "http://x/auto/v4.1?format=dashstream"}}]
+    guide_service._sync_channels_and_guide(with_stream, _guide(now, now + 1800), now)
+
+    channel = db.get_channel_by_number("4.1")
+    assert channel["is_drm"] == 1
+    assert channel["hidden"] == 0
+    assert channel["hidden_is_manual"] == 0
+
+
+def test_manual_hide_of_drm_channel_with_stream_survives_resync(tmp_db):
+    now = time.time()
+    with_stream = [{**LINEUP[0], "is_drm": True, "drm": {"manifest_url": "http://x/auto/v4.1?format=dashstream"}}]
+    guide_service._sync_channels_and_guide(with_stream, _guide(now, now + 1800), now)
+    channel = db.get_channel_by_number("4.1")
+    db.update_channel(channel["id"], hidden=1, hidden_is_manual=1)
+
+    guide_service._sync_channels_and_guide(with_stream, _guide(now, now + 1800), now)
+
+    assert db.get_channel_by_number("4.1")["hidden"] == 1
+
+
 async def test_refresh_backfills_missing_poster_via_poster_lookup(tmp_db, monkeypatch):
     _configure_tuner(tmp_db)
     now = time.time()

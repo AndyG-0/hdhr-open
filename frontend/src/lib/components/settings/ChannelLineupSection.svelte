@@ -212,9 +212,11 @@
 						<p class="hint drm-hint">
 							{channel.hidden && !channel.hidden_is_manual
 								? $_('network_settings.drm_auto_hidden_hint')
-								: !channel.hidden
-									? $_('network_settings.drm_manual_override_hint')
-									: $_('network_settings.drm_manually_hidden_hint')}
+								: !channel.hidden && !channel.hidden_is_manual
+									? $_('network_settings.drm_auto_shown_hint')
+									: !channel.hidden
+										? $_('network_settings.drm_manual_override_hint')
+										: $_('network_settings.drm_manually_hidden_hint')}
 						</p>
 					{/if}
 

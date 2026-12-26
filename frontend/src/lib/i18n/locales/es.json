@@ -634,6 +634,7 @@
 		"hidden_from_guide_label": "Oculto de la guía",
 		"drm_auto_hidden_hint": "Oculto automáticamente: la emisora ​​ha aplicado restricciones de uso, por lo que este canal normalmente no se puede reproducir con este receptor.",
 		"drm_manual_override_hint": "Se aplican restricciones de uso de la emisora: se mantuvo visible manualmente, por lo que la reproducción puede fallar igualmente.",
+		"drm_auto_shown_hint": "Cifrado por la emisora: se muestra porque el sintonizador ofrece una transmisión que este dispositivo podría descifrar; la reproducción depende de la compatibilidad DRM del dispositivo.",
 		"drm_manually_hidden_hint": "Oculto manualmente de la guía.",
 		"guide_priority_heading": "Prioridad de fuentes de guía predeterminada",
 		"guide_priority_hint": "Cuando los canales usan la fuente de guía 'Predeterminado', la información se extraerá de la fuente con mayor prioridad que tenga datos.",
