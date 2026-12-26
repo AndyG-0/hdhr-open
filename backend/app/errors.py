@@ -22,3 +22,15 @@ class NotFoundError(DomainError):
 
 class ConflictError(DomainError):
     status_code = 409
+
+
+class OperationFailedError(DomainError):
+    """Something on this server went wrong (a file couldn't be removed)."""
+
+    status_code = 500
+
+
+class UpstreamError(DomainError):
+    """A device this server talks to (the official HDHomeRun DVR) failed."""
+
+    status_code = 502

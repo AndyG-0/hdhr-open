@@ -354,7 +354,7 @@ async def test_a_league_badge_from_the_guide_is_not_kept_on_a_recording(tmp_db, 
 
     search.side_effect = None
     search.return_value = "https://example.com/cowboys.jpg"
-    await capture_module._backfill_poster("rec-badge", "NFL Football", None, None, None, None)
+    await capture_module.backfill_poster("rec-badge", "NFL Football", None, None, None, None)
     assert db.get_recording("rec-badge")["image_url"] == "https://example.com/cowboys.jpg"
 
 
@@ -368,9 +368,9 @@ async def test_a_recordings_artwork_is_looked_up_once_at_a_time(tmp_db, monkeypa
         await release.wait()
 
     monkeypatch.setattr(capture_module.poster_lookup, "find_poster_cached", lookup)
-    first = asyncio.create_task(capture_module._backfill_poster("r", "Game", None, None, None, None))
+    first = asyncio.create_task(capture_module.backfill_poster("r", "Game", None, None, None, None))
     await asyncio.sleep(0)
-    await capture_module._backfill_poster("r", "Game", None, None, None, None)
+    await capture_module.backfill_poster("r", "Game", None, None, None, None)
     release.set()
     await first
     assert len(calls) == 1

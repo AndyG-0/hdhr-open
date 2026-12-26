@@ -15,9 +15,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, field_validator
 
 from app.api._hdhomerun_settings import get_hdhomerun_settings
-from app.api.dvr import _format_builtin_recording
 from app.auth import get_current_user, may_control
 from app.dvr.builtin import watch
+from app.dvr.recordings import format_builtin_recording
 from app.integrations import hdhomerun_client
 from app.storage import db
 
@@ -56,7 +56,7 @@ async def start_watch(
     rec = await asyncio.to_thread(db.get_recording, result["recording_id"])
     if rec is None:
         raise HTTPException(status_code=404, detail="Recording not found")
-    body = _format_builtin_recording(rec)
+    body = format_builtin_recording(rec)
     body["session_id"] = result["session_id"]
     return body
 
@@ -123,4 +123,4 @@ async def promote_watch(session_id: str, payload: PromoteWatchRequest):
     rec = await asyncio.to_thread(db.get_recording, recording_id)
     if rec is None:
         raise HTTPException(status_code=404, detail="Recording not found")
-    return _format_builtin_recording(rec)
+    return format_builtin_recording(rec)

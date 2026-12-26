@@ -23,7 +23,6 @@ from pydantic import BaseModel
 
 from app import hls_streaming, media_probe, transcoding
 from app.api._hdhomerun_settings import get_hdhomerun_settings
-from app.async_utils import drain_stderr_tail, run_in_background, terminate_process
 from app.auth import get_current_user
 from app.dvr import edl_parser
 from app.dvr.builtin.capture import ActiveCapture, capture_pipeline
@@ -39,12 +38,10 @@ from app.integrations import hdhomerun_client
 from app.storage import db
 from app.subprocess_streaming import (
     DETAIL_REASON_CHARS,
-    FFMPEG_NOT_FOUND_DETAIL,
-    FFMPEG_STARTUP_TIMEOUT_SECONDS,
     STDERR_FLUSH_TIMEOUT_SECONDS,
-    STDERR_TAIL_BYTES,
-    STREAM_CHUNK_BYTES,
-    build_ffmpeg_failure_detail,
+    FfmpegStartupError,
+    FfmpegStream,
+    TailFollowSource,
     describe_ffmpeg_startup_failure,
     get_recent_stream_failure,
     record_stream_failure,
@@ -53,8 +50,6 @@ from app.subprocess_streaming import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-_FFMPEG_TERMINATE_TIMEOUT_SECONDS = 5
 
 # A capture is registered (and get_active_capture starts returning it) the
 # instant its writer ffmpeg process is spawned - well before that ffmpeg has
@@ -315,102 +310,35 @@ async def stream_recording(
         except transcoding.InvalidCustomFfmpegArgsError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        preset_id = settings.get("hwaccel", transcoding.DEFAULT_PRESET)
-        device = transcoding.resolve_device(settings)
-        command = shlex.join(["ffmpeg", *ffmpeg_args])
-
-        try:
-            process = await asyncio.create_subprocess_exec(
-                "ffmpeg",
-                *ffmpeg_args,
-                stdin=asyncio.subprocess.PIPE if active_capture is not None else asyncio.subprocess.DEVNULL,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-        except FileNotFoundError as exc:
-            record_stream_failure(cache_key, 503, FFMPEG_NOT_FOUND_DETAIL)
-            raise HTTPException(status_code=503, detail=FFMPEG_NOT_FOUND_DETAIL) from exc
-
-        assert process.stdout is not None
-        assert process.stderr is not None
-
         logger.info(
             "Starting recording transcode for %s (preset=%s, device=%s, tail_follow=%s): %s",
             target_url,
-            preset_id,
-            device,
+            settings.get("hwaccel", transcoding.DEFAULT_PRESET),
+            transcoding.resolve_device(settings),
             active_capture is not None,
-            command,
+            shlex.join(["ffmpeg", *ffmpeg_args]),
         )
 
-        pump_stop_event = asyncio.Event()
-        pump_task: asyncio.Task[None] | None = None
+        tail_follow = None
         if active_capture is not None:
-            assert process.stdin is not None
-            start_offset_bytes = _estimate_byte_offset(active_capture, start) if start is not None else None
-            pump_task = asyncio.create_task(
-                pump_tail_follow(
-                    active_capture.file_path,
-                    process.stdin,
-                    pump_stop_event,
-                    lambda: capture_pipeline.is_capture_active(recording_id),
-                    start_offset_bytes=start_offset_bytes,
-                )
+            tail_follow = TailFollowSource(
+                file_path=active_capture.file_path,
+                is_active=lambda: capture_pipeline.is_capture_active(recording_id),
+                start_offset_bytes=_estimate_byte_offset(active_capture, start) if start is not None else None,
             )
-
-        async def stop_pump() -> None:
-            pump_stop_event.set()
-            if pump_task is not None:
-                with contextlib.suppress(Exception):
-                    await pump_task
-            if process.stdin is not None:
-                with contextlib.suppress(Exception):
-                    process.stdin.close()
-
-        stderr_tail = bytearray()
-        drain_done = asyncio.Event()
-        run_in_background(drain_stderr_tail(process.stderr, stderr_tail, drain_done, tail_bytes=STDERR_TAIL_BYTES))
-
         try:
-            first_chunk = await asyncio.wait_for(
-                process.stdout.read(STREAM_CHUNK_BYTES), timeout=FFMPEG_STARTUP_TIMEOUT_SECONDS
+            stream = await FfmpegStream.start(
+                ffmpeg_args,
+                label=f"Recording transcode for {target_url}",
+                failure_context="streaming recording",
+                tail_follow=tail_follow,
             )
-        except TimeoutError:
-            first_chunk = b""
-
-        if not first_chunk:
-            cause, reason = await describe_ffmpeg_startup_failure(
-                process,
-                stderr_tail,
-                drain_done,
-                startup_timeout=FFMPEG_STARTUP_TIMEOUT_SECONDS,
-                flush_timeout=STDERR_FLUSH_TIMEOUT_SECONDS,
-            )
-            run_in_background(terminate_process(process, timeout=_FFMPEG_TERMINATE_TIMEOUT_SECONDS))
-            run_in_background(stop_pump())
-            logger.error(
-                "Recording transcode failed for %s: %s\nffmpeg output:\n%s", target_url, cause, reason or "(none)"
-            )
-            detail = await build_ffmpeg_failure_detail(
-                "streaming recording", cause, reason, reason_chars=DETAIL_REASON_CHARS
-            )
-            record_stream_failure(cache_key, 502, detail)
-            raise HTTPException(status_code=502, detail=detail)
-
-        async def transcode_generator():
-            try:
-                yield first_chunk
-                while True:
-                    chunk = await process.stdout.read(STREAM_CHUNK_BYTES)
-                    if not chunk:
-                        break
-                    yield chunk
-            finally:
-                run_in_background(terminate_process(process, timeout=_FFMPEG_TERMINATE_TIMEOUT_SECONDS))
-                run_in_background(stop_pump())
+        except FfmpegStartupError as exc:
+            record_stream_failure(cache_key, exc.status_code, exc.detail)
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
         return StreamingResponse(
-            transcode_generator(),
+            stream.iter_chunks(request),
             media_type="video/mp2t",
             headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
         )
