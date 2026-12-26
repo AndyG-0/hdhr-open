@@ -1,6 +1,25 @@
 import Foundation
 
 public enum StreamURLBuilder {
+    /// True when `url` has the same scheme, host, and (default-aware) port as
+    /// `baseURL`. Used to keep the backend bearer token off tuner, CDN, and
+    /// license hosts that a DRM descriptor may point at.
+    public static func isSameOrigin(_ url: URL, as baseURL: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased(), scheme == baseURL.scheme?.lowercased(),
+              let host = url.host?.lowercased(), host == baseURL.host?.lowercased()
+        else { return false }
+        return effectivePort(url) == effectivePort(baseURL)
+    }
+
+    private static func effectivePort(_ url: URL) -> Int? {
+        if let port = url.port { return port }
+        switch url.scheme?.lowercased() {
+        case "http": return 80
+        case "https": return 443
+        default: return nil
+        }
+    }
+
     public static func liveStreamURL(baseURL: URL, channelNumber: String) -> URL? {
         URL(string: "/api/streaming/stream/\(channelNumber)", relativeTo: baseURL)?.absoluteURL
     }

@@ -10,6 +10,8 @@ import Foundation
 public enum PlaybackMode: Sendable {
     case direct
     case serverTranscodedHls
+    /// Encrypted tuner stream decrypted on-device by Apple's FairPlay CDM.
+    case drmDirect
 }
 
 @MainActor
@@ -317,10 +319,18 @@ public final class PlayerViewModel: ObservableObject {
 
     /// Human-readable "how is this being played" line for the playback info
     /// panel, shared so iOS and tvOS render identical text.
+    /// False for DRM channels: quality tiers come from server HLS sessions,
+    /// which can't carry an encrypted stream.
+    public var canSwitchQuality: Bool {
+        playbackMode != .drmDirect
+    }
+
     public var playbackModeLabel: String {
         switch playbackMode {
         case .direct:
             return "Direct (client-side)"
+        case .drmDirect:
+            return "FairPlay (client-side)"
         case .serverTranscodedHls:
             if let presetLabel = playerEngine.transcodeInfo?.presetLabel {
                 let hw = playerEngine.transcodeInfo?.hardware == true ? " (HW)" : ""
@@ -417,7 +427,9 @@ public final class PlayerViewModel: ObservableObject {
     /// requires starting a new HLS session with the new audio index and
     /// resuming playback at the current position.
     public func selectAudioTrack(_ track: HDHomeRunRecordingAudioInfo) async {
-        guard !isSwitchingAudioTrack, track.index != playerEngine.currentAudioTrack?.index else { return }
+        // DRM channels play the tuner's own manifest; a switch would need a
+        // server HLS session, which can't decrypt them.
+        guard playbackMode != .drmDirect, !isSwitchingAudioTrack, track.index != playerEngine.currentAudioTrack?.index else { return }
 
         isSwitchingAudioTrack = true
         defer { isSwitchingAudioTrack = false }
@@ -497,7 +509,7 @@ public final class PlayerViewModel: ObservableObject {
     /// and resumes polling; switching to an explicit tier stops polling and
     /// locks onto that tier until AUTO is chosen again.
     public func selectQuality(_ newQuality: VideoQuality) async {
-        guard newQuality != quality else { return }
+        guard canSwitchQuality, newQuality != quality else { return }
         quality = newQuality
         playbackPreferences.videoQuality = newQuality
         if newQuality == .auto {
@@ -517,7 +529,7 @@ public final class PlayerViewModel: ObservableObject {
     /// Not `private`: PlayerViewModel+AutoQuality.swift's `applyAutoAdjustment`
     /// calls this from a separate file in the same module.
     func switchToQuality(_ backendValue: String?) async {
-        guard !isSwitchingQuality else { return }
+        guard canSwitchQuality, !isSwitchingQuality else { return }
         isSwitchingQuality = true
         defer { isSwitchingQuality = false }
 
