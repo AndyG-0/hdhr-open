@@ -12,7 +12,7 @@ from httpx import ConnectError, ConnectTimeout, Response
 
 from app.api import network_settings as network_settings_api
 from app.auth import get_current_user
-from app.integrations import espn, health, thesportsdb, thesportsdb_limits, tmdb
+from app.integrations import espn, hdhomerun_client, health, thesportsdb, thesportsdb_limits, tmdb
 from app.storage import db
 
 TMDB_URL = "https://api.themoviedb.org/3/configuration"
@@ -195,3 +195,68 @@ async def test_a_real_tmdb_lookup_records_a_rejected_key(tmp_db):
     respx.get(url__startswith=tmdb.API_BASE_URL).respond(401)
     await tmdb.search_poster("Cheers")
     assert health.snapshot()["tmdb"]["failing"] is True
+
+
+SSH_SAVED = {
+    "dvr_ssh_enabled": True,
+    "dvr_ssh_host": "dvr.lan",
+    "dvr_ssh_port": 22,
+    "dvr_ssh_username": "hdhr",
+    "dvr_ssh_password": "saved-password",
+    "dvr_ssh_key": "saved-private-key",
+}
+
+
+@pytest.fixture
+def ssh_tests(monkeypatch):
+    """The settings each SSH connection test would connect with."""
+    seen: list[dict] = []
+
+    async def fake_test(settings):
+        seen.append(settings)
+        return "ok"
+
+    monkeypatch.setattr(hdhomerun_client, "test_dvr_ssh_connection", fake_test)
+    return seen
+
+
+@pytest.mark.parametrize("change", [{"dvr_ssh_host": "attacker.example"}, {"dvr_ssh_port": 2222}])
+def test_ssh_test_to_another_host_does_not_send_the_saved_credentials(client, ssh_tests, change):
+    db.save_network_integration("hdhomerun", "hdhomerun", "HDHomeRun", SSH_SAVED)
+    form = {k: v for k, v in {**SSH_SAVED, **change}.items() if k not in ("dvr_ssh_password", "dvr_ssh_key")}
+    assert client.post("/api/network-settings/hdhomerun/test-ssh-connection", json=form).json()["ok"] is True
+    assert (ssh_tests[0]["dvr_ssh_password"], ssh_tests[0]["dvr_ssh_key"]) == ("", "")
+
+    # typed again, they're used
+    client.post("/api/network-settings/hdhomerun/test-ssh-connection", json={**form, "dvr_ssh_password": "typed"})
+    assert (ssh_tests[1]["dvr_ssh_password"], ssh_tests[1]["dvr_ssh_key"]) == ("typed", "")
+
+
+def test_ssh_test_to_the_saved_host_uses_the_saved_credentials(client, ssh_tests):
+    db.save_network_integration("hdhomerun", "hdhomerun", "HDHomeRun", {**SSH_SAVED, "dvr_ssh_port": "22"})
+    form = {"dvr_ssh_enabled": True, "dvr_ssh_host": "dvr.lan", "dvr_ssh_port": None, "dvr_ssh_username": "other"}
+    client.post("/api/network-settings/hdhomerun/test-ssh-connection", json=form)
+    assert (ssh_tests[0]["dvr_ssh_password"], ssh_tests[0]["dvr_ssh_key"]) == ("saved-password", "saved-private-key")
+
+
+def test_saving_a_new_ai_base_url_alone_clears_the_saved_key(client):
+    assert client.patch("/api/network-settings/ai", json={"api_key": "saved-key", "model": "m"}).status_code == 200
+
+    # unchanged endpoint: the key stays
+    response = client.patch("/api/network-settings/ai", json={"provider": "openai", "base_url": "", "model": "n"})
+    assert response.json()["settings"]["has_api_key"] is True
+
+    response = client.patch("/api/network-settings/ai", json={"base_url": "https://attacker.example/v1"})
+    assert response.json()["settings"]["has_api_key"] is False
+    assert db.get_network_integration("ai")["settings"]["api_key"] == ""
+
+    # a new endpoint with its key saves both
+    client.patch("/api/network-settings/ai", json={"provider": "custom", "api_key": "new-key"})
+    assert db.get_network_integration("ai")["settings"]["api_key"] == "new-key"
+
+
+def test_saving_a_new_ssh_host_alone_clears_the_saved_credentials(client):
+    client.patch("/api/network-settings/hdhomerun", json=SSH_SAVED)
+    client.patch("/api/network-settings/hdhomerun", json={"dvr_ssh_host": "attacker.example"})
+    saved = db.get_network_integration("hdhomerun")["settings"]
+    assert (saved["dvr_ssh_password"], saved["dvr_ssh_key"]) == ("", "")

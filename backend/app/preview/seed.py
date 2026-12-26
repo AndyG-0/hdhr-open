@@ -11,7 +11,8 @@ a real install.
 - `live`: the same admin, plus whatever preview-only values the server provides as files in /run/secrets/:
   `HDHR_TUNER_HOST` (the real tuner; without it, the fake one), `XMLTV_URL` (a guide feed; without it, the fake
   tuner's generated guide, or none with a real tuner), `TMDB_API_KEY`, and `AI_API_KEY` with the optional
-  `AI_PROVIDER` and `AI_MODEL`. Missing ones are skipped. Values are never printed.
+  `AI_PROVIDER` and `AI_MODEL`. Missing ones are skipped. Values are never printed. The admin's PIN comes from
+  `PREVIEW_ADMIN_PIN`; the keys are only loaded once no admin has the public demo PIN.
 
 Safe to run again, and it never undoes what you set in the app: it only changes a setting that is still at the app's
 default or still holds what the seed itself wrote last time. It remembers that in `preview-seed.json` next to the
@@ -24,6 +25,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import tomllib
@@ -33,7 +35,7 @@ from pathlib import Path
 
 from app import config, media_probe
 from app.api.network_settings import _UPDATE_MODELS, KNOWN_INTEGRATION_TYPES
-from app.auth import hash_pin
+from app.auth import PIN_PATTERN, hash_pin, verify_pin
 from app.config import APP_SETTINGS_KEYS
 from app.guide import service, xmltv
 from app.guide.xmltv import XMLTVError
@@ -45,9 +47,14 @@ from app.storage.db import NETWORK_INTEGRATION_SECRET_KEYS
 
 PROFILES = ("demo", "live")
 ADMIN_NAME = "Preview Admin"
-# Fixed on purpose: previews hold fake data (or preview-only keys) and are reachable on the LAN/VPN only. Shown
-# in the preview's PR comment (`login` in .preview/preview.toml); keep the two in step.
+# The demo PIN, fixed so the e2e suite can sign in. It is public (`login` in .preview/preview.toml; keep the two in
+# step), so `live` takes its PIN from PIN_SECRET and loads no credentials while any admin still accepts this one.
 ADMIN_PIN = "1234"
+PIN_SECRET = "PREVIEW_ADMIN_PIN"
+# Server values the public PIN must not unlock: the credentials themselves and what goes with them.
+CREDENTIAL_NAMES = frozenset(
+    {"TMDB_API_KEY", "THESPORTSDB_API_KEY", "SD_USERNAME", "SD_PASSWORD", "AI_API_KEY", "AI_PROVIDER", "AI_MODEL"}
+)
 FAKE_TUNER = {"tuner_host": fake_hdhomerun.PUBLIC_HOST, "tuner_port": fake_hdhomerun.API_PORT}
 FAKE_GUIDE_URL = f"http://{fake_hdhomerun.PUBLIC_HOST}:{fake_hdhomerun.API_PORT}/xmltv.xml"
 # Keep in step with [secrets] in .preview/preview.toml.
@@ -62,6 +69,7 @@ LIVE_NAMES = (
     "AI_API_KEY",
     "AI_PROVIDER",
     "AI_MODEL",
+    PIN_SECRET,
 )
 # Server value -> (integration, field). The rest of LIVE_NAMES is handled in seed() itself.
 SECRET_FIELDS = {
@@ -245,14 +253,37 @@ async def add_sample_recordings(owned: Owned) -> int:
     return made
 
 
-def ensure_admin() -> bool:
+def ensure_admin(pin: str = ADMIN_PIN) -> bool:
     """Create the first admin if there are no profiles yet. True if it was created."""
     if db.list_users():
         return False
-    pin_hash, pin_salt, pin_iterations = hash_pin(ADMIN_PIN)
+    pin_hash, pin_salt, pin_iterations = hash_pin(pin)
     return db.create_first_admin(
         uuid.uuid4().hex, ADMIN_NAME, None, pin_hash, pin_salt, pin_iterations, datetime.now(UTC).isoformat()
     )
+
+
+def _public_pin_admins() -> list[dict]:
+    """The admins that the public demo PIN signs in as."""
+    return [
+        u
+        for u in db.list_users()
+        if u["role"] == "admin"
+        and u["pin_hash"]
+        and verify_pin(ADMIN_PIN, u["pin_hash"], u["pin_salt"], u["pin_iterations"])
+    ]
+
+
+def secure_live_admin(pin: str | None) -> bool:
+    """Move the seed's own admin off the public PIN onto `pin` (a preview made before PIN_SECRET existed), signing
+    it out everywhere. True if no admin accepts the public PIN any more, so live credentials may be loaded."""
+    for user in _public_pin_admins():
+        if pin is not None and user["name"] == ADMIN_NAME:
+            pin_hash, pin_salt, pin_iterations = hash_pin(pin)
+            db.update_account(
+                user["id"], {"pin_hash": pin_hash, "pin_salt": pin_salt, "pin_iterations": pin_iterations}
+            )
+    return not _public_pin_admins()
 
 
 async def seed(profile: str, secrets_dir: Path) -> list[str]:
@@ -262,7 +293,21 @@ async def seed(profile: str, secrets_dir: Path) -> list[str]:
     secrets = read_secrets(LIVE_NAMES, secrets_dir) if profile == "live" else {}
     done = []
     db.init_db()
-    done.append(f"admin: {'created' if ensure_admin() else 'already there'} ({ADMIN_NAME}, PIN {ADMIN_PIN})")
+    pin = secrets.pop(PIN_SECRET, None)
+    if pin is not None and not re.fullmatch(PIN_PATTERN, pin):
+        pin = None
+        done.append(f"{PIN_SECRET}: not 4-8 digits, ignored")
+    created = ensure_admin(pin or ADMIN_PIN)
+    shown = f"PIN from {PIN_SECRET}" if pin else f"PIN {ADMIN_PIN}"
+    done.append(f"admin: {'created' if created else 'already there'} ({ADMIN_NAME}, {shown})")
+    if profile == "live" and not await asyncio.to_thread(secure_live_admin, pin):
+        skipped = sorted(CREDENTIAL_NAMES & secrets.keys())
+        secrets = {k: v for k, v in secrets.items() if k not in CREDENTIAL_NAMES}
+        if skipped:
+            done.append(
+                f"credentials not loaded ({', '.join(skipped)}): an admin still has the public PIN {ADMIN_PIN}; "
+                f"set {PIN_SECRET} on the server"
+            )
     owned = Owned()
 
     app_wanted, integrations_wanted = profile_settings(profile)
