@@ -36,6 +36,7 @@ def upsert_channel(
     sort_order: int = 0,
     affiliate: str | None = None,
     is_drm: bool = False,
+    has_drm_stream: bool = False,
 ) -> None:
     """Create the channel if new; on an existing id, only refresh the
     tuner-sourced fields (number/name/HD flag/affiliate/DRM flag) and leave
@@ -44,11 +45,13 @@ def upsert_channel(
     channel seeded from the guide rather than the tuner lineup) never
     clobbers a previously-captured value with NULL.
 
-    `hidden` is kept in sync with the detected `is_drm` status unless the
-    user has manually overridden it (`hidden_is_manual = 1`), so a
-    broadcaster-restricted channel is auto-hidden from the guide, a
-    channel whose restriction is lifted is auto-unhidden, and a channel the
-    user has explicitly shown/hidden stays as they left it."""
+    `hidden` is kept in sync with whether the channel can be attempted,
+    unless the user has manually overridden it (`hidden_is_manual = 1`): a
+    DRM channel is auto-hidden from the guide only when the tuner offers no
+    stream a client could decrypt on-device (`has_drm_stream`). A channel
+    whose restriction is lifted, or whose firmware starts advertising a DRM
+    stream, is auto-unhidden, and a channel the user has explicitly
+    shown/hidden stays as they left it."""
     with _connect() as conn:
         existing = conn.execute("SELECT 1 FROM channels WHERE id = ?", (id,)).fetchone()
         if existing:
@@ -66,7 +69,7 @@ def upsert_channel(
             )
         conn.execute(
             "UPDATE channels SET hidden = ? WHERE id = ? AND hidden_is_manual = 0",
-            (int(is_drm), id),
+            (int(is_drm and not has_drm_stream), id),
         )
 
 

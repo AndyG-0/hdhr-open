@@ -634,6 +634,7 @@
 		"hidden_from_guide_label": "Masquée du guide",
 		"drm_auto_hidden_hint": "Masquée automatiquement — le diffuseur a appliqué des restrictions d'utilisation, cette chaîne ne peut donc généralement pas être lue via ce tuner.",
 		"drm_manual_override_hint": "Des restrictions d'utilisation du diffuseur s'appliquent — rendue visible manuellement, la lecture peut donc tout de même échouer.",
+		"drm_auto_shown_hint": "Chiffré par le diffuseur — affiché car le tuner propose un flux que cet appareil pourrait déchiffrer ; la lecture dépend de la prise en charge DRM de l'appareil.",
 		"drm_manually_hidden_hint": "Masquée manuellement du guide.",
 		"guide_priority_heading": "Priorité par défaut des sources de guide",
 		"guide_priority_hint": "Lorsque les chaînes utilisent la source de guide 'Par défaut', les programmes proviennent de la source prioritaire ayant des données disponibles.",

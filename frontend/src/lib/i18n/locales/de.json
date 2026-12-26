@@ -634,6 +634,7 @@
 		"hidden_from_guide_label": "Im Programmführer ausgeblendet",
 		"drm_auto_hidden_hint": "Automatisch ausgeblendet – der Sender hat Nutzungsbeschränkungen festgelegt, daher kann dieser Kanal über diesen Tuner in der Regel nicht wiedergegeben werden.",
 		"drm_manual_override_hint": "Nutzungsbeschränkungen des Senders gelten – manuell sichtbar gehalten, die Wiedergabe kann daher trotzdem fehlschlagen.",
+		"drm_auto_shown_hint": "Vom Sender verschlüsselt – angezeigt, weil der Tuner einen Stream anbietet, den dieses Gerät möglicherweise entschlüsseln kann; die Wiedergabe hängt von der DRM-Unterstützung des Geräts ab.",
 		"drm_manually_hidden_hint": "Manuell im Programmführer ausgeblendet.",
 		"guide_priority_heading": "Standard-Priorität der Programmquellen",
 		"guide_priority_hint": "Wenn Kanäle die Programmquelle 'Standard' verwenden, werden Einträge von der höchstpriorisierten verfügbaren Quelle bezogen.",
