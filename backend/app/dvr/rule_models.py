@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-MAX_PADDING_SECONDS = 6 * 60 * 60
+from app.app_settings import MAX_PADDING_SECONDS
 
 Padding = Annotated[int, Field(ge=0, le=MAX_PADDING_SECONDS)]
 ShortText = Annotated[str, Field(max_length=300)]
