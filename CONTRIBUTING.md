@@ -59,7 +59,8 @@ A preview opens already set up, by `backend/app/preview/seed.py`:
   five made-up channels, test-pattern streams, two "tuners") and a generated guide around the current time.
   Nothing online is looked up.
 - **live**: the same admin, plus a real tuner and DVR, a guide feed and preview-only keys (TMDB, TheSportsDB,
-  Schedules Direct, AI), when the server provides them.
+  Schedules Direct, AI), when the server provides them. Its PIN is the server's `PREVIEW_ADMIN_PIN` (4-8 digits),
+  since `1234` is public: without that secret the admin keeps `1234` and the keys are not loaded.
 
 Both start with the settings in `backend/app/preview/settings.toml` (Discovery on, for example) and three short
 sample recordings (generated test patterns). Edit that file to change what every preview starts with; it holds
