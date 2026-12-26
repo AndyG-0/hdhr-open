@@ -11,6 +11,14 @@ public struct TVPlayerSettingsOverlay: View {
         playerViewModel.playerEngine
     }
 
+    private var playbackModeIcon: String {
+        switch playerViewModel.playbackMode {
+        case .serverTranscodedHls, nil: "server.rack"
+        case .drmDirect: "lock.fill"
+        case .direct: "bolt.fill"
+        }
+    }
+
     private enum SettingsFocus: Hashable {
         case close
         case track(Int)
@@ -75,31 +83,33 @@ public struct TVPlayerSettingsOverlay: View {
                 }
 
                 // Video Quality
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Video Quality")
-                        .font(.headline)
-                        .foregroundColor(.secondary)
+                if playerViewModel.canSwitchQuality {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Video Quality")
+                            .font(.headline)
+                            .foregroundColor(.secondary)
 
-                    ForEach(VideoQuality.allCases, id: \.self) { quality in
-                        let isSelected = playerViewModel.quality == quality
-                        Button(action: {
-                            Task { await playerViewModel.selectQuality(quality) }
-                        }) {
-                            HStack {
-                                Text(quality.label)
-                                    .font(.body)
-                                Spacer()
-                                if isSelected {
-                                    Image(systemName: "checkmark")
-                                        .foregroundColor(.blue)
+                        ForEach(VideoQuality.allCases, id: \.self) { quality in
+                            let isSelected = playerViewModel.quality == quality
+                            Button(action: {
+                                Task { await playerViewModel.selectQuality(quality) }
+                            }) {
+                                HStack {
+                                    Text(quality.label)
+                                        .font(.body)
+                                    Spacer()
+                                    if isSelected {
+                                        Image(systemName: "checkmark")
+                                            .foregroundColor(.blue)
+                                    }
                                 }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                                .background(isSelected ? Theme.accentSubtle : Theme.appSurfaceVariant)
+                                .cornerRadius(8)
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                            .background(isSelected ? Theme.accentSubtle : Theme.appSurfaceVariant)
-                            .cornerRadius(8)
+                            .focused($focusedElement, equals: .quality(quality))
                         }
-                        .focused($focusedElement, equals: .quality(quality))
                     }
                 }
 
@@ -124,7 +134,7 @@ public struct TVPlayerSettingsOverlay: View {
                         .font(.headline)
                         .foregroundColor(.secondary)
 
-                    Label(playerViewModel.playbackModeLabel, systemImage: playerViewModel.playbackMode == .direct ? "bolt.fill" : "server.rack")
+                    Label(playerViewModel.playbackModeLabel, systemImage: playbackModeIcon)
                         .font(.subheadline)
                         .foregroundColor(Theme.textSecondary)
 

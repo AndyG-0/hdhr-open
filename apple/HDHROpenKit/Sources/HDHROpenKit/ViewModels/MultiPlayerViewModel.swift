@@ -303,6 +303,28 @@ public final class MultiPlayerViewModel: ObservableObject {
             .isShared ? nil :
             (tunerAvail.totalTuners == tunerAvail.activeRecordingsCount + tunerAvail.activeStreamsCount ? "Physical tuners at capacity." : nil)
 
+        guard let finalIndex = slots.firstIndex(where: { $0.id == slotId }),
+              slots[finalIndex].negotiationGeneration == myGeneration
+        else { return }
+
+        let drmHandled = await handleDrmChannelIfNeeded(channel: channel, engine: playerEngine) {
+            self.slots.first(where: { $0.id == slotId })?.negotiationGeneration == myGeneration
+        }
+        if drmHandled == nil { return }
+        if drmHandled == true {
+            slots[finalIndex] = MultiViewSlot(
+                id: slotId,
+                channel: channel,
+                airing: airing,
+                playerEngine: playerEngine,
+                isMuted: isMuted,
+                warningMessage: tunerWarningMessage,
+                playbackMode: .drmDirect,
+                negotiationGeneration: myGeneration
+            )
+            return
+        }
+
         let result: StreamNegotiationResult
         do {
             result = try await negotiator.negotiate(.channel(channel))
@@ -419,6 +441,29 @@ public final class MultiPlayerViewModel: ObservableObject {
         let tunerWarningMessage: String? = tunerAvail
             .isShared ? nil :
             (tunerAvail.totalTuners == tunerAvail.activeRecordingsCount + tunerAvail.activeStreamsCount ? "Physical tuners at capacity." : nil)
+
+        guard let finalIndex = slots.firstIndex(where: { $0.id == oldSlot.id }),
+              slots[finalIndex].negotiationGeneration == myGeneration
+        else { return }
+
+        let drmHandled = await handleDrmChannelIfNeeded(channel: channel, engine: playerEngine) {
+            self.slots.first(where: { $0.id == oldSlot.id })?.negotiationGeneration == myGeneration
+        }
+        if drmHandled == nil { return }
+        if drmHandled == true {
+            slots[finalIndex] = MultiViewSlot(
+                id: oldSlot.id,
+                channel: channel,
+                airing: airing ?? channel.now,
+                playerEngine: playerEngine,
+                isMuted: wasMuted,
+                warningMessage: tunerWarningMessage,
+                playbackMode: .drmDirect,
+                negotiationGeneration: myGeneration
+            )
+            updateAudioRouting()
+            return
+        }
 
         let result: StreamNegotiationResult
         do {
@@ -563,5 +608,38 @@ public final class MultiPlayerViewModel: ObservableObject {
     private func hlsAuthHeaders() async -> [String: String] {
         guard let token = await apiClient.currentBearerToken() else { return [:] }
         return ["Authorization": "Bearer \(token)"]
+    }
+
+    /// Returns `true` when a DRM channel was loaded directly (or failed with a
+    /// descriptive reason), `false` for normal HLS negotiation, and `nil` when
+    /// the slot's negotiation was superseded during an `await`.
+    private func handleDrmChannelIfNeeded(
+        channel: HDHomeRunChannel,
+        engine: PlayerEngine,
+        isCurrent: () -> Bool
+    ) async -> Bool? {
+        guard channel.isDRM else { return false }
+        let baseURL = await apiClient.baseURL
+        guard isCurrent() else { return nil }
+        switch DrmPlaybackResolver.resolve(channel: channel) {
+        case let .play(url, config):
+            let headers: [String: String] = if StreamURLBuilder.isSameOrigin(url, as: baseURL) {
+                await hlsAuthHeaders()
+            } else {
+                [:]
+            }
+            guard isCurrent() else { return nil }
+            engine.loadMedia(
+                url: url,
+                isLive: true,
+                isSeekable: false,
+                headers: headers,
+                autoplay: true,
+                drm: config
+            )
+        case let .unsupported(reason):
+            engine.setFailed(reason)
+        }
+        return true
     }
 }

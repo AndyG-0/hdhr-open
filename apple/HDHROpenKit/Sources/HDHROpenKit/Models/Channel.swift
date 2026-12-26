@@ -13,6 +13,8 @@ public struct HDHomeRunChannel: Identifiable, Codable, Sendable, Hashable {
     public let playbackUrl: String?
     public let now: HDHomeRunGuideEntry?
     public let next: HDHomeRunGuideEntry?
+    /// Client-side DRM descriptor advertised by newer tuner firmware.
+    public let drm: DrmInfo?
 
     enum CodingKeys: String, CodingKey {
         case channelNumber = "channel_number"
@@ -23,6 +25,7 @@ public struct HDHomeRunChannel: Identifiable, Codable, Sendable, Hashable {
         case playbackUrl = "playback_url"
         case now
         case next
+        case drm
     }
 
     public init(
@@ -33,7 +36,8 @@ public struct HDHomeRunChannel: Identifiable, Codable, Sendable, Hashable {
         streamUrl: String = "",
         playbackUrl: String? = nil,
         now: HDHomeRunGuideEntry? = nil,
-        next: HDHomeRunGuideEntry? = nil
+        next: HDHomeRunGuideEntry? = nil,
+        drm: DrmInfo? = nil
     ) {
         self.channelNumber = channelNumber
         self.name = name
@@ -43,6 +47,7 @@ public struct HDHomeRunChannel: Identifiable, Codable, Sendable, Hashable {
         self.playbackUrl = playbackUrl
         self.now = now
         self.next = next
+        self.drm = drm
     }
 
     public var displayNumber: String {
