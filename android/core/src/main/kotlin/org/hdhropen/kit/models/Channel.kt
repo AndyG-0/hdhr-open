@@ -17,7 +17,8 @@ data class HDHomeRunChannel(
     @SerialName("playback_url")
     val playbackUrl: String? = null,
     val now: HDHomeRunGuideEntry? = null,
-    val next: HDHomeRunGuideEntry? = null
+    val next: HDHomeRunGuideEntry? = null,
+    val drm: DrmInfo? = null
 ) {
     val id: String get() = channelNumber
     val displayNumber: String get() = channelNumber

@@ -35,6 +35,10 @@ New here? Start with **[Installation](installation.md)**.
   self-hosted DVR or SiliconDust's official HDHomeRun DVR engine, with
   automatic fallback and guide-matching across providers. See
   [DVR Guide](dvr.md).
+- **Client-side DRM playback** — DRM-protected OTA channels are decrypted by
+  the client's own CDM (Widevine/PlayReady) in the Android app, bypassing
+  server transcoding and DVR capture.
+  See [Client-side DRM playback](drm.md).
 - **Multi-user profiles** — PIN-protected household profiles with
   admin/member roles, one browser session per device.
 - **Multi-language UI** — English, Spanish, French, German.

@@ -85,9 +85,71 @@ async def fetch_discover(settings: dict[str, Any]) -> dict[str, Any]:
     return await _get_json(f"{_tuner_base_url(settings)}/discover.json")
 
 
+def _first_present(entry: dict[str, Any], *keys: str) -> Any:
+    """Case-insensitive lookup of the first non-empty field in `entry`.
+
+    Firmware additions to lineup.json aren't guaranteed to use a consistent
+    casing (e.g. `DrmScheme` vs `DRMScheme` vs `drm_scheme`), so accept all
+    variants without failing on unknown fields.
+    """
+    lowered = {str(k).lower(): v for k, v in entry.items()}
+    for key in keys:
+        value = lowered.get(key.lower())
+        if value not in (None, ""):
+            return value
+    return None
+
+
+_DRM_SCHEMES = frozenset({"widevine", "playready", "fairplay", "clearkey"})
+
+
+def _drm_dict(entry: dict[str, Any]) -> dict[str, Any] | None:
+    """Extract optional client-side DRM metadata advertised by newer firmware.
+
+    The tuner never decrypts broadcaster DRM itself - it hands an encrypted
+    stream (and, on firmware that supports it, the scheme/license details) to
+    the client, which performs license acquisition and decryption through its
+    own CDM (Android MediaDrm, Apple FairPlay, browser EME). Returns None when
+    the lineup entry carries no usable descriptor, so older firmware behaves
+    exactly as before.
+    """
+    # Firmware may attach DRM metadata as a nested `drm` object or as flat
+    # keys on the lineup entry - read both shapes.
+    nested = entry.get("drm") or entry.get("DRM")
+    source = nested if isinstance(nested, dict) else entry
+
+    scheme = _first_present(source, "DrmScheme", "DRMScheme", "drm_scheme", "DRMType", "drm_type", "scheme")
+    license_url = _first_present(source, "LicenseURL", "LicenseUrl", "license_url", "DrmLicenseURL")
+    manifest_url = _first_present(source, "ManifestURL", "ManifestUrl", "manifest_url", "DrmManifestURL")
+    init_data = _first_present(source, "InitData", "init_data", "PSSH", "pssh")
+    key_system = _first_present(source, "KeySystem", "key_system")
+    headers = _first_present(source, "DrmHeaders", "drm_headers", "headers")
+    # FairPlay needs the deployment's application certificate (DER, base64 or
+    # URL) to generate an SPC via AVContentKeyRequest.
+    certificate = _first_present(source, "Certificate", "DrmCertificate", "certificate")
+    certificate_url = _first_present(source, "CertificateURL", "CertificateUrl", "certificate_url")
+
+    normalized_scheme = str(scheme).strip().lower().replace("-", "") if scheme else None
+    if normalized_scheme not in _DRM_SCHEMES and not (license_url or manifest_url or key_system):
+        return None
+
+    result: dict[str, Any] = {
+        "scheme": normalized_scheme if normalized_scheme in _DRM_SCHEMES else None,
+        "license_url": str(license_url) if license_url else None,
+        "manifest_url": str(manifest_url) if manifest_url else None,
+        "init_data": str(init_data) if init_data else None,
+        "key_system": str(key_system) if key_system else None,
+        "certificate": str(certificate) if certificate else None,
+        "certificate_url": str(certificate_url) if certificate_url else None,
+    }
+    if isinstance(headers, dict):
+        result["headers"] = {str(k): str(v) for k, v in headers.items()}
+    return result
+
+
 def _channel_dict(entry: dict[str, Any]) -> dict[str, Any]:
     tags = entry.get("Tags", "")
-    return {
+    result = {
         "channel_number": entry.get("GuideNumber", ""),
         "name": entry.get("GuideName", ""),
         "is_hd": bool(entry.get("HD")) or "hd" in tags,
@@ -95,6 +157,10 @@ def _channel_dict(entry: dict[str, Any]) -> dict[str, Any]:
         "stream_url": entry.get("URL", ""),
         "affiliate": entry.get("Affiliate"),
     }
+    drm = _drm_dict(entry)
+    if drm is not None:
+        result["drm"] = drm
+    return result
 
 
 async def fetch_lineup(settings: dict[str, Any]) -> list[dict[str, Any]]:
