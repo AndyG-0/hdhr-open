@@ -174,10 +174,18 @@ public enum DrmPlaybackResolver {
 
     private static func schemeFromKeySystem(_ keySystem: String?) -> DrmScheme? {
         guard let ks = keySystem?.lowercased() else { return nil }
-        if ks.contains("fps") || ks.contains("fairplay") { return .fairPlay }
-        if ks.contains("widevine") { return .widevine }
-        if ks.contains("playready") { return .playReady }
-        if ks.contains("clearkey") { return .clearKey }
+        if ks.contains("fps") || ks.contains("fairplay") {
+            return .fairPlay
+        }
+        if ks.contains("widevine") {
+            return .widevine
+        }
+        if ks.contains("playready") {
+            return .playReady
+        }
+        if ks.contains("clearkey") {
+            return .clearKey
+        }
         return nil
     }
 

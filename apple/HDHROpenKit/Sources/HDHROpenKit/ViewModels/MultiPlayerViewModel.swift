@@ -310,7 +310,9 @@ public final class MultiPlayerViewModel: ObservableObject {
         let drmHandled = await handleDrmChannelIfNeeded(channel: channel, engine: playerEngine) {
             self.slots.first(where: { $0.id == slotId })?.negotiationGeneration == myGeneration
         }
-        if drmHandled == nil { return }
+        if drmHandled == nil {
+            return
+        }
         if drmHandled == true {
             slots[finalIndex] = MultiViewSlot(
                 id: slotId,
@@ -449,7 +451,9 @@ public final class MultiPlayerViewModel: ObservableObject {
         let drmHandled = await handleDrmChannelIfNeeded(channel: channel, engine: playerEngine) {
             self.slots.first(where: { $0.id == oldSlot.id })?.negotiationGeneration == myGeneration
         }
-        if drmHandled == nil { return }
+        if drmHandled == nil {
+            return
+        }
         if drmHandled == true {
             slots[finalIndex] = MultiViewSlot(
                 id: oldSlot.id,
