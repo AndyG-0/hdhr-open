@@ -5,6 +5,7 @@
 import { PUBLIC_API_BASE_URL } from '$app/env/public';
 import { logger } from '#lib/logger.ts';
 import type { RuleSource } from '#lib/rule-source.ts';
+import type { DrmInfo } from '#lib/drm-capabilities.ts';
 
 export interface AppSettings {
 	timezone: string;
@@ -269,6 +270,8 @@ export interface HDHomeRunChannel {
 	playback_url: string | null;
 	now: HDHomeRunGuideEntry | null;
 	next: HDHomeRunGuideEntry | null;
+	/** Client-side DRM descriptor advertised by newer tuner firmware (optional). */
+	drm?: DrmInfo | null;
 }
 
 export interface TunerViewerInfo {

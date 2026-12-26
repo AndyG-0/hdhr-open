@@ -46,6 +46,7 @@ import {
 	availableLayouts,
 	initTunerCapacity,
 	evaluateTunerAvailability,
+	DRM_MULTIVIEW_MESSAGE,
 } from './multiview';
 
 const mockChannel = (num: string, name: string) => ({
@@ -282,6 +283,35 @@ describe('multiview store', () => {
 		const state = get(multiview);
 		expect(state.slots[0].channel.channel_number).toBe('8.1');
 		expect(state.slots[0].watchSessionId).toBe('watch_8.1');
+	});
+
+	it('puts a DRM channel slot into an error state without starting a watch session', async () => {
+		const slotId = await addFeed({ ...mockChannel('9.1', 'KXAS'), is_drm: true });
+
+		const state = get(multiview);
+		expect(startWatch).not.toHaveBeenCalled();
+		expect(state.isAllocating).toBe(false);
+		expect(state.slots[0]).toMatchObject({
+			id: slotId,
+			streamUrl: '',
+			loading: false,
+			error: DRM_MULTIVIEW_MESSAGE,
+		});
+	});
+
+	it('replacing a feed with a DRM channel stops the old session and starts none', async () => {
+		await addFeed(mockChannel('2.1', 'KDFW'));
+		startWatch.mockClear();
+		await replaceFeed(0, { ...mockChannel('9.1', 'KXAS'), is_drm: true });
+
+		expect(stopWatch).toHaveBeenCalledWith('watch_2.1');
+		expect(startWatch).not.toHaveBeenCalled();
+		expect(get(multiview).slots[0]).toMatchObject({
+			streamUrl: '',
+			watchSessionId: null,
+			loading: false,
+			error: DRM_MULTIVIEW_MESSAGE,
+		});
 	});
 
 	it('removes a feed, tears down session, and adapts layout', async () => {

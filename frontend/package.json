@@ -50,6 +50,7 @@
 		"dompurify": "^3.5.0",
 		"marked": "^18.3.0",
 		"mpegts.js": "^1.8.0",
+		"shaka-player": "^5.4.0",
 		"svelte-i18n": "^4.0.1"
 	}
 }

@@ -269,6 +269,13 @@ export async function evaluateTunerAvailability(
 	};
 }
 
+// Multi-view tiles play through mpegts.js, which can't decrypt broadcaster
+// DRM (MSE has no CDM path for MPEG-TS), and starting a watch session would
+// only make the backend capture undecryptable bytes on a tuner. Show the
+// slot's error state instead of allocating anything for it.
+export const DRM_MULTIVIEW_MESSAGE =
+	'DRM-protected channels can only be watched in the main player, not in multi-view.';
+
 /**
  * Adds a new feed to the multi-view session.
  */
@@ -289,14 +296,16 @@ export async function addFeed(
 	const fallbackPlayUrl = channel.playback_url ?? `/auto/v${channel.channel_number}`;
 	const fallbackStreamUrl = api.hdhomerunPlaybackUrl(fallbackPlayUrl);
 
+	const isDrm = Boolean(channel.is_drm);
 	const initialSlot: MultiViewSlot = {
 		id: slotId,
 		channel,
 		airing: airing ?? channel.now,
 		playUrl: fallbackPlayUrl,
-		streamUrl: fallbackStreamUrl,
+		streamUrl: isDrm ? '' : fallbackStreamUrl,
 		isMuted,
-		loading: true,
+		loading: !isDrm,
+		error: isDrm ? DRM_MULTIVIEW_MESSAGE : null,
 	};
 
 	const newSlotCount = currentState.slots.length + 1;
@@ -312,6 +321,11 @@ export async function addFeed(
 		activeSlotIndex: isFirstSlot ? 0 : state.activeSlotIndex,
 		slots: [...state.slots, initialSlot],
 	}));
+
+	if (isDrm) {
+		multiview.update((state) => ({ ...state, isAllocating: false }));
+		return slotId;
+	}
 
 	// Evaluate tuner availability and check for active recording / sharing
 	const tunerAvail = await evaluateTunerAvailability(channel.channel_number, slotId);
@@ -458,6 +472,7 @@ export async function replaceFeed(
 	const wasMuted = oldSlot.isMuted;
 	const fallbackPlayUrl = channel.playback_url ?? `/auto/v${channel.channel_number}`;
 	const fallbackStreamUrl = api.hdhomerunPlaybackUrl(fallbackPlayUrl);
+	const isDrm = Boolean(channel.is_drm);
 
 	multiview.update((state) => {
 		const updated = [...state.slots];
@@ -466,16 +481,17 @@ export async function replaceFeed(
 			channel,
 			airing: airing ?? channel.now,
 			playUrl: fallbackPlayUrl,
-			streamUrl: fallbackStreamUrl,
+			streamUrl: isDrm ? '' : fallbackStreamUrl,
 			watchSessionId: null,
 			recordingId: null,
 			isMuted: wasMuted,
-			loading: true,
-			error: null,
+			loading: !isDrm,
+			error: isDrm ? DRM_MULTIVIEW_MESSAGE : null,
 			warningMessage: null,
 		};
 		return { ...state, slots: updated };
 	});
+	if (isDrm) return;
 
 	const tunerAvail = await evaluateTunerAvailability(channel.channel_number, oldSlot.id);
 	const tunerWarning = !tunerAvail.available ? tunerAvail.explanation : (await checkTunerCapacity());

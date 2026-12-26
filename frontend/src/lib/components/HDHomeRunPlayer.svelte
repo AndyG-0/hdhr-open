@@ -18,6 +18,8 @@
 	import { parseThumbnailVtt, type CaptionCue, type ThumbnailCue } from '#lib/vtt-parser.ts';
 	import { createCaptionController } from '#lib/caption-controller.ts';
 	import { createMpegtsPlayer } from '#lib/mpegts-player.ts';
+	import { createDrmPlayer } from '#lib/drm-player.ts';
+	import { detectDrmSupport, resolveDrmPlayback, type DrmSupport } from '#lib/drm-capabilities.ts';
 	import { createSyncPlayController, type SyncPlayStatus } from '#lib/syncplay-controller.ts';
 	import { createAirPlayController } from '#lib/airplay-controller.ts';
 	import { createRecordingActionsController } from '#lib/recording-actions.ts';
@@ -245,6 +247,23 @@
 	let isVideoLoading = $state(true);
 	let errorMessage = $state<string | null>(null);
 	let errorDetail = $state<string | null>(null);
+	let drmSupport = $state<DrmSupport>({ supported: false, keySystems: [], failureReason: null });
+
+	const drmPlayer = createDrmPlayer({
+		getDestroyed: () => destroyed,
+		// Derive the backend origin through api.hdhomerunPlaybackUrl so cookies
+		// are only attached to requests bound for our own backend.
+		getCredentialOrigin: () =>
+			typeof window !== 'undefined'
+				? new URL(api.hdhomerunPlaybackUrl?.('/') ?? '/', window.location.origin).origin
+				: undefined,
+		setErrorMessage: (message) => {
+			errorMessage = message;
+		},
+		setErrorDetail: (detail) => {
+			errorDetail = detail;
+		},
+	});
 	let destroyed = false;
 	let detailPollHandle: ReturnType<typeof setInterval> | undefined;
 	let captionPollHandle: ReturnType<typeof setInterval> | undefined;
@@ -317,8 +336,17 @@
 		currentRule !== null && pendingRuleIds.has(currentRule.RecordingRuleID),
 	);
 
+	// Broadcaster-DRM channels are decrypted by this browser's CDM, so none of
+	// the backend's media features (built-in DVR capture, Cast/AirPlay HLS
+	// hand-off, multi-view's mpegts.js tiles) can carry them. The official
+	// HDHomeRun DVR records the encrypted stream itself, so recording stays
+	// available when it's the active engine.
+	const isDrmChannel = $derived(Boolean(channel?.is_drm));
+
 	const canRecord = $derived(
-		(!seekable || isWatchSession) && (channel !== null || airing !== null || Boolean(channelNumber)),
+		(!seekable || isWatchSession) &&
+			(channel !== null || airing !== null || Boolean(channelNumber)) &&
+			(!isDrmChannel || officialDvrActive),
 	);
 
 	const canTrim = $derived(
@@ -1201,6 +1229,7 @@
 				if (playbackNoticeTimer) clearTimeout(playbackNoticeTimer);
 				if (autoSkipPillTimer) clearTimeout(autoSkipPillTimer);
 				mpegtsPlayer.teardownPlayer();
+				drmPlayer.teardownPlayer();
 				airplayController.destroy();
 				videoElement = null;
 				captionController.teardown();
@@ -1213,6 +1242,30 @@
 		// Startup pre-roll is a restart like any other - see
 		// quality-controller.ts's RESTART_GRACE_MS.
 		qualityController.notePlaybackRestart();
+
+		// Broadcaster-DRM channels never go through the server transcoder or
+		// mpegts.js: the tuner hands the client an encrypted DASH/HLS manifest
+		// and the browser decrypts it via EME (Widevine/PlayReady/FairPlay).
+		// Probe EME once when the current channel advertises DRM, then either
+		// hand off to Shaka or show a clear explanation instead of a bare
+		// "network error" from mpegts.js.
+		if (channel?.is_drm) {
+			drmSupport = await detectDrmSupport();
+			if (destroyed) return;
+			const plan = resolveDrmPlayback(channel.drm, drmSupport);
+			if (!plan.playable) {
+				errorMessage = 'Cannot play this DRM-protected channel';
+				errorDetail = plan.reason;
+				isVideoLoading = false;
+				return;
+			}
+			await drmPlayer.createPlayerAt(node, {
+				...plan,
+				manifestUrl: api.hdhomerunPlaybackUrl(plan.manifestUrl),
+			});
+			isVideoLoading = false;
+			return;
+		}
 		if (seekable) {
 			await loadDetail();
 			if (destroyed) return;
@@ -1274,6 +1327,7 @@
 		stopPolling();
 		stopCaptionPolling();
 		mpegtsPlayer.teardownPlayer();
+		drmPlayer.teardownPlayer();
 		isVideoLoading = true;
 		duration = null;
 		isInProgress = false;
@@ -1430,7 +1484,8 @@
 			{channels}
 			{effectiveAiring}
 			{officialDvrActive}
-			{airplayAvailable}
+			airplayAvailable={airplayAvailable && !isDrmChannel}
+			castAvailable={!isDrmChannel}
 			syncPlayActive={Boolean(syncPlayRoom)}
 			syncPlayParticipantsCount={syncPlayRoom?.participants?.length ?? 0}
 			onToggleSyncPlay={() => (showSyncPlayModal = !showSyncPlayModal)}
@@ -1448,7 +1503,7 @@
 			onRecordSeries={handleRecordSeries}
 			onCancelRecording={handleCancelRecording}
 			onConfirmOptions={handleConfirmOptions}
-			{onToggleMultiView}
+			onToggleMultiView={isDrmChannel ? undefined : onToggleMultiView}
 			onPopout={allowPopout ? (onPopout ?? handlePopout) : undefined}
 			{onClose}
 		/>
@@ -1630,7 +1685,7 @@
 			onSelectCaptionTrack={selectCaptionTrack}
 			onPlaybackRateChange={handlePlaybackRateChange}
 			onAspectRatioChange={handleAspectRatioChange}
-			onQualityChange={handleQualityChange}
+			onQualityChange={isDrmChannel ? undefined : handleQualityChange}
 			syncPlayActive={Boolean(syncPlayRoom)}
 			syncPlayParticipantsCount={syncPlayRoom?.participants?.length ?? 0}
 			onToggleSyncPlay={() => (showSyncPlayModal = !showSyncPlayModal)}

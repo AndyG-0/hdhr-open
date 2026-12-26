@@ -115,7 +115,7 @@
 			if (videoElement && !destroyed) {
 				isVideoLoading = true;
 				mpegtsPlayer.teardownPlayer();
-				mpegtsPlayer.createPlayerAt(videoElement, targetUrl);
+				if (targetUrl) mpegtsPlayer.createPlayerAt(videoElement, targetUrl);
 			}
 		}
 	});
@@ -151,7 +151,7 @@
 			<div class="tile-error-overlay">
 				<div class="error-header">
 					<span class="error-icon">⚠️</span>
-					<span class="error-title">{slot.error ? 'Tuner Unavailable' : 'Playback Error'}</span>
+					<span class="error-title">{slot.error ? (slot.channel.is_drm ? 'DRM Channel' : 'Tuner Unavailable') : 'Playback Error'}</span>
 				</div>
 				<p class="error-text">{slot.error || errorMessage}</p>
 				{#if errorDetail && !slot.error}

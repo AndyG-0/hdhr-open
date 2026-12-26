@@ -186,6 +186,30 @@ describe('/player route', () => {
 		expect(stopWatch).not.toHaveBeenCalled();
 	});
 
+	it('does not start a backend watch session for a DRM channel', async () => {
+		pageState.url = new URL('http://localhost/player?channel=5.1');
+		getHDHomeRunChannels.mockResolvedValue({
+			channels: [
+				{
+					channel_number: '5.1',
+					name: 'NBC',
+					playback_url: '/auto/v5.1',
+					is_hd: true,
+					is_drm: true,
+					stream_url: '',
+					now: null,
+					next: null,
+				},
+			],
+			guide_available: true,
+		});
+
+		render(PopoutPlayerPage);
+
+		expect(await screen.findByRole('dialog', { name: /5.1 NBC/i })).toBeInTheDocument();
+		expect(startWatch).not.toHaveBeenCalled();
+	});
+
 	it('loads recording media when ?recording=rec-99 is provided', async () => {
 		pageState.url = new URL('http://localhost/player?recording=rec-99');
 		listRecordings.mockResolvedValue([

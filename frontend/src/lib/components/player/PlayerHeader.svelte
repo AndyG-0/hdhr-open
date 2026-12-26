@@ -23,6 +23,8 @@
 		effectiveAiring?: HDHomeRunGuideEntry | null;
 		officialDvrActive?: boolean;
 		airplayAvailable?: boolean;
+		/** False for DRM channels: a Cast receiver gets backend HLS, which can't carry them. */
+		castAvailable?: boolean;
 		syncPlayActive?: boolean;
 		syncPlayParticipantsCount?: number;
 		showRecordMenu?: boolean;
@@ -53,6 +55,7 @@
 		effectiveAiring = null,
 		officialDvrActive = false,
 		airplayAvailable = false,
+		castAvailable = true,
 		syncPlayActive = false,
 		syncPlayParticipantsCount = 0,
 		showRecordMenu = $bindable(false),
@@ -131,7 +134,7 @@
 			</button>
 		{/if}
 
-		{#if channelNumber || title}
+		{#if castAvailable && (channelNumber || title)}
 			<CastButton
 				title={title}
 				subtitle={subtitle ?? undefined}
