@@ -320,7 +320,9 @@ fun PlayerScreen(
                         availableAudioTracks = availableAudioTracks,
                         currentAudioTrack = currentAudioTrack,
                         isSwitchingAudioTrack = isSwitchingAudioTrack,
-                        showQualityPicker = playbackMode != null && playbackMode != PlaybackMode.Direct,
+                        // Direct and DRM streams come straight from the tuner at one
+                        // quality; only server HLS sessions can switch presets.
+                        showQualityPicker = playbackMode == PlaybackMode.ServerTranscodedHls,
                         quality = quality,
                         isSwitchingQuality = isSwitchingQuality,
                         commercialSegments = commercialSegments,
