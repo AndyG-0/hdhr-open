@@ -227,22 +227,26 @@
 			start?: number | null;
 		} | null = null;
 
-		try {
-			// A manually-saved low-bandwidth preference is known synchronously,
-			// before the player even mounts - passing it along lets the backend
-			// source this channel straight from the tuner's own hardware
-			// transcoder when it's EXTEND-capable (see app.dvr.builtin.watch),
-			// instead of always starting a full-res raw capture only to
-			// immediately re-encode it down for this one viewer. Auto mode
-			// always starts at 'high' here - its downgrades only react to a
-			// stall after playback has already begun, by which point the
-			// capture already exists and is shared, so there's nothing to
-			// preemptively offload.
-			const preference = getQualityPreference();
-			const quality = preference === 'auto' || preference === 'high' ? null : preference;
-			watchRecording = await api.startWatch(channel.channel_number, quality);
-		} catch {
-			// Fall back to plain live stream
+		// DRM channels are decrypted in the browser's CDM: a backend capture
+		// would only hold a tuner recording bytes the server can't decrypt.
+		if (!channel.is_drm) {
+			try {
+				// A manually-saved low-bandwidth preference is known synchronously,
+				// before the player even mounts - passing it along lets the backend
+				// source this channel straight from the tuner's own hardware
+				// transcoder when it's EXTEND-capable (see app.dvr.builtin.watch),
+				// instead of always starting a full-res raw capture only to
+				// immediately re-encode it down for this one viewer. Auto mode
+				// always starts at 'high' here - its downgrades only react to a
+				// stall after playback has already begun, by which point the
+				// capture already exists and is shared, so there's nothing to
+				// preemptively offload.
+				const preference = getQualityPreference();
+				const quality = preference === 'auto' || preference === 'high' ? null : preference;
+				watchRecording = await api.startWatch(channel.channel_number, quality);
+			} catch {
+				// Fall back to plain live stream
+			}
 		}
 
 		if (watchRecording?.recording_id && watchRecording.session_id) {

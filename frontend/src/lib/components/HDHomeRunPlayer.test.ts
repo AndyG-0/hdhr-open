@@ -185,6 +185,27 @@ describe('HDHomeRunPlayer', () => {
 		localStorage.removeItem('hdhr_resume_positions');
 	});
 
+	it('shows a clear error for a DRM channel without a descriptor instead of trying mpegts.js', async () => {
+		render(HDHomeRunPlayer, {
+			props: {
+				...props,
+				channel: {
+					channel_number: '7.1',
+					name: 'DRM-OTA',
+					is_hd: true,
+					is_drm: true,
+					stream_url: 'http://hdhr.local:5004/auto/v7.1',
+					playback_url: null,
+					now: null,
+					next: null,
+				},
+			},
+		});
+
+		expect(await screen.findByText('Cannot play this DRM-protected channel')).toBeInTheDocument();
+		expect(createPlayer).not.toHaveBeenCalled();
+	});
+
 	it("shows the backend's failure detail on a network error", async () => {
 		// mpegts.js discards the response body, so the component re-requests
 		// the stream to read the 502's detail — the only place the real
@@ -2152,6 +2173,34 @@ describe('HDHomeRunPlayer', () => {
 				},
 			});
 			expect(screen.queryByRole('button', { name: 'Cast' })).not.toBeInTheDocument();
+		});
+
+		it('hides Cast for a DRM channel even with a receiver available', async () => {
+			const fake = makeFakeCastGlobals('not_connected');
+			vi.stubGlobal('cast', fake.cast);
+			vi.stubGlobal('chrome', fake.chrome);
+
+			render(HDHomeRunPlayer, {
+				props: {
+					...props,
+					onToggleMultiView: vi.fn(),
+					channel: {
+						channel_number: '7.1',
+						name: 'DRM-OTA',
+						is_hd: true,
+						is_drm: true,
+						stream_url: '',
+						playback_url: null,
+						now: null,
+						next: null,
+					},
+				},
+			});
+
+			expect(await screen.findByText('Cannot play this DRM-protected channel')).toBeInTheDocument();
+			expect(screen.queryByRole('button', { name: 'Cast' })).not.toBeInTheDocument();
+			expect(screen.queryByRole('button', { name: 'Multi-View' })).not.toBeInTheDocument();
+			expect(createChannelHlsSessionForCast).not.toHaveBeenCalled();
 		});
 
 		it('loads the for_cast HLS playlist onto the receiver once a device is available', async () => {
