@@ -151,9 +151,10 @@ def test_stream_channel_software_preset_failure_does_not_invoke_probe(client, tm
 
 
 class _FakeRawResponse:
-    def __init__(self, status_code: int, chunks: list[bytes]) -> None:
+    def __init__(self, status_code: int, chunks: list[bytes], headers: dict[str, str] | None = None) -> None:
         self.status_code = status_code
         self._chunks = chunks
+        self.headers = httpx.Headers(headers or {})
         self.aclose = AsyncMock()
 
     async def aiter_bytes(self, chunk_size: int):
@@ -201,6 +202,53 @@ def test_stream_channel_direct_returns_502_when_tuner_rejects(client, tmp_db, mo
 
     assert response.status_code == 502
     assert "Tuner rejected" in response.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    ("hdhomerun_error", "expected"),
+    [
+        ("811 Content Protection Required", "encrypted by the broadcaster"),
+        ("807 No Video Data", "receiving no video"),
+        ("805 All Tuners In Use", "currently in use"),
+        (None, "currently in use"),
+    ],
+)
+def test_stream_channel_direct_explains_tuner_503_from_its_error_header(
+    client, tmp_db, monkeypatch, hdhomerun_error, expected
+):
+    _configure_tuner("software")
+    headers = {"X-HDHomeRun-Error": hdhomerun_error} if hdhomerun_error else None
+    _patch_raw_client(monkeypatch, _FakeRawResponse(503, [], headers))
+
+    response = client.get("/api/streaming/stream/4.1?direct=true")
+
+    assert response.status_code == 502
+    assert expected in response.json()["detail"]
+
+
+@pytest.mark.parametrize("path", ["/api/streaming/stream/105.1", "/api/streaming/stream/105.1?direct=true"])
+def test_stream_channel_refuses_drm_channel_before_touching_the_tuner(client, tmp_db, monkeypatch, path):
+    _configure_tuner("software")
+    db.upsert_channel("drm1", "105.1", "DRM-NG", True, is_drm=True)
+    _patch_raw_client(monkeypatch, AssertionError("tuner must not be contacted for a DRM channel"))
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", AsyncMock(side_effect=AssertionError("no ffmpeg")))
+
+    response = client.get(path)
+
+    assert response.status_code == 409
+    assert "HDHomeRun app" in response.json()["detail"]
+
+
+def test_stream_channel_hls_refuses_drm_channel(client, tmp_db, monkeypatch):
+    _configure_tuner("software")
+    db.upsert_channel("drm1", "105.1", "DRM-NG", True, is_drm=True)
+    start = AsyncMock(side_effect=AssertionError("no capture for a DRM channel"))
+    monkeypatch.setattr(watch, "start_fallback_capture", start)
+
+    response = client.post("/api/streaming/hls/105.1")
+
+    assert response.status_code == 409
+    assert "encrypted by the broadcaster" in response.json()["detail"]
 
 
 def test_stream_channel_direct_returns_502_when_tuner_unreachable(client, tmp_db, monkeypatch):

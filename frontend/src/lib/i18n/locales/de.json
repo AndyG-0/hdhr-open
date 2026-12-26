@@ -632,7 +632,7 @@
 		"channel_save_error": "Kanalzuordnung konnte nicht gespeichert werden.",
 		"drm_badge": "Eingeschränkt",
 		"hidden_from_guide_label": "Im Programmführer ausgeblendet",
-		"drm_auto_hidden_hint": "Automatisch ausgeblendet – der Sender hat Nutzungsbeschränkungen festgelegt, daher kann dieser Kanal über diesen Tuner in der Regel nicht wiedergegeben werden.",
+		"drm_auto_hidden_hint": "Automatisch ausgeblendet – der Sender verschlüsselt diesen Kanal (ATSC 3.0 DRM), daher kann er hier nicht abgespielt werden. Er lässt sich derzeit nur in der HDHomeRun-App von SiliconDust auf einem unterstützten Gerät ansehen.",
 		"drm_manual_override_hint": "Nutzungsbeschränkungen des Senders gelten – manuell sichtbar gehalten, die Wiedergabe kann daher trotzdem fehlschlagen.",
 		"drm_manually_hidden_hint": "Manuell im Programmführer ausgeblendet.",
 		"guide_priority_heading": "Standard-Priorität der Programmquellen",

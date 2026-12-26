@@ -29,6 +29,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 
 from app import hls_streaming, hwaccel, transcoding
+from app.api._drm_guard import ensure_channel_not_drm, tuner_error_detail
 from app.api._hdhomerun_settings import get_hdhomerun_settings
 from app.api.dvr_streaming import _LIVE_CAPTURE_READY_TIMEOUT_SECONDS, _wait_for_live_capture_data
 from app.async_utils import drain_stderr_tail, run_in_background, terminate_process
@@ -106,10 +107,7 @@ async def _proxy_raw_stream(raw_url: str, channel_number: str, request: Request)
     if resp.status_code >= 400:
         await resp.aclose()
         await client.aclose()
-        if resp.status_code == 503:
-            detail = "All hardware tuners on the HDHomeRun device are currently in use by other streams or recordings."
-        else:
-            detail = f"Tuner rejected stream request (HTTP {resp.status_code})"
+        detail = tuner_error_detail(resp.status_code, resp.headers.get("X-HDHomeRun-Error"))
         record_stream_failure(cache_key, 502, detail)
         raise HTTPException(status_code=502, detail=detail)
 
@@ -230,6 +228,7 @@ async def stream_channel(
     settings = await get_hdhomerun_settings()
     if not hdhomerun_client.is_tuner_configured(settings):
         raise HTTPException(status_code=404, detail="Tuner not configured")
+    await ensure_channel_not_drm(channel_number)
 
     # channel_number is never taken from a client-supplied URL — only used
     # to build the tuner's own stream URL server-side, from settings the
@@ -450,6 +449,7 @@ async def stream_channel_hls(
     settings = await get_hdhomerun_settings()
     if not hdhomerun_client.is_tuner_configured(settings):
         raise HTTPException(status_code=404, detail="Tuner not configured")
+    await ensure_channel_not_drm(channel_number)
 
     active_capture, recording_id, viewer_token = await _attach_or_start_fallback_capture(channel_number, settings)
 

@@ -632,7 +632,7 @@
 		"channel_save_error": "No se pudo guardar el mapeo del canal.",
 		"drm_badge": "Restringido",
 		"hidden_from_guide_label": "Oculto de la guía",
-		"drm_auto_hidden_hint": "Oculto automáticamente: la emisora ​​ha aplicado restricciones de uso, por lo que este canal normalmente no se puede reproducir con este receptor.",
+		"drm_auto_hidden_hint": "Oculto automáticamente: la emisora cifra este canal (DRM de ATSC 3.0), así que no se puede reproducir aquí. Por ahora solo se puede ver en la app HDHomeRun de SiliconDust en un dispositivo compatible.",
 		"drm_manual_override_hint": "Se aplican restricciones de uso de la emisora: se mantuvo visible manualmente, por lo que la reproducción puede fallar igualmente.",
 		"drm_manually_hidden_hint": "Oculto manualmente de la guía.",
 		"guide_priority_heading": "Prioridad de fuentes de guía predeterminada",
