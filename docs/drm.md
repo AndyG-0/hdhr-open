@@ -1,0 +1,75 @@
+# Client-side DRM playback (OTA)
+
+Some over-the-air broadcasts are DRM-protected. The HDHomeRun tuner does not
+decrypt them: it hands an encrypted stream to the client, which must acquire a
+license and decrypt inside its own platform CDM. Server-side ffmpeg
+transcoding, HLS packaging, and DVR capture have no CDM and can only produce
+undecryptable bytes, so DRM-aware clients bypass the backend's media pipeline
+for these channels.
+
+Instead, clients detect `is_drm` on the lineup and use the platform DRM stack
+directly:
+
+| Client | DRM stack | Schemes | Player |
+| --- | --- | --- | --- |
+| Android | MediaDrm via Media3 ExoPlayer | Widevine, PlayReady, ClearKey | `MediaItem.DrmConfiguration` (DASH / HLS) |
+
+On Android, a DRM channel plays in `PlaybackMode.DrmDirect`: quality and
+audio-track switching (which need a server HLS session) are disabled, and
+casting a DRM channel is refused because the Cast receiver has no license
+configuration.
+
+## Lineup DRM descriptor
+
+`GET /api/tuner/lineup` and `GET /api/guide/channels` pass through an optional
+`drm` object on each channel when the tuner's `lineup.json` advertises it. All
+fields are optional; older firmware decodes to no `drm` key and existing clear
+channels are unaffected.
+
+```json
+{
+  "channel_number": "7.1",
+  "is_drm": true,
+  "drm": {
+    "scheme": "widevine",
+    "license_url": "https://...",
+    "manifest_url": "http://.../manifest.mpd",
+    "init_data": "<base64 PSSH>",
+    "key_system": "com.widevine.alpha",
+    "certificate": "<base64 DER FairPlay app cert>",
+    "certificate_url": "https://.../cert.cer",
+    "headers": { "X-Region": "US" }
+  }
+}
+```
+
+- `scheme` — `widevine`, `playready`, `fairplay`, or `clearkey`.
+- `license_url` — license server URL (not required for ClearKey test streams).
+- `manifest_url` — client-reachable DASH (`.mpd`) or fMP4 HLS (`.m3u8`) URL.
+  Required: platform CDMs only decrypt CENC/CBCS from ISO BMFF segments, not
+  from the tuner's raw MPEG-TS stream, so a DRM channel without a manifest is
+  reported as unplayable rather than falling back to `?direct=true`.
+- `certificate` / `certificate_url` — FairPlay Streaming application certificate
+  used to generate the SPC; required for iOS/tvOS FairPlay playback.
+- `headers` — extra headers for manifest, certificate, and license requests.
+  The backend bearer token is only sent to the backend's own origin, never
+  leaked to the tuner or an external license/CDN URL.
+
+The descriptor keys are matched case-insensitively (`DRMScheme` / `DrmScheme` /
+`drm_scheme`, etc.) because firmware field casing isn't guaranteed.
+
+## Guide visibility and limitations
+
+DRM channels are still auto-hidden from the guide by `upsert_channel()` unless
+the user explicitly unhides them in channel settings (`hidden_is_manual = 1`).
+That keeps the guide clean for clients whose browser/device lacks the required
+CDM.
+
+- The descriptor fields are what newer firmware is expected to advertise;
+  tuners that report `DRM: 1` without a descriptor show a "no DRM details"
+  error instead of attempting playback.
+- FairPlay is not available on Android; such channels are reported as
+  unsupported.
+- Because the server cannot decrypt DRM, server-side features (transcoding,
+  HLS packaging, built-in DVR recording, thumbnails, captions) do not apply to
+  DRM channels.

@@ -90,6 +90,7 @@ fun PlaybackInfoDialog(
 private fun playbackModeLabel(mode: PlaybackMode?, transcodeInfo: HDHomeRunTranscodeInfo?): String {
     return when (mode) {
         PlaybackMode.Direct -> "Direct (client-side)"
+        PlaybackMode.DrmDirect -> "Direct, decrypted on device (DRM)"
         PlaybackMode.ServerTranscodedHls -> {
             val presetLabel = transcodeInfo?.presetLabel
             if (presetLabel != null) {

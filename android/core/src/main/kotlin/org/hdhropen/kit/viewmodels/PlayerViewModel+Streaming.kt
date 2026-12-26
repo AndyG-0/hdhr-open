@@ -76,6 +76,46 @@ fun PlayerViewModel.playChannel(channel: HDHomeRunChannel, airing: HDHomeRunGuid
         // MPEG-2/MPEG-TS stream, which ExoPlayer can.
         val artworkUrl = airing?.imageUrl ?: channel.now?.imageUrl
 
+        // Broadcaster-DRM channels never enter the backend's ffmpeg/HLS
+        // pipeline (it has no CDM and cannot decrypt protected tuner bytes).
+        // Play the encrypted stream directly with ExoPlayer's MediaItem
+        // DrmConfiguration so decryption happens inside this device's CDM.
+        if (channel.isDRM) {
+            // A Cast receiver is fed backend HLS / plain URLs and has no
+            // license configuration from us, so DRM can't be handed off.
+            if (playerEngine.isCasting.value) {
+                playerEngine.setFailed(
+                    "DRM channel unavailable",
+                    "DRM-protected channels can't be cast. Stop casting to watch on this device."
+                )
+                return@launch
+            }
+            when (val decision = DrmPlaybackResolver.resolve(channel)) {
+                is DrmPlaybackDecision.Play -> {
+                    _isWatchSession.value = false
+                    _activeRecording.value = null
+                    _activeHLSSessionId.value = null
+                    _playbackMode.value = PlaybackMode.DrmDirect
+                    // Only attach the backend bearer token when fetching from
+                    // this backend; never leak it to an external license/CDN host.
+                    val authHeaders = if (isSameOrigin(decision.streamUrl, baseURL)) hlsAuthHeaders() else emptyMap()
+                    playerEngine.loadMedia(
+                        url = decision.streamUrl,
+                        isLive = true,
+                        isSeekable = false,
+                        headers = authHeaders + decision.config.headers,
+                        title = mediaTitle,
+                        artworkUrl = artworkUrl,
+                        drm = decision.config
+                    )
+                }
+                is DrmPlaybackDecision.Unsupported -> {
+                    playerEngine.setFailed("DRM channel unavailable", decision.reason)
+                }
+            }
+            return@launch
+        }
+
         if (playbackPreferences.directPlayEnabled.value) {
             val directURL = StreamURLBuilder.liveStreamURL(baseURL, channel.channelNumber, direct = true)
             _isWatchSession.value = false
@@ -251,6 +291,8 @@ fun PlayerViewModel.selectAudioTrack(track: HDHomeRunRecordingAudioInfo) {
     // requires starting a new HLS session with the new audio index
     // and resuming playback at the current position.
     if (_isSwitchingAudioTrack.value || track.index == playerEngine.currentAudioTrack.value?.index) return
+    // DRM playback never has a backend HLS session to re-package audio into.
+    if (_playbackMode.value == PlaybackMode.DrmDirect) return
 
     viewModelScope.launch {
         _isSwitchingAudioTrack.value = true
@@ -334,6 +376,9 @@ fun PlayerViewModel.selectAudioTrack(track: HDHomeRunRecordingAudioInfo) {
 @UnstableApi
 internal fun PlayerViewModel.switchToQuality(backendValue: String?) {
     if (_isSwitchingQuality.value) return
+    // DRM channels are decrypted on-device; the server can't transcode them
+    // to another quality, so never start a backend HLS session for one.
+    if (_playbackMode.value == PlaybackMode.DrmDirect) return
     viewModelScope.launch {
         _isSwitchingQuality.value = true
         try {
@@ -405,6 +450,24 @@ internal fun PlayerViewModel.switchToQuality(backendValue: String?) {
             _isSwitchingQuality.value = false
         }
     }
+}
+
+/** True when [url] shares scheme, host and port with [baseUrl] - a plain
+ * prefix check would also match e.g. `http://backend.evil.example`. */
+internal fun isSameOrigin(url: String, baseUrl: String): Boolean = try {
+    val a = java.net.URI(url)
+    val b = java.net.URI(baseUrl)
+    a.scheme.equals(b.scheme, ignoreCase = true) &&
+        a.host.equals(b.host, ignoreCase = true) &&
+        effectivePort(a) == effectivePort(b)
+} catch (e: Exception) {
+    false
+}
+
+private fun effectivePort(uri: java.net.URI): Int = when {
+    uri.port != -1 -> uri.port
+    uri.scheme.equals("https", ignoreCase = true) -> 443
+    else -> 80
 }
 
 @UnstableApi

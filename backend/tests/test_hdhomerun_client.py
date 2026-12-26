@@ -109,6 +109,140 @@ async def test_fetch_lineup_maps_channels():
     assert channels[1]["is_drm"] is True
     assert channels[1]["affiliate"] is None
     assert channels[1]["is_hd"] is False
+    assert "drm" not in channels[0]
+    assert "drm" not in channels[1]
+
+
+@respx.mock
+async def test_fetch_lineup_exposes_client_side_drm_descriptor():
+    lineup = [
+        {
+            "GuideNumber": "7.1",
+            "GuideName": "DRM-OTA",
+            "DRM": 1,
+            "Tags": "drm",
+            "URL": "http://hdhr.local:5004/auto/v7.1",
+            "DRMScheme": "Widevine",
+            "LicenseURL": "https://drm.example.com/widevine/license",
+            "ManifestURL": "http://hdhr.local:5004/auto/v7.1/dash.mpd",
+            "InitData": "AAAAW3Bzc2gAAAAA7e+LqXnWSs6jyCfc1R0h7QAAAEs=",
+            "DrmHeaders": {"X-Country": "US"},
+        },
+        {
+            "GuideNumber": "7.2",
+            "GuideName": "FPS-OTA",
+            "DRM": 1,
+            "URL": "http://hdhr.local:5004/auto/v7.2",
+            "DrmScheme": "FairPlay",
+            "LicenseURL": "https://drm.example.com/fps/license",
+            "ManifestURL": "http://hdhr.local:5004/auto/v7.2/playlist.m3u8",
+            "CertificateURL": "https://drm.example.com/fps/cert.cer",
+        },
+    ]
+    respx.get("http://hdhr.local:80/lineup.json").mock(return_value=httpx.Response(200, json=lineup))
+
+    channels = await hdhomerun_client.fetch_lineup(TUNER_SETTINGS)
+
+    assert channels[0]["drm"] == {
+        "scheme": "widevine",
+        "license_url": "https://drm.example.com/widevine/license",
+        "manifest_url": "http://hdhr.local:5004/auto/v7.1/dash.mpd",
+        "init_data": "AAAAW3Bzc2gAAAAA7e+LqXnWSs6jyCfc1R0h7QAAAEs=",
+        "key_system": None,
+        "certificate": None,
+        "certificate_url": None,
+        "headers": {"X-Country": "US"},
+    }
+    assert channels[1]["drm"] == {
+        "scheme": "fairplay",
+        "license_url": "https://drm.example.com/fps/license",
+        "manifest_url": "http://hdhr.local:5004/auto/v7.2/playlist.m3u8",
+        "init_data": None,
+        "key_system": None,
+        "certificate": None,
+        "certificate_url": "https://drm.example.com/fps/cert.cer",
+    }
+
+
+@respx.mock
+async def test_fetch_lineup_reads_dashstream_url_only_for_drm_channels():
+    # Shape of firmware 20261223+ lineup.json: DRM channels drop `URL` and
+    # carry a top-level `DashStreamURL`; clear ATSC 3.0 channels carry both.
+    lineup = [
+        {
+            "GuideNumber": "105.1",
+            "GuideName": "DRM-NG",
+            "VideoCodec": "HEVC",
+            "DRM": 1,
+            "DashStreamURL": "http://hdhr.local:5004/auto/v105.1?format=dashstream",
+        },
+        {
+            "GuideNumber": "128.1",
+            "GuideName": "CLEAR-NG",
+            "VideoCodec": "HEVC",
+            "HD": 1,
+            "URL": "http://hdhr.local:5004/auto/v128.1",
+            "DashStreamURL": "http://hdhr.local:5004/auto/v128.1?format=dashstream",
+        },
+    ]
+    respx.get("http://hdhr.local:80/lineup.json").mock(return_value=httpx.Response(200, json=lineup))
+
+    channels = await hdhomerun_client.fetch_lineup(TUNER_SETTINGS)
+
+    assert channels[0]["is_drm"] is True
+    assert channels[0]["stream_url"] == ""
+    assert channels[0]["drm"] == {
+        "scheme": None,
+        "license_url": None,
+        "manifest_url": "http://hdhr.local:5004/auto/v105.1?format=dashstream",
+        "init_data": None,
+        "key_system": None,
+        "certificate": None,
+        "certificate_url": None,
+    }
+    assert channels[1]["is_drm"] is False
+    assert "drm" not in channels[1]
+
+
+@respx.mock
+async def test_fetch_lineup_exposes_nested_drm_descriptor():
+    lineup = [
+        {
+            "GuideNumber": "9.1",
+            "GuideName": "Nested-DRM",
+            "DRM": 1,
+            "URL": "http://hdhr.local:5004/auto/v9.1",
+            "drm": {
+                "scheme": "widevine",
+                "license_url": "https://drm.example.com/license",
+                "manifest_url": "http://hdhr.local:5004/auto/v9.1/manifest.mpd",
+                "headers": {"X-Region": "US"},
+            },
+        },
+    ]
+    respx.get("http://hdhr.local:80/lineup.json").mock(return_value=httpx.Response(200, json=lineup))
+
+    channels = await hdhomerun_client.fetch_lineup(TUNER_SETTINGS)
+
+    assert channels[0]["is_drm"] is True
+    assert channels[0]["drm"]["scheme"] == "widevine"
+    assert channels[0]["drm"]["license_url"] == "https://drm.example.com/license"
+    assert channels[0]["drm"]["manifest_url"] == "http://hdhr.local:5004/auto/v9.1/manifest.mpd"
+    assert channels[0]["drm"]["headers"] == {"X-Region": "US"}
+
+
+@respx.mock
+async def test_fetch_lineup_ignores_partial_or_unknown_drm_fields():
+    lineup = [
+        {"GuideNumber": "7.1", "GuideName": "Bare DRM", "DRM": 1, "URL": "http://hdhr.local:5004/auto/v7.1"},
+        {"GuideNumber": "7.2", "GuideName": "Unknown scheme", "DRM": 1, "DRMScheme": "mystery"},
+    ]
+    respx.get("http://hdhr.local:80/lineup.json").mock(return_value=httpx.Response(200, json=lineup))
+
+    channels = await hdhomerun_client.fetch_lineup(TUNER_SETTINGS)
+
+    assert "drm" not in channels[0]
+    assert "drm" not in channels[1]
 
 
 @respx.mock
