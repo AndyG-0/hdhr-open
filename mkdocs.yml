@@ -55,6 +55,7 @@ nav:
   - Configuration: configuration.md
   - Usage Guide: usage.md
   - DVR Guide: dvr.md
+  - Client-side DRM: drm.md
   - Hardware Acceleration: hardware-acceleration.md
   - Updating & Uninstalling: updating.md
   - Native Apps: native-apps.md

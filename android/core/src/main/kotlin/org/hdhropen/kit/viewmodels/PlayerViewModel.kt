@@ -23,7 +23,9 @@ import kotlin.math.abs
  * media URLs to it). */
 enum class PlaybackMode {
     Direct,
-    ServerTranscodedHls
+    ServerTranscodedHls,
+    /** Encrypted tuner stream decrypted on-device by Android's MediaDrm CDM. */
+    DrmDirect
 }
 
 // AutoTier and its ladder helpers live in PlayerViewModel+AutoQuality.kt,
@@ -329,7 +331,8 @@ class PlayerViewModel(
 
     /** User-facing quality picker entry point - parity with selectAudioTrack(). */
     fun selectQuality(preference: QualityPreference) {
-        if (_playbackMode.value == PlaybackMode.Direct || preference == _quality.value) return
+        val mode = _playbackMode.value
+        if (mode == PlaybackMode.Direct || mode == PlaybackMode.DrmDirect || preference == _quality.value) return
         _quality.value = preference
         if (preference == QualityPreference.AUTO) {
             autoEffectiveTier = AutoTier.HIGH

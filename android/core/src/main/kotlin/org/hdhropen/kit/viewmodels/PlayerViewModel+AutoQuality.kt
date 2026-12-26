@@ -121,7 +121,8 @@ private fun PlayerViewModel.isBufferDraining(): Boolean {
 
 @UnstableApi
 internal fun PlayerViewModel.startAutoQualityPolling() {
-    if (_playbackMode.value == PlaybackMode.Direct) return
+    // Neither direct play nor on-device DRM has a server HLS session to retune.
+    if (_playbackMode.value == PlaybackMode.Direct || _playbackMode.value == PlaybackMode.DrmDirect) return
     if (autoQualityPollJob?.isActive == true) return
     resetAutoQualitySamples()
     autoQualityPollJob = viewModelScope.launch {

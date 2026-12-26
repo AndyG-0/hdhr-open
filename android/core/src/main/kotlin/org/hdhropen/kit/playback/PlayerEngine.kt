@@ -10,6 +10,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.datasource.DefaultDataSource
@@ -26,6 +27,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.util.UUID
 import org.hdhropen.kit.models.CommercialSegment
 import org.hdhropen.kit.models.HDHomeRunRecordingAudioInfo
 import org.hdhropen.kit.models.HDHomeRunRecordingVideoInfo
@@ -267,7 +269,12 @@ class PlayerEngine(
         }
     }
 
-    private fun buildMediaItem(url: String, title: String?, artworkUrl: String?): MediaItem {
+    private fun buildMediaItem(
+        url: String,
+        title: String?,
+        artworkUrl: String?,
+        drm: DrmPlaybackConfig? = null
+    ): MediaItem {
         val mediaMetadata = MediaMetadata.Builder().apply {
             title?.let { setTitle(it) }
             artworkUrl?.let { setArtworkUri(Uri.parse(it)) }
@@ -275,6 +282,16 @@ class PlayerEngine(
         return MediaItem.Builder()
             .setUri(Uri.parse(url))
             .setMediaMetadata(mediaMetadata)
+            .apply {
+                val uuid = drm?.uuid
+                if (drm != null && uuid != null) {
+                    val drmConfig = MediaItem.DrmConfiguration.Builder(UUID.fromString(uuid)).apply {
+                        drm.licenseUrl?.let { setLicenseUri(it) }
+                        if (drm.headers.isNotEmpty()) setLicenseRequestHeaders(drm.headers)
+                    }.build()
+                    setDrmConfiguration(drmConfig)
+                }
+            }
             .build()
     }
 
@@ -287,7 +304,8 @@ class PlayerEngine(
         initialTimeOffset: Double = 0.0,
         headers: Map<String, String> = emptyMap(),
         title: String? = null,
-        artworkUrl: String? = null
+        artworkUrl: String? = null,
+        drm: DrmPlaybackConfig? = null
     ) {
         reset()
         _isLive.value = isLive
@@ -327,7 +345,7 @@ class PlayerEngine(
         }
 
         val player = exoPlayer ?: return
-        val mediaItem = buildMediaItem(url, title, artworkUrl)
+        val mediaItem = buildMediaItem(url, title, artworkUrl, drm)
 
         // ExoPlayer issues playlist/segment requests through its own HTTP
         // stack, which never goes through APIClient - headers must be
@@ -338,13 +356,12 @@ class PlayerEngine(
         }
         val dataSourceFactory = DefaultDataSource.Factory(context ?: return, httpDataSourceFactory)
 
-        if (url.contains(".m3u8")) {
-            val mediaSource = HlsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
-            player.setMediaSource(mediaSource)
-        } else {
-            val mediaSource = ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
-            player.setMediaSource(mediaSource)
+        val mediaSource = when {
+            url.contains(".mpd", ignoreCase = true) -> DashMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+            url.contains(".m3u8", ignoreCase = true) -> HlsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+            else -> ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
         }
+        player.setMediaSource(mediaSource)
 
         if (initialStart != null && initialStart > 0) {
             player.seekTo((initialStart * 1000).toLong())
