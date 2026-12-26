@@ -103,7 +103,7 @@ def _first_present(entry: dict[str, Any], *keys: str) -> Any:
 _DRM_SCHEMES = frozenset({"widevine", "playready", "fairplay", "clearkey"})
 
 
-def _drm_dict(entry: dict[str, Any]) -> dict[str, Any] | None:
+def _drm_dict(entry: dict[str, Any], is_drm: bool = False) -> dict[str, Any] | None:
     """Extract optional client-side DRM metadata advertised by newer firmware.
 
     The tuner never decrypts broadcaster DRM itself - it hands an encrypted
@@ -121,6 +121,12 @@ def _drm_dict(entry: dict[str, Any]) -> dict[str, Any] | None:
     scheme = _first_present(source, "DrmScheme", "DRMScheme", "drm_scheme", "DRMType", "drm_type", "scheme")
     license_url = _first_present(source, "LicenseURL", "LicenseUrl", "license_url", "DrmLicenseURL")
     manifest_url = _first_present(source, "ManifestURL", "ManifestUrl", "manifest_url", "DrmManifestURL")
+    if not manifest_url and is_drm:
+        # Firmware 20261223+ advertises a top-level `DashStreamURL`
+        # (`?format=dashstream`) on ATSC 3.0 channels. Clear ATSC 3.0
+        # channels carry it too, so it only counts as the DRM stream on a
+        # channel the tuner flags as DRM.
+        manifest_url = _first_present(entry, "DashStreamURL")
     init_data = _first_present(source, "InitData", "init_data", "PSSH", "pssh")
     key_system = _first_present(source, "KeySystem", "key_system")
     headers = _first_present(source, "DrmHeaders", "drm_headers", "headers")
@@ -149,15 +155,16 @@ def _drm_dict(entry: dict[str, Any]) -> dict[str, Any] | None:
 
 def _channel_dict(entry: dict[str, Any]) -> dict[str, Any]:
     tags = entry.get("Tags", "")
+    is_drm = bool(entry.get("DRM")) or "drm" in tags
     result = {
         "channel_number": entry.get("GuideNumber", ""),
         "name": entry.get("GuideName", ""),
         "is_hd": bool(entry.get("HD")) or "hd" in tags,
-        "is_drm": bool(entry.get("DRM")) or "drm" in tags,
+        "is_drm": is_drm,
         "stream_url": entry.get("URL", ""),
         "affiliate": entry.get("Affiliate"),
     }
-    drm = _drm_dict(entry)
+    drm = _drm_dict(entry, is_drm)
     if drm is not None:
         result["drm"] = drm
     return result
