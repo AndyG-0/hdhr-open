@@ -632,7 +632,7 @@
 		"channel_save_error": "Could not save channel mapping.",
 		"drm_badge": "Restricted",
 		"hidden_from_guide_label": "Hidden from guide",
-		"drm_auto_hidden_hint": "Automatically hidden — the broadcaster has applied usage restrictions, so this channel usually can't be played through this tuner.",
+		"drm_auto_hidden_hint": "Automatically hidden — the broadcaster encrypts this channel (ATSC 3.0 DRM), so it can't be played here. It can currently only be watched in SiliconDust's HDHomeRun app on a supported device.",
 		"drm_manual_override_hint": "Broadcaster usage restrictions apply — manually kept visible, so playback may still fail.",
 		"drm_manually_hidden_hint": "Manually hidden from the guide.",
 		"guide_priority_heading": "Default Guide Source Priority",

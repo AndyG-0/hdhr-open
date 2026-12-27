@@ -632,7 +632,7 @@
 		"channel_save_error": "Impossible d'enregistrer le mappage de la chaîne.",
 		"drm_badge": "Restreinte",
 		"hidden_from_guide_label": "Masquée du guide",
-		"drm_auto_hidden_hint": "Masquée automatiquement — le diffuseur a appliqué des restrictions d'utilisation, cette chaîne ne peut donc généralement pas être lue via ce tuner.",
+		"drm_auto_hidden_hint": "Masqué automatiquement — le diffuseur chiffre cette chaîne (DRM ATSC 3.0), elle ne peut donc pas être lue ici. Elle ne peut actuellement être regardée que dans l'application HDHomeRun de SiliconDust sur un appareil compatible.",
 		"drm_manual_override_hint": "Des restrictions d'utilisation du diffuseur s'appliquent — rendue visible manuellement, la lecture peut donc tout de même échouer.",
 		"drm_manually_hidden_hint": "Masquée manuellement du guide.",
 		"guide_priority_heading": "Priorité par défaut des sources de guide",

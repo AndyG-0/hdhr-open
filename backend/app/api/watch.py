@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, field_validator
 
+from app.api._drm_guard import ensure_channel_not_drm
 from app.api._hdhomerun_settings import get_hdhomerun_settings
 from app.auth import get_current_user, may_control
 from app.dvr.builtin import watch
@@ -36,6 +37,7 @@ async def start_watch(
     settings = await get_hdhomerun_settings()
     if not hdhomerun_client.is_tuner_configured(settings):
         raise HTTPException(status_code=404, detail="Tuner not configured")
+    await ensure_channel_not_drm(channel_number)
 
     client_ip = request.client.host if request.client else None
     user_id = user.get("id")

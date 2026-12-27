@@ -81,6 +81,16 @@ def watch_env(tmp_db, tmp_path, monkeypatch):
     return tmp_path
 
 
+def test_start_watch_refuses_drm_channel_without_starting_a_capture(client, watch_env):
+    db.upsert_channel("drm1", "105.1", "DRM-NG", True, is_drm=True)
+
+    response = client.post("/api/watch/105.1/start")
+
+    assert response.status_code == 409
+    assert "HDHomeRun app" in response.json()["detail"]
+    assert db.list_recordings() == []
+
+
 def test_start_watch_success(client, watch_env):
     response = client.post("/api/watch/4.1/start")
     assert response.status_code == 200

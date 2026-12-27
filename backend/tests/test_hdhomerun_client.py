@@ -112,6 +112,38 @@ async def test_fetch_lineup_maps_channels():
 
 
 @respx.mock
+async def test_fetch_lineup_flags_dashstream_firmware_drm_channels():
+    # Shape of firmware 20261223+ lineup.json: a DRM channel drops `URL`
+    # and carries only SiliconDust's `DashStreamURL`; clear ATSC 3.0
+    # channels carry `DashStreamURL` too, so it says nothing about DRM.
+    lineup = [
+        {
+            "GuideNumber": "105.1",
+            "GuideName": "DRM-NG",
+            "VideoCodec": "HEVC",
+            "DRM": 1,
+            "DashStreamURL": "http://hdhr.local:5004/auto/v105.1?format=dashstream",
+        },
+        {
+            "GuideNumber": "128.1",
+            "GuideName": "CLEAR-NG",
+            "VideoCodec": "HEVC",
+            "HD": 1,
+            "URL": "http://hdhr.local:5004/auto/v128.1",
+            "DashStreamURL": "http://hdhr.local:5004/auto/v128.1?format=dashstream",
+        },
+    ]
+    respx.get("http://hdhr.local:80/lineup.json").mock(return_value=httpx.Response(200, json=lineup))
+
+    channels = await hdhomerun_client.fetch_lineup(TUNER_SETTINGS)
+
+    assert channels[0]["is_drm"] is True
+    assert channels[0]["stream_url"] == ""
+    assert channels[1]["is_drm"] is False
+    assert channels[1]["stream_url"] == "http://hdhr.local:5004/auto/v128.1"
+
+
+@respx.mock
 async def test_fetch_tuner_status_maps_defensively_when_fields_missing():
     respx.get("http://hdhr.local:80/status.json").mock(return_value=httpx.Response(200, json=[{}]))
 
