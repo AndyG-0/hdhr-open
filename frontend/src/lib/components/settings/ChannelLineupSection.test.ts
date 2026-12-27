@@ -135,7 +135,7 @@ describe('ChannelLineupSection', () => {
 		expect(await screen.findByText('Restricted')).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				"Automatically hidden — the broadcaster has applied usage restrictions, so this channel usually can't be played through this tuner.",
+				"Automatically hidden — the broadcaster encrypts this channel (ATSC 3.0 DRM), so it can't be played here. It can currently only be watched in SiliconDust's HDHomeRun app on a supported device.",
 			),
 		).toBeInTheDocument();
 		expect(screen.getByRole('checkbox', { name: 'Hidden from guide' })).toBeChecked();
