@@ -6,8 +6,12 @@ HDHR Open ships on two channels:
 
 | Channel | What it is | Docker image tag | Barebones install |
 | --- | --- | --- | --- |
-| **Stable** (default) | Numbered releases (`vX.Y.Z`), listed on [GitHub Releases](https://github.com/AndyG-0/hdhr-open/releases) | `stable` (also `latest`), or a version such as `0.16.0` / `0.16` | `HDHROPEN_CHANNEL=stable` |
-| **Edge** | Every change merged to `main`, as soon as it lands — newer, but less tested | `edge`, or `edge-<commit>` to pin one build | `HDHROPEN_CHANNEL=edge` |
+| **Stable** (default) | Numbered releases (`vX.Y.Z`), listed on [GitHub Releases](https://github.com/AndyG-0/hdhr-open/releases) | `stable` (also `latest`), or a version such as `0.16.0` | `HDHROPEN_CHANNEL=stable` |
+| **Edge** | Every change merged to `main`, as soon as it lands — newer, but less tested | `edge`, or `sha-<first 12 characters of the commit>` to pin one build | `HDHROPEN_CHANNEL=edge` |
+
+A stable release is the same image that ran on edge, promoted (with a
+`vX.Y.Z-rc.N` pre-release and the `test` image tag in between), not a new
+build.
 
 Edge can include database changes that a stable release doesn't have yet,
 and the database can't be moved back to an older version. Switching from
