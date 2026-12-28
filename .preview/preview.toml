@@ -29,6 +29,14 @@ e2e_timeout_s = 600
 backend = ["HDHR_TUNER_HOST", "HDHR_DVR_HOST", "XMLTV_URL", "TMDB_API_KEY", "THESPORTSDB_API_KEY", "SD_USERNAME",
            "SD_PASSWORD", "AI_API_KEY", "AI_PROVIDER", "AI_MODEL", "PREVIEW_ADMIN_PIN"]
 
+# The edge copy on the server: the image .github/workflows/edge.yml pushes for each service compose.yaml builds
+# (without a tag), run at `:edge` with compose.yaml (the e2e service left out). fake-hdhomerun is built from the
+# backend's Dockerfile, so it is the same image. scripts/release.sh retags these images when it promotes.
+[edge]
+backend = "ghcr.io/andyg-0/hdhropen-backend"
+fake-hdhomerun = "ghcr.io/andyg-0/hdhropen-backend"
+frontend = "ghcr.io/andyg-0/hdhropen-frontend"
+
 [expose.frontend]
 port = 3000
 health_path = "/"
