@@ -1,11 +1,13 @@
-FROM node:22-alpine AS build
+# Base images are pinned by digest (the tag stays for readability); Dependabot's
+# `docker` ecosystem for /frontend proposes the new digest when the tag moves.
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM node:22-alpine
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000

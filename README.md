@@ -119,19 +119,15 @@ for the full picture.
 
 ## Releasing
 
-HDHR Open uses semantic versioning (`X.Y.Z` in `VERSION`, `backend/pyproject.toml`, and `frontend/package.json`; `vX.Y.Z` for git tags and GitHub releases). From an up-to-date `main` with a clean working tree:
+Releases are promoted, never rebuilt:
 
-```bash
-./scripts/release.sh patch   # or: minor / major
-git push origin main
-git push origin vX.Y.Z       # printed by the script — triggers release workflows
-```
+- **edge**: every push to `main` runs the unit tests, builds both images for linux/amd64 and linux/arm64, pushes them as `edge` and `sha-<12-char commit>`, and moves the git tag `edge` (`.github/workflows/edge.yml`).
+- **test**: the *Promote* workflow (`.github/workflows/promote.yml`, channel `test`) takes the commit tagged `edge`, makes a GitHub pre-release `vX.Y.Z-rc.N`, retags its images `test` and `X.Y.Z-rc.N`, and moves the git tag `test`.
+- **stable**: *Promote* with channel `stable` takes the commit tagged `test`, makes the GitHub release `vX.Y.Z`, retags its images `stable`, `X.Y.Z` and `latest`, and moves the git tag `stable`.
 
-The script bumps `VERSION`, `backend/pyproject.toml`, and `frontend/package.json` (regenerating `backend/uv.lock` and `frontend/package-lock.json`), then commits and tags the release locally (pass `--push` to push automatically).
+Run it from the Actions tab or with `gh workflow run promote.yml -f channel=stable`. Both call `scripts/release.sh` (`--dry-run` shows what it would do). The version bump comes from the labels of the PRs merged since the last release (`breaking` major, `feature`/`enhancement` minor, anything else patch) unless a `version` is given; `.github/release.yml` groups the generated release notes by the same labels.
 
-Pushing the tag triggers `.github/workflows/publish-images.yml` (GHCR images for `docker-compose.prod.yml`, tagged `X.Y.Z`, `X.Y`, `stable` and `latest`) and `.github/workflows/release.yml` (GitHub Release with auto-generated notes). That's the **stable** channel.
-
-Every push to `main` also publishes **edge** images, tagged `edge` and `edge-<short sha>`, with no GitHub Release. Barebones installs follow stable by default and edge with `HDHROPEN_CHANNEL=edge`. See [Release channels](docs/updating.md#release-channels).
+Barebones installs follow the newest `vX.Y.Z` release by default and `main` with `HDHROPEN_CHANNEL=edge`. See [Release channels](docs/updating.md#release-channels).
 
 ## License
 

@@ -22,7 +22,11 @@
 # recipe; only libgpac is linked as a shared lib. Deviating from that
 # reference file is how this stage rots quietly, so keep it in sync if
 # ccextractor's own build system changes.
-FROM debian:bookworm-slim AS ccextractor-builder
+#
+# Every base image is pinned by digest (the tag stays for readability);
+# Dependabot's `docker` ecosystem for /backend (.github/dependabot.yml)
+# proposes the new digest when the tag moves.
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS ccextractor-builder
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -135,7 +139,7 @@ RUN BLD_FLAGS="-std=gnu99 -Wno-write-strings -Wno-pointer-sign -D_FILE_OFFSET_BI
 # today, but the sed patch below is applied unconditionally so this stage
 # doesn't silently break on a future Debian bump. See
 # comskip-ffmpeg-ticks-compat.h for the replacement macro and rationale.
-FROM debian:bookworm-slim AS comskip-builder
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS comskip-builder
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -163,7 +167,7 @@ RUN ./autogen.sh && ./configure --disable-gui && make -j"$(nproc)"
 # Pinned to bookworm (not the floating "slim" tag) so this stays on the same
 # Debian release as the jellyfin-ffmpeg7 apt repo below — "slim" has drifted
 # to trixie, whose libvpx7/libx265-199 don't satisfy jellyfin's bookworm .deb.
-FROM python:3.15-slim-bookworm
+FROM python:3.15-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017
 
 # Set by buildx automatically (also honored by plain `docker build`/`docker
 # compose build` under BuildKit, the default since Docker 23) — used below to

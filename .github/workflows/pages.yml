@@ -1,8 +1,9 @@
 name: Deploy Docs
 
-# Publishes the MkDocs user guide (docs/) to GitHub Pages. Fires on every
-# tagged release, alongside release.yml/publish-images.yml, plus
-# workflow_dispatch for a manual redeploy without cutting a release.
+# Publishes the MkDocs user guide (docs/) to GitHub Pages. Fires on a pushed
+# vX.Y.Z tag, plus workflow_dispatch for a manual redeploy. Releases made by
+# promote.yml create their tag with GITHUB_TOKEN, which starts no workflow,
+# so run this by hand after promoting to stable.
 on:
   push:
     tags:
