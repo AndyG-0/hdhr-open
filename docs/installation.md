@@ -49,7 +49,7 @@ services read.
     ```
 
     This runs the stable channel. Set `HDHROPEN_VERSION=edge` for the newest
-    changes from `main`, or a version number to pin one — see
+    changes from `main`, or a release tag (`vX.Y.Z`) to pin one — see
     [Release channels](updating.md#release-channels).
 
 === "Podman (rootless)"

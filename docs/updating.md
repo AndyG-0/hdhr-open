@@ -6,7 +6,7 @@ HDHR Open ships on two channels:
 
 | Channel | What it is | Docker image tag | Barebones install |
 | --- | --- | --- | --- |
-| **Stable** (default) | Numbered releases (`vX.Y.Z`), listed on [GitHub Releases](https://github.com/AndyG-0/hdhr-open/releases) | `stable` (also `latest`), or a version such as `0.16.0` | `HDHROPEN_CHANNEL=stable` |
+| **Stable** (default) | Numbered releases (`vX.Y.Z`), listed on [GitHub Releases](https://github.com/AndyG-0/hdhr-open/releases) | `stable` (also `latest`), or a release tag such as `vX.Y.Z` (`0.16.0` and earlier have no `v`) | `HDHROPEN_CHANNEL=stable` |
 | **Edge** | Every change merged to `main`, as soon as it lands — newer, but less tested | `edge`, or `sha-<first 12 characters of the commit>` to pin one build | `HDHROPEN_CHANNEL=edge` |
 
 A stable release is the same image that ran on edge, promoted (with a
@@ -27,7 +27,7 @@ says otherwise. Set it in a `.env` file next to the compose file:
 ```sh
 HDHROPEN_VERSION=edge      # follow main
 HDHROPEN_VERSION=stable    # follow releases (the default)
-HDHROPEN_VERSION=0.16.0    # stay on one release
+HDHROPEN_VERSION=0.16.0    # stay on one release (vX.Y.Z after 0.16.0)
 ```
 
 then `docker compose -f docker-compose.prod.yml up -d` — it pulls the image
