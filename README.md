@@ -122,8 +122,8 @@ for the full picture.
 Releases are promoted, never rebuilt:
 
 - **edge**: every push to `main` runs the unit tests, builds both images for linux/amd64 and linux/arm64, pushes them as `edge` and `sha-<12-char commit>`, and moves the git tag `edge` (`.github/workflows/edge.yml`).
-- **test**: the *Promote* workflow (`.github/workflows/promote.yml`, channel `test`) takes the commit tagged `edge`, makes a GitHub pre-release `vX.Y.Z-rc.N`, retags its images `test` and `X.Y.Z-rc.N`, and moves the git tag `test`.
-- **stable**: *Promote* with channel `stable` takes the commit tagged `test`, makes the GitHub release `vX.Y.Z`, retags its images `stable`, `X.Y.Z` and `latest`, and moves the git tag `stable`.
+- **test**: the *Promote* workflow (`.github/workflows/promote.yml`, channel `test`) takes the commit tagged `edge`, makes a GitHub pre-release `vX.Y.Z-rc.N`, retags its images `test` and `vX.Y.Z-rc.N`, and moves the git tag `test`.
+- **stable**: *Promote* with channel `stable` takes the commit tagged `test`, makes the GitHub release `vX.Y.Z`, retags its images `stable`, `vX.Y.Z` and `latest`, and moves the git tag `stable`.
 
 Run it from the Actions tab or with `gh workflow run promote.yml -f channel=stable`. Both call `scripts/release.sh` (`--dry-run` shows what it would do). The version bump comes from the labels of the PRs merged since the last release (`breaking` major, `feature`/`enhancement` minor, anything else patch) unless a `version` is given; `.github/release.yml` groups the generated release notes by the same labels.
 
