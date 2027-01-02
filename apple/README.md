@@ -123,7 +123,7 @@ signed-release workflow (`.github/workflows/android-release.yml`; see
 - Store the distribution certificate, provisioning profiles, and team ID as
   GitHub Actions secrets rather than relying on a developer's local
   Xcode keychain.
-- Add a CI job (parallel to the existing `apple` test job in
+- Add a CI job (parallel to the existing `apple-*` test jobs in
   `.github/workflows/ci.yml`) that runs `xcodebuild archive` +
   `xcodebuild -exportArchive` to produce a signed `.ipa`, then publishes it
   to a GitHub Release the same way `android-release.yml` publishes a

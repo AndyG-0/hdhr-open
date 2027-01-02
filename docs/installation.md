@@ -81,9 +81,9 @@ curl -fsSL https://raw.githubusercontent.com/andyg-0/hdhr-open/main/deploy/insta
 ```
 
 The installer requests `sudo`, installs apt-based dependencies (git,
-build-essential, python3, Node.js 22, `uv`), checks out `main` to
-`~/hdhr-open`, builds both backend and frontend, and enables them at boot
-via systemd.
+build-essential, python3, Node.js 22, `uv`), checks out the newest `vX.Y.Z`
+release tag (or `main` with `HDHROPEN_CHANNEL=edge`) to `~/hdhr-open`, builds
+both backend and frontend, and enables them at boot via systemd.
 
 On first run, it interactively prompts for:
 
@@ -119,9 +119,11 @@ sudo systemctl status hdhr-open-backend hdhr-open-frontend
 journalctl -u hdhr-open-backend -u hdhr-open-frontend -f
 ```
 
-Both services log to stdout/stderr only — journald captures it and applies
-its own default size cap, which is usually fine but worth checking on a
-small root filesystem (e.g. a Raspberry Pi's SD card):
+The frontend logs to stdout/stderr only (captured by journald). The backend
+logs to stdout/stderr and also writes a rotating file under `LOG_DIR` (default
+`backend/logs/backend.log`, 10 MB × 5 backups). Journald applies its own
+default size cap, which is usually fine but worth checking on a small root
+filesystem (e.g. a Raspberry Pi's SD card):
 
 ```bash
 journalctl --disk-usage
@@ -176,9 +178,9 @@ sudo systemctl enable --now hdhr-open-backend hdhr-open-frontend
 
 The backend unit is sandboxed (`ProtectSystem=strict`) with
 `ReadWritePaths=` pointing at its own directory for `storage.db`,
-`secret.key`, the media cache, and recordings — if you relocate the
-checkout or set `DB_PATH`/`RECORDINGS_DIR`/etc. to somewhere else, update
-`ReadWritePaths=` to match, or those writes will fail. Only run one
+`secret.key`, the media cache, recordings, logs, and HLS sessions — if you
+relocate the checkout or set `DB_PATH`/`RECORDINGS_DIR`/etc. to somewhere else,
+update `ReadWritePaths=` to match, or those writes will fail. Only run one
 instance of this unit against a given `storage.db` — see
 [Configuration → Network exposure](configuration.md#network-exposure) for
 why (single SQLite writer, not a multi-process design).

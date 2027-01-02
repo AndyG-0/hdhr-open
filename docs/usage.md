@@ -22,8 +22,9 @@ team favorites, which are one list for the whole household.
 
 ## The Guide
 
-The main navigation is **Guide**, **Discovery**, **Recordings**,
-**Settings**, and **Ask AI**.
+The main navigation is **Guide**, **Recordings**, and **Settings**, plus
+**Discovery** (once turned on in **Settings → Recording**) and **Ask AI**
+(once configured in **Settings → Integrations**).
 
 The Guide is the channel lineup with program info. Click/tap a program to
 see details and tune in, or to schedule a recording (see the
@@ -31,7 +32,7 @@ see details and tune in, or to schedule a recording (see the
 
 ## Live playback
 
-Playback works in one of two modes, set in **Settings → Recording** (or
+Playback works in one of two modes, set in **Settings → Tuners → Playback** (or
 per-stream): `server_transcode` (the backend transcodes the raw tuner
 stream to browser-playable H.264/AAC — works with any tuner but costs CPU
 per concurrent viewer) or `external` (hands a raw stream link to an
@@ -43,8 +44,8 @@ In the player:
   recording.
 - A **playback stats** panel shows the active video/audio/container/track
   details.
-- Single-viewer live TV automatically downgrades quality to reduce server
-  load when no one else is watching.
+- Auto quality mode starts at `high` and automatically downgrades when
+  playback stalls or measured throughput drops and the buffer drains.
 - Captions (WebVTT) and multi-track audio switching are supported where the
   source provides them.
 
@@ -67,10 +68,10 @@ everyone), and the host role can be handed off to another participant.
 
 ## Discovery
 
-The **Discovery** tab surfaces recommended shows ("New & Notable") based on
-what your household has already recorded, to help surface things worth
-recording next. It needs a bit of recording history before it has anything
-to suggest.
+The **Discovery** tab (off by default — enable it in **Settings → Recording**)
+surfaces recommended shows ("New & Notable") based on what your household has
+already recorded, to help surface things worth recording next. It needs a bit
+of recording history before it has anything to suggest.
 
 ## Ask AI
 
@@ -88,14 +89,17 @@ Settings are organized into tabs:
 - **Household** — profiles/PINs for everyone in the household.
 - **Guide** — channel lineup and guide source management (HDHomeRun Cloud,
   XMLTV, Schedules Direct).
-- **Tuners** — HDHomeRun network/tuner settings, diagnostics, and the
-  HDHomeRun DVR recordings-mount/SSH settings used for commercial detection
-  (see [Configuration](configuration.md) and the [DVR Guide](dvr.md)).
-- **Recording** — DVR engine defaults, playback mode, commercial-detection
-  defaults, and hardware-acceleration settings (including **Run
+- **Tuners** — HDHomeRun network/tuner settings, the HDHomeRun DVR
+  recordings-mount/SSH settings used for commercial detection (see
+  [Configuration](configuration.md) and the [DVR Guide](dvr.md)), and
+  **Playback** mode and hardware-acceleration settings (including **Run
   diagnostics** — see [Hardware Acceleration](hardware-acceleration.md)).
-- **Integrations** — AI provider and other external integrations.
-- **System** — server-level settings.
+- **Recording** — DVR engine defaults, default padding, sports extension,
+  commercial-detection defaults, commercial removal, Discovery, poster
+  backfill, favorite teams, and the free-account series workaround.
+- **Integrations** — TMDB, Sports Data, and AI assistant settings.
+- **System** — scheduled and event-driven tasks, recent runs, and manual
+  **Run now** triggers.
 
 Language can be changed per-profile under **Your Settings**; HDHR Open
 currently ships English, Spanish, French, and German translations.

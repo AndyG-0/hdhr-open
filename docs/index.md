@@ -24,7 +24,7 @@ New here? Start with **[Installation](installation.md)**.
   link to an external player like VLC. See [Usage](usage.md).
 - **Live playback controls** — a Go Live button returns to the live edge of
   an in-progress channel or recording, with live-edge join, a playback stats
-  panel, and automatic quality downgrade for single-viewer live TV.
+  panel, and automatic quality downgrade when playback stalls or buffers drain.
 - **Commercial detection** — marks commercial breaks in completed
   recordings, with an opt-in auto-skip in the player. See
   [DVR Guide → Commercial detection](dvr.md#commercial-detection).

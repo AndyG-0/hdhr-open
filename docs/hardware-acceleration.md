@@ -1,6 +1,6 @@
 # Hardware-Accelerated Transcoding
 
-`server_transcode` playback (Settings → Recording) shells out to `ffmpeg` to
+`server_transcode` playback (Settings → Tuners → Playback) shells out to `ffmpeg` to
 convert the tuner's raw MPEG-2 ATSC OTA stream into browser-playable
 H.264/AAC. Software encoding (the `software`/`software_lowpower` presets)
 works everywhere but costs real CPU per concurrent viewer; the presets below
@@ -16,7 +16,7 @@ offload the encode to a GPU instead.
 | `nvenc` | NVIDIA GPU | Linux |
 | `videotoolbox` | Apple Silicon / Intel Mac | macOS only — not available in a Linux container |
 
-Whichever path you're on, **Settings → Recording → Run diagnostics** is the
+Whichever path you're on, **Settings → Tuners → Run diagnostics** is the
 way to confirm it actually works: it reports the process's groups, each
 render node's permissions, the loaded driver, and a real test encode through
 every preset.
@@ -174,7 +174,7 @@ below.
     ```
 
     Then `sudo systemctl restart hdhr-open-backend`. Verify with
-    **Settings → Recording → Run diagnostics**, which reports the
+    **Settings → Tuners → Run diagnostics**, which reports the
     process's groups, each render node's permissions, the loaded driver,
     and a real test encode through every preset. Note the render node
     isn't always `renderD128` — a second DRM device shifts the iGPU to
