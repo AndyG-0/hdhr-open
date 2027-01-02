@@ -52,7 +52,7 @@ SiliconDust's cloud DVR engine strictly requires a proprietary SiliconDust **Ser
 
 Depending on your configured guide provider priority (e.g. XMLTV vs. HDHomeRun Cloud):
 
-- **HDHomeRun Cloud Guide**: Provides native SiliconDust `SeriesID` identifiers for all airings, but is typically limited to a ~2.5-day rolling window.
+- **HDHomeRun Cloud Guide**: Provides native SiliconDust `SeriesID` identifiers for all airings — up to ~14 days with a paid DVR subscription, or ~3 days on a free account.
 - **XMLTV Feeds**: Provide extended scheduling (often 7 to 14 days) and custom channel lineups, but standard XMLTV XML feeds do not contain SiliconDust `SeriesID` identifiers.
 - **Schedules Direct**: Provides Gracenote program IDs (`TMS ID`).
 
@@ -75,7 +75,7 @@ To provide the best of both worlds, HDHR Open features an automatic **Cross-Prov
 
 ## Automatic Fallback to Built-in DVR
 
-When a program cannot be matched to a SiliconDust Series ID (for example, airings beyond HDHomeRun Cloud's ~2.5-day window, local community programming, or guide feed mismatches), HDHR Open ensures your recording is never lost:
+When a program cannot be matched to a SiliconDust Series ID (for example, airings beyond HDHomeRun Cloud's guide window, local community programming, or guide feed mismatches), HDHR Open ensures your recording is never lost:
 
 ### 1. Smart UI Defaults
 - When opening the **Recording Options Dialog** for an airing without a Series ID, the server selection automatically defaults to **HDHR Open Built-in DVR**.
@@ -158,11 +158,11 @@ A live-watch capture that is later promoted to a scheduled recording keeps the n
 
 HDHR Open runs [comskip](https://github.com/erikkaashoek/Comskip) against completed recordings to find commercial breaks. Playback then offers skip-ahead over those breaks. The comskip build is included in the Docker image.
 
-- **Global default** (Settings → Commercial detection):
+- **Global default** (Settings → Recording → Commercial detection):
   - *Always detect commercials*
   - *Never detect commercials*
   - *Let each recording decide*
-- **Per recording** (HDHomeRun recording options → Commercial Detection): *Use global default*, *Always detect commercials*, or *Never detect commercials*. The per-recording choice applies when the global default is *Let each recording decide*.
+- **Per recording** (recording options → Commercial Detection): *Use global default*, *Always detect commercials*, or *Never detect commercials*. *Always* and *Never* override the global default for Built-in DVR rules; *Use global default* falls back to it. HDHomeRun DVR rules always follow the global default.
 - **Auto-skip** is an opt-in player setting, stored per browser. When it is on, the player jumps past each detected break and shows a short notice.
 - Detection runs after a recording finishes. A failed run is retried a limited number of times.
 - Built-in recordings are processed directly. HDHomeRun DVR recordings need a local mount, described below.
@@ -173,6 +173,6 @@ The HDHomeRun DVR engine stores its recordings on its own storage. HDHR Open can
 
 1. Mount the HDHomeRun storage on the host (NFS or SMB for a NAS, or a bind mount on bare metal).
 2. **Docker:** set `HDHOMERUN_RECORDINGS_PATH` in `.env` to the host mount, then restart the stack. The mount appears in the container at `/app/hdhomerun-recordings` and must be read-write, since comskip writes each `.edl` next to its recording.
-3. In Settings → HDHomeRun network settings, set **Recordings path (local mount)** to the path HDHR Open sees: `/app/hdhomerun-recordings` in Docker, or the host path on bare metal. Then press **Test recordings mount**: it confirms the folder is readable and writable and that the DVR's recordings resolve to files under it.
+3. In Settings → Tuners → HDHomeRun, set **Recordings path (local mount)** to the path HDHR Open sees: `/app/hdhomerun-recordings` in Docker, or the host path on bare metal. Then press **Test recordings mount**: it confirms the folder is readable and writable and that the DVR's recordings resolve to files under it.
 
 Leave the field blank to skip commercial detection for HDHomeRun DVR recordings.

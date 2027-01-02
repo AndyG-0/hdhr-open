@@ -23,6 +23,7 @@ uv sync
 uv run ruff check .
 uv run mypy
 uv run pytest
+uv run python scripts/sca_gate.py
 ```
 
 **frontend/** (`cd frontend`):
@@ -33,6 +34,7 @@ npm run lint
 npm run check
 npm run test
 npm run build
+npm run sca
 ```
 
 **android/** (`cd android`):

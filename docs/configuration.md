@@ -13,9 +13,9 @@ Copy from `backend/.env.example`. The most relevant settings:
 - `CORS_ORIGIN` — must allow the origin the frontend is served from (e.g.
   `http://192.168.1.50:3000`) or the browser will block API calls.
 - `DB_PATH` / `SECRET_KEY_PATH` / `HDHOMERUN_MEDIA_CACHE_DIR` /
-  `RECORDINGS_DIR` — storage paths, normally left at their local-dev
-  defaults and only overridden by `docker-compose.yml` to point into a
-  mounted volume.
+  `RECORDINGS_DIR` / `LOG_DIR` / `HLS_SESSION_DIR` — storage paths, normally
+  left at their local-dev defaults and only overridden by `docker-compose.yml`
+  (which points all but `HLS_SESSION_DIR` into a mounted volume).
 - Cookie flags and `LOG_LEVEL` — see the comments in `.env.example` for the
   full list.
 
@@ -36,6 +36,9 @@ Copy from `frontend/.env.example`.
 - `UVICORN_PORT` — the port uvicorn binds to *inside* the container
   (defaults to `8000`). Only needed if something else inside that same
   container namespace needs port 8000.
+- `CONFIG_PATH` — host directory for the `/app/data` volume (database,
+  `secret.key`, media cache, and logs) instead of the default Docker volume.
+  Must be writable by uid 1000.
 - `RECORDINGS_PATH` — host directory for the recordings volume, if you want
   recordings on a NAS or large disk instead of the default Docker volume.
   Must be readable *and* writable by uid 1000.
@@ -44,7 +47,7 @@ Copy from `frontend/.env.example`.
   pipeline can read (and write `.edl` files next to) those recordings. Must
   be readable by uid 1000 and read-write in the container. After setting
   it, enter `/app/hdhomerun-recordings` as the "Recordings path (local
-  mount)" in **Settings → HDHomeRun network settings** and press **Test
+  mount)" in **Settings → Tuners → HDHomeRun** and press **Test
   recordings mount**. See [DVR Guide](dvr.md#local-access-to-hdhomerun-dvr-recordings)
   for the full walkthrough.
 

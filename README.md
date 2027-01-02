@@ -28,13 +28,13 @@ playback, and recording. See [`ROADMAP.md`](ROADMAP.md) for where it's headed.
   handing a raw stream link to an external player like VLC (`external`).
 - **Live playback controls** — a Go Live button returns to the live edge of
   an in-progress channel or recording, with live-edge join, a playback stats
-  panel, and automatic quality downgrade for single-viewer live TV.
+  panel, and automatic quality downgrade when playback stalls or buffers drain.
 - **Commercial detection** — comskip marks commercial breaks in completed
   recordings (Built-in DVR, and HDHomeRun DVR once its storage is mounted),
   with an opt-in auto-skip in the player. See the
   [DVR Guide](https://andyg-0.github.io/hdhr-open/dvr/#commercial-detection).
 - **Optional hardware-accelerated transcoding** — VAAPI/Quick Sync support
-  with a built-in diagnostics page (Settings → playback) to verify the
+  with a built-in diagnostics page (Settings → Tuners → Playback) to verify the
   container actually has GPU access before relying on it.
 - **DVR** — dual-engine recording support with either HDHR Open's Built-in
   self-hosted DVR or SiliconDust's official HDHomeRun DVR engine. Supports
